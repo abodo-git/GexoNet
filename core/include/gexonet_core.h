@@ -16,29 +16,41 @@ extern "C" {
 
 #define GEXONET_ABI_VERSION 1u
 
+/* A DLL with no exports produces no import library and no symbols for Dart to
+ * look up, so the export attribute is part of the contract, not a detail. */
+#if defined(_WIN32)
+#if defined(GEXONET_CORE_BUILD)
+#define GEXONET_API __declspec(dllexport)
+#else
+#define GEXONET_API __declspec(dllimport)
+#endif
+#else
+#define GEXONET_API __attribute__((visibility("default")))
+#endif
+
 /* Events pushed from the core to Dart. Payload is UTF-8 JSON. */
 typedef void (*GxEventCallback)(const char* event_name, const char* payload_json, void* user);
 
 /* Returns GEXONET_ABI_VERSION. Call first; refuse to continue on a mismatch. */
-uint32_t gexonet_abi_version(void);
+GEXONET_API uint32_t gexonet_abi_version(void);
 
 /* Starts the ETW consumer and the adapter sampler. Returns 0 on success and
  * writes a JSON error object to error_json (free with gexonet_free_string). */
-int32_t gexonet_start(const char* config_json, GxEventCallback cb, void* user,
+GEXONET_API int32_t gexonet_start(const char* config_json, GxEventCallback cb, void* user,
                       char** error_json);
 
 /* Stops sampling and flushes the current minute. Idempotent. */
-void gexonet_stop(void);
+GEXONET_API void gexonet_stop(void);
 
 /* Mutating request: rules.set, rules.clear, limits.upsert, limits.delete,
  * settings.update, firewall.revert_all. Returns JSON or NULL on failure. */
-char* gexonet_request(const char* method, const char* params_json);
+GEXONET_API char* gexonet_request(const char* method, const char* params_json);
 
 /* Read-only query: snapshot.live, apps.list, history.series, history.by_app,
  * history.by_endpoint, rules.list, limits.list, db.stats. */
-char* gexonet_query(const char* method, const char* params_json);
+GEXONET_API char* gexonet_query(const char* method, const char* params_json);
 
-void gexonet_free_string(char* s);
+GEXONET_API void gexonet_free_string(char* s);
 
 #ifdef __cplusplus
 }
