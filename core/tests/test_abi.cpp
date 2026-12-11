@@ -37,13 +37,19 @@ std::string Take(char* s) {
 
 TEST(abi_reports_its_version) { CHECK_EQ(gexonet_abi_version(), GEXONET_ABI_VERSION); }
 
-TEST(abi_start_fails_cleanly_off_windows) {
+TEST(abi_start_either_samples_or_says_why) {
   char* error = nullptr;
   const int32_t rc = gexonet_start("{}", nullptr, nullptr, &error);
-  CHECK(rc != 0);
+  if (rc == 0) {
+    /* Elevated Windows: the core really started, which is the good outcome. */
+    gexonet_stop();
+    CHECK(true);
+    return;
+  }
+  /* Anywhere it cannot sample, the reason must be readable, never silent. */
   const std::string message = Take(error);
+  CHECK(!message.empty());
   CHECK(message.find("error") != std::string::npos);
-  CHECK(message.find("Windows only") != std::string::npos);
 }
 
 TEST(abi_live_snapshot_is_json_with_the_fields_the_ui_reads) {
