@@ -53,11 +53,27 @@ jobs:
           $p = Start-Process -FilePath $probe -ArgumentList "--seconds","90" `
                -RedirectStandardOutput "probe.json" -PassThru -NoNewWindow
           Start-Sleep -Seconds 5
-          $bytes = & curl.exe -sS -L -o NUL -w "%{size_download}" "https://speed.hetzner.de/100MB.bin"
-          "$bytes" | Out-File -Encoding ascii downloaded.txt
-          Write-Host "downloaded bytes: $bytes"
-          if ([int64]$bytes -lt 1000000) {
-            Write-Host "::error::The download itself did not happen, so there is nothing to measure."
+          # Hosts fail on runners for reasons that have nothing to do with this
+          # code, so try in order and use the first that really delivers.
+          $candidates = @(
+            "https://speed.cloudflare.com/__down?bytes=50000000",
+            "https://github.com/git-for-windows/git/releases/download/v2.47.1.windows.1/Git-2.47.1-64-bit.exe",
+            "https://codeload.github.com/abodo-git/GexoNet/tar.gz/refs/heads/main"
+          )
+          $total = 0
+          $used = ""
+          foreach ($u in $candidates) {
+            $b = & curl.exe -sS -L --max-time 60 -o NUL -w "%{size_download}" $u
+            $n = 0
+            [int64]::TryParse("$b", [ref]$n) | Out-Null
+            Write-Host "candidate $u delivered $n bytes"
+            if ($n -ge 1000000) { $total = $n; $used = $u; break }
+          }
+          "$total" | Out-File -Encoding ascii downloaded.txt
+          "$used" | Out-File -Encoding ascii download-url.txt
+          Write-Host "downloaded $total bytes from $used"
+          if ($total -lt 1000000) {
+            Write-Host "::error::No candidate host delivered a payload, so there is nothing to measure."
             exit 1
           }
           $p.WaitForExit()
