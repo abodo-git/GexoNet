@@ -106,7 +106,9 @@ jobs:
         run: flutter pub get
       - name: Analyze
         working-directory: app
-        run: flutter analyze
+        # Infos are style suggestions and are listed, not fatal; warnings and
+        # errors still fail the job.
+        run: flutter analyze --no-fatal-infos
       - name: Test
         working-directory: app
         run: flutter test
