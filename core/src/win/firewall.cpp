@@ -181,7 +181,7 @@ bool ApplyFirewallRule(const FirewallRuleSpec& spec, std::string* error) {
   arguments += spec.outbound ? L"out" : L"in";
   arguments += L" action=";
   arguments += spec.block ? L"block" : L"allow";
-  arguments += L" program=\"" + program + L"\" enable=yes profile=any";
+  arguments += L" program=\"" + program + L"\" enable=yes profile=any group=\"" + kGroup + L"\"";
   std::string output;
   std::string why;
   if (!RunNetsh(arguments, &output, &why)) {
