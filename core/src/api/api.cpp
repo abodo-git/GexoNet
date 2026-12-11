@@ -22,6 +22,7 @@
 #include "common/aggregator.h"
 #include "common/rate_window.h"
 #include "store/db.h"
+#include "common/limits.h"
 #include "win/etw_consumer.h"
 #include "win/process_map.h"
 
@@ -82,6 +83,37 @@ int64_t JsonInt(const char* json, const char* key, int64_t fallback) {
   char* end = nullptr;
   const long long value = std::strtoll(at, &end, 10);
   return end == at ? fallback : static_cast<int64_t>(value);
+}
+
+/* Pulls a string field out of a flat request object. */
+std::string JsonStr(const char* json, const char* key, const std::string& fallback) {
+  if (!json) return fallback;
+  const std::string needle = std::string("\"") + key + "\"";
+  const char* at = std::strstr(json, needle.c_str());
+  if (!at) return fallback;
+  at = std::strchr(at + needle.size(), ':');
+  if (!at) return fallback;
+  ++at;
+  while (*at == ' ' || *at == '\t') ++at;
+  if (*at != '"') return fallback;
+  ++at;
+  std::string out;
+  while (*at && *at != '"') {
+    if (*at == '\\' && at[1]) {
+      ++at;
+      if (*at == 'n') {
+        out += '\n';
+      } else if (*at == 't') {
+        out += '\t';
+      } else {
+        out += *at;
+      }
+    } else {
+      out += *at;
+    }
+    ++at;
+  }
+  return out;
 }
 
 std::string DefaultDbPath() {
@@ -160,8 +192,8 @@ class Runtime {
     const bool has_top = rates_.topApp(now, &top_app, &top_bytes, 10);
     const EtwStats stats = etw_.stats();
 
-    const std::string top_name = has_top && apps_.count(top_app) ? apps_.at(top_app).display_name
-                                                                  : std::string();
+    const std::string top_name =
+        has_top && app_names_.count(top_app) ? app_names_.at(top_app) : std::string();
     char buf[768];
     std::snprintf(buf, sizeof(buf),
                   "{\"down_bps\":%.0f,\"up_bps\":%.0f,\"top_app_id\":%u,"
@@ -192,6 +224,110 @@ class Runtime {
     return std::string(buf);
   }
 
+  void clearRules(std::string* error) {
+    if (!ensureDb(error)) return;
+    db_.clearRules(error);
+  }
+
+  std::string limitsList(std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    std::vector<gx::LimitRecord> rows;
+    if (!db_.listLimits(&rows, error)) return std::string();
+    std::string out = "{\"limits\":[";
+    for (size_t i = 0; i < rows.size(); ++i) {
+      char buf[320];
+      std::snprintf(buf, sizeof(buf),
+                    "%s{\"id\":%lld,\"scope\":%d,\"app_id\":%lld,\"period\":%d,"
+                    "\"bytes\":%lld,\"warn_percent\":%d,\"on_reach\":%d,"
+                    "\"anchor_day\":%d,\"enabled\":%s}",
+                    i ? "," : "", static_cast<long long>(rows[i].id), rows[i].scope,
+                    static_cast<long long>(rows[i].app_id), rows[i].period,
+                    static_cast<long long>(rows[i].bytes), rows[i].warn_percent,
+                    rows[i].on_reach, rows[i].anchor_day, rows[i].enabled ? "true" : "false");
+      out += buf;
+    }
+    out += "]}";
+    return out;
+  }
+
+  std::string limitsUpsert(const char* params, std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    gx::LimitRecord limit;
+    limit.id = JsonInt(params, "id", 0);
+    limit.scope = static_cast<int>(JsonInt(params, "scope", 0));
+    limit.app_id = JsonInt(params, "app_id", 0);
+    limit.period = static_cast<int>(JsonInt(params, "period", 0));
+    limit.bytes = JsonInt(params, "bytes", 0);
+    limit.warn_percent = static_cast<int>(JsonInt(params, "warn_percent", 80));
+    limit.on_reach = static_cast<int>(JsonInt(params, "on_reach", 1));
+    limit.anchor_day = static_cast<int>(JsonInt(params, "anchor_day", 1));
+    limit.enabled = JsonInt(params, "enabled", 1) != 0;
+    if (limit.bytes <= 0) return std::string("{\"error\":\"a limit needs a byte budget\"}");
+    if (!db_.upsertLimit(&limit, error)) return std::string();
+    char buf[96];
+    std::snprintf(buf, sizeof(buf), "{\"id\":%lld}", static_cast<long long>(limit.id));
+    return std::string(buf);
+  }
+
+  std::string limitsDelete(const char* params, std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    if (!db_.deleteLimit(JsonInt(params, "id", 0), error)) return std::string();
+    return std::string("{\"deleted\":true}");
+  }
+
+  std::string rulesList(std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    std::vector<gx::RuleRecord> rows;
+    if (!db_.listRules(&rows, error)) return std::string();
+    std::string out = "{\"rules\":[";
+    for (size_t i = 0; i < rows.size(); ++i) {
+      char buf[224];
+      std::snprintf(buf, sizeof(buf),
+                    "%s{\"id\":%lld,\"app_id\":%lld,\"direction\":%d,\"action\":%d,"
+                    "\"source\":\"%s\"}",
+                    i ? "," : "", static_cast<long long>(rows[i].id),
+                    static_cast<long long>(rows[i].app_id), rows[i].direction, rows[i].action,
+                    JsonEscape(rows[i].source).c_str());
+      out += buf;
+    }
+    out += "]}";
+    return out;
+  }
+
+  /* Records the intent. Applying it to Windows Firewall happens on the Windows
+   * side in M7; recording first means a revert can always find it again. */
+  std::string rulesSet(const char* params, std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    gx::RuleRecord rule;
+    rule.app_id = JsonInt(params, "app_id", 0);
+    rule.direction = static_cast<int>(JsonInt(params, "direction", 0));
+    rule.action = static_cast<int>(JsonInt(params, "action", 1));
+    rule.source = JsonStr(params, "source", "manual");
+    rule.created_at = nowSeconds();
+    if (rule.app_id <= 0) return std::string("{\"error\":\"a rule needs a program\"}");
+    if (!db_.upsertRule(&rule, error)) return std::string();
+    char buf[96];
+    std::snprintf(buf, sizeof(buf), "{\"id\":%lld}", static_cast<long long>(rule.id));
+    return std::string(buf);
+  }
+
+  std::string settingsUpdate(const char* params, std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    const std::string key = JsonStr(params, "key", "");
+    const std::string value = JsonStr(params, "value", "");
+    if (key.empty()) return std::string("{\"error\":\"a setting needs a key\"}");
+    if (!db_.setSetting(key, value, error)) return std::string();
+    return std::string("{\"saved\":true}");
+  }
+
+  std::string settingsGet(const char* params, std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    const std::string key = JsonStr(params, "key", "");
+    std::string value;
+    if (!db_.getSetting(key, &value, error)) return std::string("{\"value\":null}");
+    return "{\"value\":\"" + JsonEscape(value) + "\"}";
+  }
+
   std::string topApps(const char* params, std::string* error) {
     if (!ensureDb(error)) return std::string();
     const int64_t from = JsonInt(params, "from", 0);
@@ -199,11 +335,14 @@ class Runtime {
     const int64_t limit = JsonInt(params, "limit", 20);
     std::vector<AppTotal> rows;
     if (!db_.topApps(from, to, static_cast<int>(limit), &rows, error)) return std::string();
+    db_.appNames(&rows, error);
     std::string out = "{\"apps\":[";
     for (size_t i = 0; i < rows.size(); ++i) {
-      char buf[128];
-      std::snprintf(buf, sizeof(buf), "%s{\"app_id\":%u,\"bytes\":%llu}", i ? "," : "",
-                    rows[i].app_id, static_cast<unsigned long long>(rows[i].bytes));
+      char buf[256];
+      std::snprintf(buf, sizeof(buf), "%s{\"app_id\":%u,\"bytes\":%llu,\"name\":\"%s\"}",
+                    i ? "," : "", rows[i].app_id,
+                    static_cast<unsigned long long>(rows[i].bytes),
+                    JsonEscape(rows[i].name).c_str());
       out += buf;
     }
     out += "]}";
@@ -258,13 +397,28 @@ class Runtime {
     if (apps_.find(e.pid) == apps_.end() && name_attempts_[e.pid] < 8) {
       ++name_attempts_[e.pid];
       ProcessInfo info;
-      if (gx::queryProcess(e.pid, &info)) apps_.emplace(e.pid, info);
+      if (gx::queryProcess(e.pid, &info)) {
+        apps_.emplace(e.pid, info);
+        /* One row per program, so history survives the process exiting. */
+        gx::AppRecord record;
+        record.exe_path = info.image_path;
+        record.display_name = info.display_name;
+        record.company = info.company;
+        record.package_id = info.package_id;
+        record.first_seen = ts_sec;
+        std::lock_guard<std::mutex> db_lock(db_mutex_);
+        if (db_.isOpen() && db_.upsertApp(&record, nullptr)) {
+          pid_app_[e.pid] = static_cast<uint32_t>(record.id);
+          app_names_[static_cast<uint32_t>(record.id)] = info.display_name;
+        }
+      }
     }
+    const uint32_t app_id = pid_app_.count(e.pid) ? pid_app_[e.pid] : 0;
     /* Provisional app identity is the pid until the app table is fed from the
      * process map; every byte is also counted in the machine aggregate. */
-    aggregator_.add(ts_sec, e.pid, e.dir, e.size);
+    aggregator_.add(ts_sec, app_id, e.dir, e.size);
     aggregator_.add(ts_sec, kAggregateApp, e.dir, e.size);
-    rates_.add(ts_sec, e.pid, e.dir, e.size);
+    rates_.add(ts_sec, app_id, e.dir, e.size);
     rates_.add(ts_sec, kAggregateApp, e.dir, e.size);
   }
 
@@ -315,6 +469,8 @@ class Runtime {
   RateWindow rates_{60};
   Database db_;
   std::string db_path_;
+  std::map<uint32_t, uint32_t> pid_app_;      /* pid to app row */
+  std::map<uint32_t, std::string> app_names_; /* app row to display name */
   std::map<uint32_t, ProcessInfo> apps_;
   std::map<uint32_t, int> name_attempts_;
   std::thread ticker_;
@@ -347,10 +503,22 @@ int32_t gexonet_start(const char* config_json, GxEventCallback cb, void* user,
 void gexonet_stop(void) { Runtime::instance().stop(); }
 
 char* gexonet_request(const char* method, const char* params_json) {
-  (void)params_json;
   if (!method) return nullptr;
-  /* Firewall rules and limits land in M7 and M8. Until then the call says so
-   * rather than pretending to have done something. */
+  const std::string m(method);
+  std::string error;
+  const auto reply = [](const std::string& json, const std::string& err) {
+    return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(err) + "\"}" : json);
+  };
+  if (m == "limits.upsert") return reply(Runtime::instance().limitsUpsert(params_json, &error), error);
+  if (m == "limits.delete") return reply(Runtime::instance().limitsDelete(params_json, &error), error);
+  if (m == "rules.set") return reply(Runtime::instance().rulesSet(params_json, &error), error);
+  if (m == "rules.clear") {
+    Runtime& rt = Runtime::instance();
+    std::string err;
+    rt.clearRules(&err);
+    return Dup(err.empty() ? "{\"cleared\":true}" : "{\"error\":\"" + JsonEscape(err) + "\"}");
+  }
+  if (m == "settings.update") return reply(Runtime::instance().settingsUpdate(params_json, &error), error);
   return Dup(NotImplemented(method));
 }
 
@@ -365,6 +533,18 @@ char* gexonet_query(const char* method, const char* params_json) {
   }
   if (m == "history.top_apps") {
     const std::string json = Runtime::instance().topApps(params_json, &error);
+    return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
+  }
+  if (m == "limits.list") {
+    const std::string json = Runtime::instance().limitsList(&error);
+    return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
+  }
+  if (m == "rules.list") {
+    const std::string json = Runtime::instance().rulesList(&error);
+    return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
+  }
+  if (m == "settings.get") {
+    const std::string json = Runtime::instance().settingsGet(params_json, &error);
     return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
   }
   if (m == "history.series") {

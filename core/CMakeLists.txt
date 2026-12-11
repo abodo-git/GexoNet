@@ -10,6 +10,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(gx_logic STATIC
   src/common/aggregator.cpp
   src/common/etw_decode.cpp
+  src/common/limits.cpp
   src/common/pid_registry.cpp
   src/common/rate_window.cpp
   src/common/speed_meter.cpp
@@ -86,6 +87,7 @@ add_executable(gx_tests
   tests/main.cpp
   tests/test_aggregator.cpp
   tests/test_etw_decode.cpp
+  tests/test_limits.cpp
   tests/test_pid_registry.cpp
   tests/test_rate_window.cpp
   tests/test_speed_meter.cpp
@@ -95,7 +97,8 @@ target_link_libraries(gx_tests PRIVATE gx_logic)
 target_include_directories(gx_tests PRIVATE tests)
 add_test(NAME gx_tests COMMAND gx_tests)
 
-add_executable(gx_store_tests tests/framework.cpp tests/main.cpp tests/test_db.cpp)
+add_executable(gx_store_tests tests/framework.cpp tests/main.cpp tests/test_db.cpp
+  tests/test_limits_store.cpp)
 target_link_libraries(gx_store_tests PRIVATE gx_store)
 target_include_directories(gx_store_tests PRIVATE tests)
 add_test(NAME gx_store_tests COMMAND gx_store_tests)
