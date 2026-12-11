@@ -79,6 +79,7 @@ if(NOT WIN32)
 endif()
 
 enable_testing()
+
 add_executable(gx_tests
   tests/framework.cpp
   tests/main.cpp
@@ -92,14 +93,20 @@ target_link_libraries(gx_tests PRIVATE gx_logic)
 target_include_directories(gx_tests PRIVATE tests)
 add_test(NAME gx_tests COMMAND gx_tests)
 
-if(NOT WIN32)
-  add_executable(gx_store_tests tests/framework.cpp tests/main.cpp tests/test_db.cpp)
+add_executable(gx_store_tests tests/framework.cpp tests/main.cpp tests/test_db.cpp)
 target_link_libraries(gx_store_tests PRIVATE gx_store)
 target_include_directories(gx_store_tests PRIVATE tests)
 add_test(NAME gx_store_tests COMMAND gx_store_tests)
 
 add_executable(gx_abi_tests tests/framework.cpp tests/main.cpp tests/test_abi.cpp)
+target_include_directories(gx_abi_tests PRIVATE include tests)
+if(WIN32)
+  target_link_libraries(gx_abi_tests PRIVATE gx_core)
+  # The ABI test links the DLL, so it has to sit beside the exe.
+  add_custom_command(TARGET gx_abi_tests POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_FILE:gx_core> $<TARGET_FILE_DIR:gx_abi_tests>)
+else()
   target_link_libraries(gx_abi_tests PRIVATE gx_core_stub)
-  target_include_directories(gx_abi_tests PRIVATE include tests)
-  add_test(NAME gx_abi_tests COMMAND gx_abi_tests)
 endif()
+add_test(NAME gx_abi_tests COMMAND gx_abi_tests)
