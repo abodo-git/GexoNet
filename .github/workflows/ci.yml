@@ -180,18 +180,35 @@ jobs:
         shell: pwsh
         run: |
           $probe = ".\build\Release\gx_firewall_probe.exe"
-          $target = "$env:SystemRoot\System32\curl.exe"
-          Write-Host "before:"; & $probe list
-          & $probe apply $target 9001
-          Write-Host "after apply:"; & $probe list
-          & $probe remove 9001
-          Write-Host "after remove:"; & $probe list
-          $after = & $probe list | ConvertFrom-Json
-          if ($after.count -ne 0) {
+          $target = "$env:SystemRoot\System32\notepad.exe"
+          Write-Host "target: $target exists: $(Test-Path $target)"
+          $before = & $probe list | ConvertFrom-Json
+          Write-Host "before: count=$($before.count)"
+          $apply = & $probe apply $target 9001 | ConvertFrom-Json
+          Write-Host "apply: applied=$($apply.apply) error='$($apply.error)'"
+          $afterApply = & $probe list | ConvertFrom-Json
+          Write-Host "after apply: count=$($afterApply.count) rules=$($afterApply.rules -join '; ')"
+          if (-not $apply.apply) {
+            Write-Host "::error::The firewall refused the rule, so nothing was proven."
+            exit 1
+          }
+          if ($afterApply.count -ne $before.count + 1) {
+            Write-Host "::error::The rule was reported applied but the firewall does not list it."
+            exit 1
+          }
+          $remove = & $probe remove 9001 | ConvertFrom-Json
+          Write-Host "remove: removed=$($remove.remove) error='$($remove.error)'"
+          $afterRemove = & $probe list | ConvertFrom-Json
+          Write-Host "after remove: count=$($afterRemove.count) rules=$($afterRemove.rules -join '; ')"
+          if (-not $remove.remove) {
+            Write-Host "::error::Removal failed."
+            exit 1
+          }
+          if ($afterRemove.count -ne $before.count) {
             Write-Host "::error::A GexoNet rule survived removal."
             exit 1
           }
-          Write-Host "No GexoNet rule remains."
+          Write-Host "Proven: 1 rule written and listed, then 0 rules left."
       - name: Always leave the machine clean
         if: always()
         shell: pwsh
