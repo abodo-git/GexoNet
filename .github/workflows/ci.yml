@@ -111,7 +111,7 @@ jobs:
 
   windows-app:
     name: Build the Flutter app (Windows)
-    runs-on: windows-latest
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
       - name: Ensure unzip (the Flutter setup script needs it)
@@ -137,7 +137,7 @@ jobs:
 
   package-windows:
     name: Package the Windows build
-    runs-on: windows-latest
+    runs-on: windows-2022
     needs: [windows-app]
     steps:
       - uses: actions/checkout@v4
