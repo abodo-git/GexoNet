@@ -45,7 +45,7 @@ if(WIN32)
     src/win/process_map.cpp
   )
   target_link_libraries(gx_core PRIVATE gx_logic gx_store advapi32 iphlpapi ole32 oleaut32 version)
-  target_compile_definitions(gx_core PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0601)
+  target_compile_definitions(gx_core PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0601 GEXONET_CORE_BUILD)
   if(MSVC)
     target_compile_options(gx_core PRIVATE /W4 /permissive-)
   endif()
