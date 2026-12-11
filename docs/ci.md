@@ -22,3 +22,31 @@ The plan asks for a 1 GB download within 2% of the adapter delta, zero lost even
 ## Reading a failure
 
 `ETW session did not start: ...` means the runner could not start a kernel session, usually because the process was not elevated. That is a fact about the runner, not about the code, and the script says so instead of reporting a pass. If it happens, the gate numbers move to a real Windows machine and everything else in CI still counts.
+
+## First real run, 11 Dec 2026
+
+Hosted `windows-latest` runner, public repository, free minutes.
+
+```
+window                          90.4 s
+etw events                      3,745
+attributed down                 50.3 MB
+lost events                     0
+decode failures                 0
+zero-byte transfers skipped     3
+download                        50,000,000 bytes from speed.cloudflare.com
+attributed to the downloader    50,075,847 bytes
+accuracy                        0.15%, inside the 2% gate
+adapter rx in the same window   253.0 MB (the runner's own traffic)
+probe CPU                       46 ms
+probe working set               7,312 KB
+```
+
+The ETW session starts on a hosted runner, so the kernel session does not need a
+machine of the user's. What still does: a sustained 100 Mbps for 30 minutes and
+the 1 GB payload at that volume, because a shared runner does not hold a rate.
+
+Open defect from this run: the download process was reported with an empty name.
+`curl.exe` carries no version resource, and the process had already exited by
+the time the name was looked up. The fix is a fallback to the image file name
+plus a lookup retry, both already in the plan's process-mapping section.
