@@ -1,0 +1,65 @@
+#include "common/aggregator.h"
+
+namespace gx {
+
+Aggregator::Aggregator(int64_t minute_seconds) : minute_seconds_(minute_seconds) {
+  if (minute_seconds_ <= 0) minute_seconds_ = 60;
+}
+
+int64_t Aggregator::floorMinute(int64_t ts) const {
+  int64_t m = ts / minute_seconds_;
+  if (ts < 0 && ts % minute_seconds_ != 0) --m;
+  return m * minute_seconds_;
+}
+
+void Aggregator::add(int64_t ts_sec, uint32_t app_id, Direction dir, uint64_t bytes) {
+  const int64_t m = floorMinute(ts_sec);
+  if (m < drained_before_) {
+    ++late_events_;
+    late_bytes_ += bytes;
+    return;
+  }
+  Key k{m, app_id, dir};
+  auto it = rows_.find(k);
+  if (it == rows_.end()) {
+    MinuteRow row;
+    row.ts_minute = m;
+    row.app_id = app_id;
+    row.dir = dir;
+    row.bytes = bytes;
+    row.packets = 1;
+    rows_.emplace(k, row);
+  } else {
+    it->second.bytes += bytes;
+    it->second.packets += 1;
+  }
+}
+
+std::vector<MinuteRow> Aggregator::drainClosed(int64_t now_sec) {
+  const int64_t cutoff = floorMinute(now_sec);
+  std::vector<MinuteRow> out;
+  auto it = rows_.begin();
+  while (it != rows_.end() && it->first.ts_minute < cutoff) {
+    out.push_back(it->second);
+    it = rows_.erase(it);
+  }
+  if (cutoff > drained_before_) drained_before_ = cutoff;
+  return out;
+}
+
+std::vector<MinuteRow> Aggregator::currentMinute(int64_t now_sec) const {
+  const int64_t cutoff = floorMinute(now_sec);
+  std::vector<MinuteRow> out;
+  for (const auto& kv : rows_) {
+    if (kv.first.ts_minute == cutoff) out.push_back(kv.second);
+  }
+  return out;
+}
+
+uint64_t Aggregator::bytesIn(uint32_t app_id, Direction dir, int64_t now_sec) const {
+  const int64_t cutoff = floorMinute(now_sec);
+  auto it = rows_.find(Key{cutoff, app_id, dir});
+  return it == rows_.end() ? 0 : it->second.bytes;
+}
+
+}  // namespace gx
