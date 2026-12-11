@@ -36,9 +36,12 @@ std::string Utf8FromWide(const wchar_t* text) {
   return out;
 }
 
+/* Windows refuses a rule name containing "|" with "the name contains invalid
+ * characters", which is what produced E_INVALIDARG from Rules::Add and an
+ * unreadable exit code from netsh. Hyphens are accepted by both. */
 std::wstring RuleName(int64_t app_id, bool outbound) {
   wchar_t buffer[128];
-  std::swprintf(buffer, 128, L"GexoNet|%lld|%s", static_cast<long long>(app_id),
+  std::swprintf(buffer, 128, L"GexoNet-%lld-%s", static_cast<long long>(app_id),
                 outbound ? L"out" : L"in");
   return std::wstring(buffer);
 }
