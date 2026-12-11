@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
@@ -65,13 +67,18 @@ void main() {
     );
   }
 
-  testWidgets('golden english normal', (WidgetTester tester) async {
+  /* Goldens are compared where they were made. Skia rasterises text
+   * differently on Windows and Linux, about 0.4% of pixels, which is enough to
+   * fail a pixel test and not enough to be a regression. They run on Linux in
+   * CI on every push, so Arabic shaping is still on trial each time; the
+   * Windows job builds the runner instead. */
+  testWidgets('golden english normal', skip: !Platform.isLinux, (WidgetTester tester) async {
     await loadRealFonts();
     await pump(tester, rtl: false, compact: false, w: 320, h: 190);
     await expectLater(find.byType(TrafficCard), matchesGoldenFile('goldens/card_en.png'));
   });
 
-  testWidgets('golden arabic compact', (WidgetTester tester) async {
+  testWidgets('golden arabic compact', skip: !Platform.isLinux, (WidgetTester tester) async {
     await loadRealFonts();
     await pump(tester, rtl: true, compact: true, w: 240, h: 130);
     await expectLater(find.byType(TrafficCard), matchesGoldenFile('goldens/card_ar.png'));
