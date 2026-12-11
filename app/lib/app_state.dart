@@ -18,6 +18,10 @@ class AppState extends ChangeNotifier {
   String? error;
   bool started = false;
 
+  /// Interface language: "en" or "ar". Stored in settings so it survives a
+  /// restart, and the whole window flips direction with it.
+  String localeCode = 'en';
+
   StreamSubscription<LiveSnapshot>? _ticks;
 
   Future<void> start() async {
@@ -29,6 +33,35 @@ class AppState extends ChangeNotifier {
         notifyListeners();
       });
       await refresh();
+      await loadLocale();
+    } catch (e) {
+      error = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadLocale() async {
+    try {
+      final Map<String, dynamic> reply =
+          await core.query('settings.get', <String, Object?>{'key': 'locale'});
+      final Object? value = reply['value'];
+      if (value == 'ar' || value == 'en') {
+        localeCode = value! as String;
+        notifyListeners();
+      }
+    } catch (_) {
+      // A missing or unreadable setting keeps the default language.
+    }
+  }
+
+  Future<void> setLocale(String code) async {
+    localeCode = code;
+    notifyListeners();
+    try {
+      await core.request('settings.update', <String, Object?>{
+        'key': 'locale',
+        'value': code,
+      });
     } catch (e) {
       error = e.toString();
       notifyListeners();

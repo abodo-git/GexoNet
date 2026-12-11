@@ -11,5 +11,86 @@
   "degraded": "Some traffic could not be attributed",
   "blocked": "Blocked",
   "allowed": "Allowed",
-  "limitReached": "Limit reached"
+  "limitReached": "Limit reached",
+  "todayBytes": "Today {bytes}",
+  "@todayBytes": {
+    "placeholders": {
+      "bytes": {
+        "type": "String"
+      }
+    }
+  },
+  "monthBytes": "This month {bytes}",
+  "@monthBytes": {
+    "placeholders": {
+      "bytes": {
+        "type": "String"
+      }
+    }
+  },
+  "programsToday": "Programs today",
+  "noPrograms": "No programs seen yet",
+  "limits": "Limits",
+  "addLimit": "Add limit",
+  "newLimit": "New limit",
+  "noLimits": "No limits yet",
+  "daily": "Daily",
+  "monthly": "Monthly",
+  "budgetGb": "Budget, GB",
+  "warnPercent": "Warn, percent",
+  "alert": "Alert",
+  "block": "Block",
+  "cancel": "Cancel",
+  "save": "Save",
+  "remove": "Remove",
+  "limitSummary": "{period} {bytes}",
+  "@limitSummary": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      },
+      "bytes": {
+        "type": "String"
+      }
+    }
+  },
+  "limitDetail": "Warn at {percent} percent - {action}",
+  "@limitDetail": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "actionNone": "no action",
+  "actionAlert": "alert when reached",
+  "actionBlock": "block when reached",
+  "billingDay": "billing day {day}",
+  "@billingDay": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "networkAccess": "Network access",
+  "blockingNote": "Blocking needs administrator rights. The choice is applied to Windows Firewall, outbound only, for that program alone.",
+  "removeAllRules": "Remove all GexoNet rules",
+  "appToday": "{bytes} today - {state}",
+  "@appToday": {
+    "placeholders": {
+      "bytes": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "usage": "Usage",
+  "access": "Access",
+  "language": "Language"
 }

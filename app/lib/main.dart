@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app_state.dart';
 import 'core/ffi_core.dart';
+import 'l10n/app_localizations.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/limits_screen.dart';
 import 'screens/rules_screen.dart';
@@ -22,22 +24,51 @@ class GexoNetApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'GexoNet',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF15171A),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: GexoColors.down,
-          brightness: Brightness.dark,
+    return ListenableBuilder(
+      listenable: state,
+      builder: (BuildContext context, Widget? _) => MaterialApp(
+        onGenerateTitle: (BuildContext c) => AppLocalizations.of(c)!.appTitle,
+        debugShowCheckedModeBanner: false,
+        locale: Locale(state.localeCode),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+            theme: ThemeData(
+            // Arabic gets the Arabic face, so the window's type matches the
+            // rectangle's instead of falling back to a face that cannot join.
+            fontFamily: state.localeCode == 'ar' ? 'GexoArabic' : 'GexoLatin',
+            // The Arabic face sets a taller line box, which pushes the rail
+            // label up into the selection pill. A fixed line height keeps the
+            // label clear of it in both languages.
+            navigationRailTheme: NavigationRailThemeData(
+              selectedLabelTextStyle: _railLabel(state.localeCode),
+              unselectedLabelTextStyle: _railLabel(state.localeCode),
+            ),
+            useMaterial3: true,
+            brightness: Brightness.dark,
+            scaffoldBackgroundColor: const Color(0xFF15171A),
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: GexoColors.down,
+            brightness: Brightness.dark,
+          ),
         ),
+        home: HomeShell(state: state),
       ),
-      home: HomeShell(state: state),
     );
   }
 }
+
+/// The rail's label type, kept small with a fixed line height so the taller
+/// Arabic line box does not push the label into the selection pill.
+TextStyle _railLabel(String localeCode) => TextStyle(
+      fontFamily: localeCode == 'ar' ? 'GexoArabic' : 'GexoLatin',
+      fontSize: 11,
+      height: 1.0,
+    );
 
 /// The window behind the rectangle: three screens and the numbers they share.
 class HomeShell extends StatefulWidget {
@@ -62,28 +93,47 @@ class _HomeShellState extends State<HomeShell> {
 
     return ListenableBuilder(
       listenable: widget.state,
-      builder: (BuildContext context, Widget? _) => Scaffold(
+      builder: (BuildContext context, Widget? _) {
+        final AppLocalizations l10n = AppLocalizations.of(context)!;
+        return Scaffold(
         body: Row(
           children: <Widget>[
             NavigationRail(
+              // Wide enough for the Arabic labels, which are longer than the
+              // English ones, so nothing is clipped when the window is Arabic.
+              minWidth: 132,
               selectedIndex: _index,
               onDestinationSelected: (int i) => setState(() => _index = i),
               labelType: NavigationRailLabelType.all,
               backgroundColor: const Color(0xFF1B1E22),
-              destinations: const <NavigationRailDestination>[
+              trailing: Expanded(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: TextButton(
+                      onPressed: () =>
+                          widget.state.setLocale(l10n.localeName == 'ar' ? 'en' : 'ar'),
+                      child: Text(l10n.localeName == 'ar' ? 'English' : 'العربية'),
+                    ),
+                  ),
+                ),
+              ),
+              destinations: <NavigationRailDestination>[
                 NavigationRailDestination(
-                    icon: Icon(Icons.speed), label: Text('Usage')),
+                    icon: const Icon(Icons.speed), label: Text(l10n.usage)),
                 NavigationRailDestination(
-                    icon: Icon(Icons.data_usage), label: Text('Limits')),
+                    icon: const Icon(Icons.data_usage), label: Text(l10n.limits)),
                 NavigationRailDestination(
-                    icon: Icon(Icons.shield_outlined), label: Text('Access')),
+                    icon: const Icon(Icons.shield_outlined), label: Text(l10n.access)),
               ],
             ),
             const VerticalDivider(width: 1),
             Expanded(child: screens[_index]),
           ],
         ),
-      ),
+        );
+      },
     );
   }
 }

@@ -10,7 +10,7 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get appTitle => 'جيكسو نت';
+  String get appTitle => 'GexoNet';
 
   @override
   String get liveDown => 'تنزيل';
@@ -19,7 +19,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get liveUp => 'رفع';
 
   @override
-  String get topProgram => 'أكثر برنامج استهلاكًا الآن';
+  String get topProgram => 'أكثر برنامج الآن';
 
   @override
   String get today => 'اليوم';
@@ -28,20 +28,123 @@ class AppLocalizationsAr extends AppLocalizations {
   String get thisMonth => 'هذا الشهر';
 
   @override
-  String get peak => 'الأعلى';
+  String get peak => 'الذروة';
 
   @override
-  String get noData => 'لا يوجد استخدام مسجل بعد';
+  String get noData => 'لا يوجد استهلاك مسجّل بعد';
 
   @override
-  String get degraded => 'بعض البيانات لم يتم نسبها لبرنامج';
+  String get degraded => 'تعذّر نسب جزء من الاستهلاك إلى برنامج';
 
   @override
-  String get blocked => 'محظور';
+  String get blocked => 'محجوب';
 
   @override
   String get allowed => 'مسموح';
 
   @override
-  String get limitReached => 'تم الوصول إلى الحد';
+  String get limitReached => 'تم بلوغ الحد';
+
+  @override
+  String todayBytes(String bytes) {
+    return 'اليوم $bytes';
+  }
+
+  @override
+  String monthBytes(String bytes) {
+    return 'هذا الشهر $bytes';
+  }
+
+  @override
+  String get programsToday => 'البرامج اليوم';
+
+  @override
+  String get noPrograms => 'لم تُرصد برامج بعد';
+
+  @override
+  String get limits => 'الحدود';
+
+  @override
+  String get addLimit => 'إضافة حد';
+
+  @override
+  String get newLimit => 'حد جديد';
+
+  @override
+  String get noLimits => 'لا توجد حدود بعد';
+
+  @override
+  String get daily => 'يومي';
+
+  @override
+  String get monthly => 'شهري';
+
+  @override
+  String get budgetGb => 'الميزانية، غيغابايت';
+
+  @override
+  String get warnPercent => 'التحذير، بالنسبة المئوية';
+
+  @override
+  String get alert => 'تنبيه';
+
+  @override
+  String get block => 'حجب';
+
+  @override
+  String get cancel => 'إلغاء';
+
+  @override
+  String get save => 'حفظ';
+
+  @override
+  String get remove => 'إزالة';
+
+  @override
+  String limitSummary(String period, String bytes) {
+    return '$period $bytes';
+  }
+
+  @override
+  String limitDetail(String percent, String action) {
+    return 'تحذير عند $percent بالمئة - $action';
+  }
+
+  @override
+  String get actionNone => 'بلا إجراء';
+
+  @override
+  String get actionAlert => 'تنبيه عند الوصول';
+
+  @override
+  String get actionBlock => 'حجب عند الوصول';
+
+  @override
+  String billingDay(String day) {
+    return 'يوم الفوترة $day';
+  }
+
+  @override
+  String get networkAccess => 'الوصول إلى الشبكة';
+
+  @override
+  String get blockingNote =>
+      'الحجب يحتاج صلاحيات المدير. يُطبَّق الاختيار على جدار حماية Windows، على الاتصالات الصادرة فقط، ولهذا البرنامج وحده.';
+
+  @override
+  String get removeAllRules => 'إزالة كل قواعد GexoNet';
+
+  @override
+  String appToday(String bytes, String state) {
+    return '$bytes اليوم - $state';
+  }
+
+  @override
+  String get usage => 'الاستهلاك';
+
+  @override
+  String get access => 'الوصول';
+
+  @override
+  String get language => 'اللغة';
 }

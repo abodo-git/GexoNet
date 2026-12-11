@@ -70,4 +70,63 @@ void main() {
     expect(find.byType(SwitchListTile), findsOneWidget);
     expect(find.textContaining('Allowed'), findsOneWidget);
   });
+
+  testWidgets('the window speaks Arabic and reads right to left',
+      (WidgetTester tester) async {
+    final AppState state = AppState(FakeCore(
+      apps: <Map<String, dynamic>>[
+        <String, dynamic>{'app_id': 1, 'name': 'chrome.exe', 'bytes': 3000000000},
+      ],
+      limits: <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 1,
+          'scope': 0,
+          'app_id': 0,
+          'period': 0,
+          'bytes': 5000000000,
+          'warn_percent': 80,
+          'on_reach': 2,
+          'anchor_day': 1,
+          'enabled': true,
+        },
+      ],
+    ));
+    await state.refresh();
+    state.localeCode = 'ar';
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+
+    // The rail and the dashboard are Arabic, not the English defaults.
+    expect(find.text('الاستهلاك'), findsOneWidget);
+    expect(find.text('الحدود'), findsOneWidget);
+    expect(find.textContaining('البرامج اليوم'), findsOneWidget);
+    expect(find.textContaining('اليوم'), findsWidgets);
+
+    // The whole window runs right to left.
+    final Directionality direction =
+        tester.widget<Directionality>(find.byType(Directionality).first);
+    expect(direction.textDirection, TextDirection.rtl);
+
+    // A limit reads in Arabic on the limits screen.
+    await tester.tap(find.text('الحدود'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('يومي 5 GB'), findsOneWidget);
+    expect(find.textContaining('حجب عند الوصول'), findsOneWidget);
+
+    // The language button offers the other language, in that language.
+    expect(find.text('English'), findsOneWidget);
+  });
+
+  testWidgets('the language choice is saved and survives a restart',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    final AppState state = AppState(core);
+    await state.refresh();
+    await state.setLocale('ar');
+    expect(core.settings['locale'], 'ar');
+
+    final AppState again = AppState(core);
+    await again.loadLocale();
+    expect(again.localeCode, 'ar');
+  });
 }

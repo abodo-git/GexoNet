@@ -15,6 +15,7 @@ class FakeCore implements NetworkCore {
   final List<Map<String, dynamic>> limits;
   final List<Map<String, dynamic>> rules;
   final List<String> requests = <String>[];
+  final Map<String, String> settings = <String, String>{};
   final StreamController<LiveSnapshot> _ticks = StreamController<LiveSnapshot>.broadcast();
 
   @override
@@ -50,6 +51,8 @@ class FakeCore implements NetworkCore {
         return <String, dynamic>{'limits': limits};
       case 'rules.list':
         return <String, dynamic>{'rules': rules};
+      case 'settings.get':
+        return <String, dynamic>{'value': settings[params['key'] as String? ?? '']};
       case 'snapshot.live':
         final LiveSnapshot s = await snapshot();
         return <String, dynamic>{
@@ -72,6 +75,10 @@ class FakeCore implements NetworkCore {
   Future<Map<String, dynamic>> request(String method,
       [Map<String, Object?> params = const <String, Object?>{}]) async {
     requests.add(method);
+    if (method == 'settings.update') {
+      settings[params['key'] as String? ?? ''] = params['value'] as String? ?? '';
+      return <String, dynamic>{'saved': true};
+    }
     return <String, dynamic>{'ok': true};
   }
 }
