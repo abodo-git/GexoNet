@@ -61,9 +61,46 @@ TEST(abi_live_snapshot_is_json_with_the_fields_the_ui_reads) {
 }
 
 TEST(abi_unimplemented_calls_say_so) {
-  const std::string json = Take(gexonet_request("rules.set", "{}"));
+  /* Firewall execution lands in M7; until then the call states that plainly. */
+  const std::string json = Take(gexonet_request("firewall.revert_all", "{}"));
   CHECK(json.find("not_implemented") != std::string::npos);
-  CHECK(json.find("rules.set") != std::string::npos);
+  CHECK(json.find("firewall.revert_all") != std::string::npos);
+}
+
+TEST(abi_limits_round_trip_through_the_store) {
+  const std::string created = Take(gexonet_request(
+      "limits.upsert",
+      "{\"scope\":0,\"period\":0,\"bytes\":1000000,\"warn_percent\":80,\"on_reach\":1}"));
+  CHECK(created.find("\"id\"") != std::string::npos);
+  const std::string listed = Take(gexonet_query("limits.list", "{}"));
+  CHECK(listed.find("\"limits\"") != std::string::npos);
+  CHECK(listed.find("\"bytes\":1000000") != std::string::npos);
+}
+
+TEST(abi_a_limit_without_a_budget_is_refused) {
+  const std::string json =
+      Take(gexonet_request("limits.upsert", "{\"scope\":0,\"bytes\":0}"));
+  CHECK(json.find("error") != std::string::npos);
+}
+
+TEST(abi_settings_round_trip) {
+  const std::string saved = Take(
+      gexonet_request("settings.update", "{\"key\":\"language\",\"value\":\"ar\"}"));
+  CHECK(saved.find("\"saved\":true") != std::string::npos);
+  const std::string read = Take(gexonet_query("settings.get", "{\"key\":\"language\"}"));
+  CHECK(read.find("\"value\":\"ar\"") != std::string::npos);
+}
+
+TEST(abi_rules_are_recorded_and_cleared) {
+  const std::string set =
+      Take(gexonet_request("rules.set", "{\"app_id\":7,\"direction\":0,\"action\":1}"));
+  CHECK(set.find("\"id\"") != std::string::npos);
+  const std::string listed = Take(gexonet_query("rules.list", "{}"));
+  CHECK(listed.find("\"app_id\":7") != std::string::npos);
+  const std::string cleared = Take(gexonet_request("rules.clear", "{}"));
+  CHECK(cleared.find("\"cleared\":true") != std::string::npos);
+  const std::string after = Take(gexonet_query("rules.list", "{}"));
+  CHECK(after.find("\"rules\":[]") != std::string::npos);
 }
 
 TEST(abi_stop_is_safe_when_never_started) {
@@ -74,7 +111,7 @@ TEST(abi_stop_is_safe_when_never_started) {
 
 TEST(abi_db_stats_opens_and_migrates) {
   const std::string json = Take(gexonet_query("db.stats", nullptr));
-  CHECK(json.find("\"schema_version\":1") != std::string::npos);
+  CHECK(json.find("\"schema_version\":2") != std::string::npos);
   CHECK(json.find("\"minute_rows\"") != std::string::npos);
 }
 

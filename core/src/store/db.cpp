@@ -45,6 +45,32 @@ const char* kSchema[] = {
     "  bytes INTEGER NOT NULL,"
     "  PRIMARY KEY(ts_minute, iface_id, direction)) WITHOUT ROWID",
     "CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    /* Schema 2: limits, their fired events, and the firewall intents. */
+    "CREATE TABLE IF NOT EXISTS limits("
+    "  id INTEGER PRIMARY KEY,"
+    "  scope INTEGER NOT NULL,"
+    "  app_id INTEGER NOT NULL DEFAULT 0,"
+    "  period INTEGER NOT NULL,"
+    "  bytes INTEGER NOT NULL,"
+    "  warn_percent INTEGER NOT NULL DEFAULT 80,"
+    "  on_reach INTEGER NOT NULL DEFAULT 1,"
+    "  anchor_day INTEGER NOT NULL DEFAULT 1,"
+    "  enabled INTEGER NOT NULL DEFAULT 1)",
+    "CREATE TABLE IF NOT EXISTS limit_events("
+    "  id INTEGER PRIMARY KEY,"
+    "  limit_id INTEGER NOT NULL,"
+    "  period_start INTEGER NOT NULL,"
+    "  bytes_used INTEGER NOT NULL,"
+    "  kind TEXT NOT NULL,"
+    "  fired_at INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS rules("
+    "  id INTEGER PRIMARY KEY,"
+    "  app_id INTEGER NOT NULL,"
+    "  direction INTEGER NOT NULL,"
+    "  action INTEGER NOT NULL,"
+    "  source TEXT NOT NULL,"
+    "  created_at INTEGER NOT NULL,"
+    "  UNIQUE(app_id, direction))",
 };
 
 bool BindInt64(sqlite3_stmt* st, int index, int64_t value) {
@@ -376,6 +402,193 @@ uint64_t Database::totalBytes(int64_t from_ts, int64_t to_ts) const {
   }
   sqlite3_finalize(st);
   return total;
+}
+
+bool Database::appNames(std::vector<AppTotal>* totals, std::string* error) const {
+  if (!db_ || !totals) {
+    if (error) *error = "database is not open";
+    return false;
+  }
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_, "SELECT display_name, exe_path FROM apps WHERE id = ?1", -1, &st,
+                         nullptr) != SQLITE_OK) {
+    if (error) *error = SqlError(db_, "preparing the app name lookup");
+    return false;
+  }
+  for (auto& total : *totals) {
+    sqlite3_reset(st);
+    sqlite3_clear_bindings(st);
+    BindInt64(st, 1, static_cast<int64_t>(total.app_id));
+    if (sqlite3_step(st) == SQLITE_ROW) {
+      const unsigned char* name = sqlite3_column_text(st, 0);
+      const unsigned char* path = sqlite3_column_text(st, 1);
+      total.name = name && *name ? reinterpret_cast<const char*>(name)
+                                 : (path ? reinterpret_cast<const char*>(path) : "");
+    } else {
+      total.name = total.app_id == 0 ? "All programs" : "Unknown";
+    }
+  }
+  sqlite3_finalize(st);
+  return true;
+}
+
+bool Database::upsertLimit(LimitRecord* limit, std::string* error) {
+  if (!db_ || !limit) {
+    if (error) *error = "database is not open";
+    return false;
+  }
+  /* id 0 means "new": NULLIF lets the row take a fresh id, while a real id
+   * conflicts and updates in place, so an edit never adds a second row. */
+  const char* sql =
+      "INSERT INTO limits(id, scope, app_id, period, bytes, warn_percent, on_reach, anchor_day,"
+      " enabled) VALUES(NULLIF(?1, 0), ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"
+      " ON CONFLICT(id) DO UPDATE SET"
+      "  scope = excluded.scope, app_id = excluded.app_id, period = excluded.period,"
+      "  bytes = excluded.bytes, warn_percent = excluded.warn_percent,"
+      "  on_reach = excluded.on_reach, anchor_day = excluded.anchor_day,"
+      "  enabled = excluded.enabled"
+      " RETURNING id";
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &st, nullptr) != SQLITE_OK) {
+    if (error) *error = SqlError(db_, "preparing the limit write");
+    return false;
+  }
+  BindInt64(st, 1, limit->id);
+  sqlite3_bind_int(st, 2, limit->scope);
+  BindInt64(st, 3, limit->app_id);
+  sqlite3_bind_int(st, 4, limit->period);
+  BindInt64(st, 5, limit->bytes);
+  sqlite3_bind_int(st, 6, limit->warn_percent);
+  sqlite3_bind_int(st, 7, limit->on_reach);
+  sqlite3_bind_int(st, 8, limit->anchor_day);
+  sqlite3_bind_int(st, 9, limit->enabled ? 1 : 0);
+  const int rc = sqlite3_step(st);
+  if (rc != SQLITE_ROW) {
+    if (error) *error = SqlError(db_, "writing the limit");
+    sqlite3_finalize(st);
+    return false;
+  }
+  limit->id = sqlite3_column_int64(st, 0);
+  sqlite3_finalize(st);
+  return true;
+}
+
+bool Database::deleteLimit(int64_t id, std::string* error) {
+  if (!db_) {
+    if (error) *error = "database is not open";
+    return false;
+  }
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_, "DELETE FROM limits WHERE id = ?1", -1, &st, nullptr) != SQLITE_OK) {
+    if (error) *error = SqlError(db_, "preparing the limit delete");
+    return false;
+  }
+  BindInt64(st, 1, id);
+  const int rc = sqlite3_step(st);
+  sqlite3_finalize(st);
+  if (rc != SQLITE_DONE) {
+    if (error) *error = SqlError(db_, "deleting the limit");
+    return false;
+  }
+  return true;
+}
+
+bool Database::listLimits(std::vector<LimitRecord>* out, std::string* error) const {
+  if (!out) return false;
+  out->clear();
+  if (!db_) {
+    if (error) *error = "database is not open";
+    return false;
+  }
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_,
+                         "SELECT id, scope, app_id, period, bytes, warn_percent, on_reach,"
+                         " anchor_day, enabled FROM limits ORDER BY id",
+                         -1, &st, nullptr) != SQLITE_OK) {
+    if (error) *error = SqlError(db_, "preparing the limit list");
+    return false;
+  }
+  while (sqlite3_step(st) == SQLITE_ROW) {
+    LimitRecord r;
+    r.id = sqlite3_column_int64(st, 0);
+    r.scope = sqlite3_column_int(st, 1);
+    r.app_id = sqlite3_column_int64(st, 2);
+    r.period = sqlite3_column_int(st, 3);
+    r.bytes = sqlite3_column_int64(st, 4);
+    r.warn_percent = sqlite3_column_int(st, 5);
+    r.on_reach = sqlite3_column_int(st, 6);
+    r.anchor_day = sqlite3_column_int(st, 7);
+    r.enabled = sqlite3_column_int(st, 8) != 0;
+    out->push_back(r);
+  }
+  sqlite3_finalize(st);
+  return true;
+}
+
+bool Database::upsertRule(RuleRecord* rule, std::string* error) {
+  if (!db_ || !rule) {
+    if (error) *error = "database is not open";
+    return false;
+  }
+  const char* sql =
+      "INSERT INTO rules(app_id, direction, action, source, created_at)"
+      " VALUES(?1, ?2, ?3, ?4, ?5)"
+      " ON CONFLICT(app_id, direction) DO UPDATE SET"
+      "  action = excluded.action, source = excluded.source"
+      " RETURNING id";
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &st, nullptr) != SQLITE_OK) {
+    if (error) *error = SqlError(db_, "preparing the rule write");
+    return false;
+  }
+  BindInt64(st, 1, rule->app_id);
+  sqlite3_bind_int(st, 2, rule->direction);
+  sqlite3_bind_int(st, 3, rule->action);
+  BindText(st, 4, rule->source);
+  BindInt64(st, 5, rule->created_at);
+  const int rc = sqlite3_step(st);
+  if (rc != SQLITE_ROW) {
+    if (error) *error = SqlError(db_, "writing the rule");
+    sqlite3_finalize(st);
+    return false;
+  }
+  rule->id = sqlite3_column_int64(st, 0);
+  sqlite3_finalize(st);
+  return true;
+}
+
+bool Database::clearRules(std::string* error) {
+  return exec("DELETE FROM rules", error);
+}
+
+bool Database::listRules(std::vector<RuleRecord>* out, std::string* error) const {
+  if (!out) return false;
+  out->clear();
+  if (!db_) {
+    if (error) *error = "database is not open";
+    return false;
+  }
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_,
+                         "SELECT id, app_id, direction, action, source, created_at FROM rules"
+                         " ORDER BY id",
+                         -1, &st, nullptr) != SQLITE_OK) {
+    if (error) *error = SqlError(db_, "preparing the rule list");
+    return false;
+  }
+  while (sqlite3_step(st) == SQLITE_ROW) {
+    RuleRecord r;
+    r.id = sqlite3_column_int64(st, 0);
+    r.app_id = sqlite3_column_int64(st, 1);
+    r.direction = sqlite3_column_int(st, 2);
+    r.action = sqlite3_column_int(st, 3);
+    const unsigned char* text = sqlite3_column_text(st, 4);
+    r.source = text ? reinterpret_cast<const char*>(text) : "";
+    r.created_at = sqlite3_column_int64(st, 5);
+    out->push_back(r);
+  }
+  sqlite3_finalize(st);
+  return true;
 }
 
 bool Database::setSetting(const std::string& key, const std::string& value, std::string* error) {

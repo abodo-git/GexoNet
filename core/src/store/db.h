@@ -24,6 +24,30 @@ struct AppRecord {
 struct AppTotal {
   uint32_t app_id = 0;
   uint64_t bytes = 0;
+  std::string name; /* filled by appNames */
+};
+
+/* A stored firewall intent. The Windows side turns it into a rule; the table is
+ * the record of what we asked for, so a revert works even after a crash. */
+struct RuleRecord {
+  int64_t id = 0;
+  int64_t app_id = 0;
+  int direction = 0; /* 0 = out, 1 = in */
+  int action = 0;    /* 0 = allow, 1 = block */
+  std::string source;
+  int64_t created_at = 0;
+};
+
+struct LimitRecord {
+  int64_t id = 0;
+  int scope = 0;   /* 0 = total, 1 = app */
+  int64_t app_id = 0;
+  int period = 0;  /* 0 = day, 1 = month */
+  int64_t bytes = 0;
+  int warn_percent = 80;
+  int on_reach = 1; /* 0 none, 1 alert, 2 block */
+  int anchor_day = 1;
+  bool enabled = true;
 };
 
 /* Local history. SQLite in WAL mode, one file under the app's data directory.
@@ -34,7 +58,7 @@ struct AppTotal {
  * history. Every write of a minute's rows is one transaction. */
 class Database {
  public:
-  static constexpr int kSchemaVersion = 1;
+  static constexpr int kSchemaVersion = 2;
 
   Database();
   ~Database();
@@ -69,14 +93,28 @@ class Database {
 
   uint64_t totalBytes(int64_t from_ts, int64_t to_ts) const;
 
+  /* Names for a set of app ids, so a list of numbers becomes a list of programs. */
+  bool appNames(std::vector<AppTotal>* totals, std::string* error) const;
+
+  bool upsertLimit(LimitRecord* limit, std::string* error);
+  bool deleteLimit(int64_t id, std::string* error);
+  bool listLimits(std::vector<LimitRecord>* out, std::string* error) const;
+
+  bool upsertRule(RuleRecord* rule, std::string* error);
+  bool clearRules(std::string* error);
+  bool listRules(std::vector<RuleRecord>* out, std::string* error) const;
+
   bool setSetting(const std::string& key, const std::string& value, std::string* error);
   bool getSetting(const std::string& key, std::string* value, std::string* error) const;
 
   bool integrityCheck(std::string* error) const;
+
+  /* Runs one statement. Exposed for migrations and for tests that have to build
+   * an older schema on purpose. */
+  bool exec(const char* sql, std::string* error);
   int64_t rowCount(const char* table) const;
 
  private:
-  bool exec(const char* sql, std::string* error);
   bool tableExists(const char* name) const;
 
   sqlite3* db_ = nullptr;
