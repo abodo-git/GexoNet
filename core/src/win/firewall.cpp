@@ -3,6 +3,7 @@
 #ifdef _WIN32
 
 #include <windows.h>
+#include <comdef.h>  // _bstr_t, for the BSTR parameters the firewall API takes
 #include <netfw.h>
 #include <objbase.h>
 
