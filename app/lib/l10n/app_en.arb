@@ -95,5 +95,11 @@
   "language": "Language",
   "notElevated": "GexoNet is running without the rights it needs",
   "notElevatedBody": "Windows only lets an administrator start the traffic measurement, so nothing is being counted right now. Start it the proper way and this window closes.",
-  "relaunchElevated": "Start it with the rights it needs"
+  "relaunchElevated": "Start it with the rights it needs",
+  "notElevatedNoTask": "The logon task that should start GexoNet is missing, so it will ask Windows for permission instead.",
+  "startFailed": "GexoNet could not start measuring.",
+  "startFailedHint": "Nothing is being counted. The details are in gexonet.log in your GexoNet data folder.",
+  "relaunchFailed": "Windows did not start it with the rights it needs. Right-click the GexoNet shortcut and choose Run as administrator.",
+  "quit": "Quit",
+  "waitingForTraffic": "Measuring. No traffic has been recorded yet, so these figures will stay at zero until something uses the network."
 }

@@ -157,4 +157,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get relaunchElevated => 'Start it with the rights it needs';
+
+  @override
+  String get notElevatedNoTask =>
+      'The logon task that should start GexoNet is missing, so it will ask Windows for permission instead.';
+
+  @override
+  String get startFailed => 'GexoNet could not start measuring.';
+
+  @override
+  String get startFailedHint =>
+      'Nothing is being counted. The details are in gexonet.log in your GexoNet data folder.';
+
+  @override
+  String get relaunchFailed =>
+      'Windows did not start it with the rights it needs. Right-click the GexoNet shortcut and choose Run as administrator.';
+
+  @override
+  String get quit => 'Quit';
+
+  @override
+  String get waitingForTraffic =>
+      'Measuring. No traffic has been recorded yet, so these figures will stay at zero until something uses the network.';
 }

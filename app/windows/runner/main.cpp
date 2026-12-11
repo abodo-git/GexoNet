@@ -3,12 +3,16 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 #include "flutter_window.h"
 #include "overlay_behavior.h"
 #include "win/firewall.h"
 #include "utils.h"
+
+/* Starts the rectangle in its own process; defined below. */
+HANDLE StartWidgetProcess();
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
@@ -31,9 +35,15 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
    * geometry and mode restored from the last run. Without it the app is a
    * normal window, which is what the dashboard needs. */
   bool widget_mode = false;
+  /* --no-widget exists for the build check that proves the rectangle is on
+   * screen: with it, the check must fail. It is not a user setting. */
+  bool start_widget = true;
   for (auto it = command_line_arguments.begin(); it != command_line_arguments.end();) {
     if (*it == "--widget") {
       widget_mode = true;
+      it = command_line_arguments.erase(it);
+    } else if (*it == "--no-widget") {
+      start_widget = false;
       it = command_line_arguments.erase(it);
     } else {
       ++it;
@@ -60,6 +70,19 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
+  /* One dashboard at a time: a second launch brings the existing window forward
+   * instead of starting a second measurement session. */
+  HANDLE single = ::CreateMutexW(nullptr, FALSE, L"Local\\GexoNetDashboard");
+  const bool already_running = single != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS;
+  if (already_running && !widget_mode) {
+    if (HWND existing = ::FindWindowW(nullptr, L"gexonet")) {
+      ::ShowWindow(existing, SW_SHOW);
+      ::SetForegroundWindow(existing);
+    }
+    ::CloseHandle(single);
+    return EXIT_SUCCESS;
+  }
+
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
@@ -76,7 +99,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   if (!window.Create(L"gexonet", origin, size)) {
     return EXIT_FAILURE;
   }
-  window.SetQuitOnClose(true);
+  /* The rectangle is the product, so closing the dashboard hides it rather than
+   * ending the app: measurement carries on and the rectangle stays on screen.
+   * Quit is a button in the window, which ends the process and the rectangle
+   * with it. */
+  window.SetQuitOnClose(widget_mode);
 
   if (widget_mode) {
     HWND handle = window.GetHandle();
@@ -89,12 +116,25 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::SetTimer(handle, 1, 1000, nullptr);
   }
 
+  /* The rectangle runs as its own process, in a job object so it can never
+   * outlive the dashboard that started it. */
+  HANDLE widget_job = nullptr;
+  if (!widget_mode && start_widget) {
+    widget_job = StartWidgetProcess();
+  }
+
   bool hidden_for_fullscreen = false;
   const bool hide_on_fullscreen = widget_mode ? overlay::LoadHideOnFullscreen() : false;
   ULONGLONG last_fullscreen_check = 0;
 
   ::MSG msg;
   while (::GetMessage(&msg, nullptr, 0, 0)) {
+    /* Closing the dashboard hides it; the app keeps measuring and the rectangle
+     * stays where it is. */
+    if (!widget_mode && msg.message == WM_CLOSE && msg.hwnd == window.GetHandle()) {
+      ::ShowWindow(window.GetHandle(), SW_HIDE);
+      continue;
+    }
     if (widget_mode && ::GetTickCount64() - last_fullscreen_check >= 1000) {
       last_fullscreen_check = ::GetTickCount64();
       hidden_for_fullscreen = overlay::UpdateFullscreenVisibility(
@@ -116,6 +156,39 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     overlay::SavePlacement(placement);
   }
 
+  if (widget_job) ::CloseHandle(widget_job);
+  if (single) ::CloseHandle(single);
   ::CoUninitialize();
   return EXIT_SUCCESS;
+}
+
+/* Starts the rectangle: this same program with --widget, in a job object so it
+ * closes when the dashboard closes. */
+HANDLE StartWidgetProcess() {
+  wchar_t self[MAX_PATH] = {0};
+  if (::GetModuleFileNameW(nullptr, self, MAX_PATH) == 0) return nullptr;
+  wchar_t command[MAX_PATH + 32] = {0};
+  std::swprintf(command, MAX_PATH + 32, L"\"%s\" --widget", self);
+
+  STARTUPINFOW startup;
+  std::memset(&startup, 0, sizeof(startup));
+  startup.cb = sizeof(startup);
+  PROCESS_INFORMATION process;
+  std::memset(&process, 0, sizeof(process));
+  if (!::CreateProcessW(nullptr, command, nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr,
+                        nullptr, &startup, &process)) {
+    return nullptr;
+  }
+
+  HANDLE job = ::CreateJobObjectW(nullptr, nullptr);
+  if (job) {
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits;
+    std::memset(&limits, 0, sizeof(limits));
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    ::SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
+    ::AssignProcessToJobObject(job, process.hProcess);
+  }
+  ::CloseHandle(process.hThread);
+  ::CloseHandle(process.hProcess);
+  return job;
 }

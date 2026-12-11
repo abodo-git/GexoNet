@@ -134,6 +134,30 @@ jobs:
       - name: Build the Windows runner
         working-directory: app
         run: flutter build windows --debug
+      - name: Build the window probe
+        run: |
+          cmake -S core -B corebuild -A x64
+          cmake --build corebuild --config Release --target gx_window_probe -j
+      - name: The rectangle is on screen, and the check fails without it
+        shell: pwsh
+        run: |
+          $probe = ".\\corebuild\\Release\\gx_window_probe.exe"
+          $app = ".\\app\\build\\windows\\x64\\runner\\Release\\gexonet.exe"
+          Write-Host "plant: launching with --no-widget, the check must fail"
+          & $probe $app --no-widget
+          $plant = $LASTEXITCODE
+          Write-Host "plant exit code: $plant"
+          if ($plant -eq 0) {
+            Write-Host "::error::The check passed with the rectangle switched off, so it proves nothing."
+            exit 1
+          }
+          Write-Host "now the real launch"
+          & $probe $app
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::No topmost frameless window appeared: the rectangle is not being started."
+            exit 1
+          }
+          Write-Host "Proven: the rectangle window exists when the app runs."
 
   package-windows:
     name: Package the Windows build
@@ -216,3 +240,37 @@ jobs:
         if: always()
         shell: pwsh
         run: .\build\Release\gx_firewall_probe.exe revert
+
+  windows-task:
+    name: The logon task exists, runs, and comes up elevated
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the task probe
+        run: |
+          cmake -S core -B build -A x64
+          cmake --build build --config Release --target gx_task_probe -j
+      - name: Create it, query it, run it, check elevation, delete it
+        shell: pwsh
+        run: |
+          $probe = ".\\build\\Release\\gx_task_probe.exe"
+          $report = Join-Path $env:TEMP 'gexonet-task-report.json'
+          Remove-Item $report -ErrorAction SilentlyContinue
+          & $probe create $probe 'report' $report
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::Could not create the logon task."; exit 1 }
+          & $probe query
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::The task is not there after creating it."; exit 1 }
+          & $probe run
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::Task Scheduler refused to run the task."; exit 1 }
+          for ($i = 0; $i -lt 30 -and -not (Test-Path $report); $i++) { Start-Sleep -Seconds 2 }
+          if (-not (Test-Path $report)) {
+            Write-Host "::error::The task ran but produced nothing, so the meter would never start."
+            exit 1
+          }
+          $json = Get-Content $report -Raw | ConvertFrom-Json
+          Write-Host "the process the task started reports elevated=$($json.elevated)"
+          if (-not $json.elevated) { Write-Host "::error::The task started an unelevated process."; exit 1 }
+          & $probe delete
+          & $probe query
+          if ($LASTEXITCODE -eq 0) { Write-Host "::error::The task survived deletion."; exit 1 }
+          Write-Host "Proven: task created, found, ran elevated, deleted, gone."

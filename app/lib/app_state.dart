@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'dart:io' show exit;
+import 'dart:convert' show jsonEncode;
+import 'dart:io' as io show File, FileMode, Platform, exit;
 
 import 'package:flutter/foundation.dart';
 
@@ -16,7 +17,9 @@ class AppState extends ChangeNotifier {
   List<AppUsage> apps = const <AppUsage>[];
   List<LimitView> limits = const <LimitView>[];
   List<RuleView> rules = const <RuleView>[];
-  String? error;
+  /// Why the meter could not start, as a key the window translates. The raw
+  /// text from the core never reaches the screen; it goes to the log.
+  String? errorKey;
   bool started = false;
 
   /// Interface language: "en" or "ar". Stored in settings so it survives a
@@ -27,10 +30,23 @@ class AppState extends ChangeNotifier {
   /// needs. The window says so instead of showing a meter that counts nothing.
   bool elevated = true;
 
+  /// Whether the logon task that starts the elevated copy exists.
+  bool taskExists = true;
+
   StreamSubscription<LiveSnapshot>? _ticks;
+  Timer? _refresh;
 
   Future<void> start() async {
     try {
+      await loadLocale();
+      await loadStatus();
+      if (!elevated) {
+        // Measuring without the rights would mean a dashboard of zeros, so the
+        // core is not started at all and the window says why.
+        started = false;
+        notifyListeners();
+        return;
+      }
       await core.start();
       started = true;
       _ticks = core.ticks.listen((LiveSnapshot s) {
@@ -38,10 +54,61 @@ class AppState extends ChangeNotifier {
         notifyListeners();
       });
       await refresh();
-      await loadLocale();
+      /* History is read again on a timer: ticks carry the live figures only, so
+       * without this the program list and the totals stay at their first,
+       * empty read and the window says 0 B forever. */
+      _refresh?.cancel();
+      _refresh = Timer.periodic(const Duration(seconds: 5), (Timer _) {
+        refresh();
+        publishLive();
+      });
     } catch (e) {
-      error = e.toString();
+      _log(e);
+      errorKey = 'startFailed';
       notifyListeners();
+    }
+  }
+
+  /// Writes the live figures where the rectangle can read them, so the widget
+  /// process needs no session of its own.
+  Future<void> publishLive() async {
+    try {
+      await core.request('settings.update', <String, Object?>{
+        'key': 'live',
+        'value': '{"down_bps":${snapshot.downBps},"up_bps":${snapshot.upBps},'
+            '"top_app_bps":${snapshot.topAppBps},"events":${snapshot.events},'
+            '"bytes":$todayBytes,"ts":${DateTime.now().millisecondsSinceEpoch ~/ 1000}}',
+      });
+    } catch (e) {
+      _log(e);
+    }
+  }
+
+  /// Reads the process's elevation and whether the logon task is there.
+  Future<void> loadStatus() async {
+    try {
+      final Map<String, dynamic> status = await core.query('app.status');
+      elevated = status['elevated'] as bool? ?? true;
+      taskExists = status['task'] as bool? ?? true;
+    } catch (e) {
+      _log(e);
+    }
+  }
+
+  /// Keeps the core's own words out of the window and in a file, where they are
+  /// useful instead of alarming.
+  void _log(Object error) {
+    try {
+      final String base = io.Platform.environment['LOCALAPPDATA'] ?? '.';
+      final io.File file = io.File('$base/GexoNet/gexonet.log');
+      file.parent.createSync(recursive: true);
+      file.writeAsStringSync(
+        '${DateTime.now().toIso8601String()}  $error\n',
+        mode: io.FileMode.append,
+        flush: true,
+      );
+    } catch (_) {
+      // A log that cannot be written must not take the window down with it.
     }
   }
 
@@ -62,13 +129,24 @@ class AppState extends ChangeNotifier {
   /// Asks the logon task to start an elevated copy, then closes this one.
   Future<void> relaunchElevated() async {
     try {
-      await core.request('app.relaunch_elevated');
+      final Map<String, dynamic> reply = await core.request('app.relaunch_elevated');
+      if (reply['started'] != true) {
+        errorKey = 'relaunchFailed';
+        notifyListeners();
+        return;
+      }
     } catch (e) {
-      error = e.toString();
+      _log(e);
+      errorKey = 'relaunchFailed';
       notifyListeners();
       return;
     }
-    exit(0);
+    io.exit(0);
+  }
+
+  /// Ends the app: the rectangle runs in a job object, so it goes with it.
+  void quit() {
+    io.exit(0);
   }
 
   Future<void> setLocale(String code) async {
@@ -80,7 +158,8 @@ class AppState extends ChangeNotifier {
         'value': code,
       });
     } catch (e) {
-      error = e.toString();
+      _log(e);
+      errorKey = 'startFailed';
       notifyListeners();
     }
   }
@@ -122,16 +201,14 @@ class AppState extends ChangeNotifier {
           .map((dynamic e) => LimitView.fromJson(e as Map<String, dynamic>))
           .toList(growable: false);
 
-      final Map<String, dynamic> status = await core.query('app.status');
-      elevated = status['elevated'] as bool? ?? true;
-
       final Map<String, dynamic> ruleJson = await core.query('rules.list');
       rules = ((ruleJson['rules'] as List<dynamic>?) ?? <dynamic>[])
           .map((dynamic e) => RuleView.fromJson(e as Map<String, dynamic>))
           .toList(growable: false);
-      error = null;
+      errorKey = null;
     } catch (e) {
-      error = e.toString();
+      _log(e);
+      errorKey = 'startFailed';
     }
     notifyListeners();
   }

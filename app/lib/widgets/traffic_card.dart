@@ -99,7 +99,10 @@ class TrafficCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${formatBitsPerSecond(peakBps)} ${axisUnitForBits(peakBps)}',
+                          // The formatted value already carries its unit; adding
+                          // the axis unit again printed "0 bps bps".
+                          '${formatBitsPerSecond(peakBps).value} '
+                          '${formatBitsPerSecond(peakBps).unit}',
                           textDirection: TextDirection.ltr,
                           style: TextStyle(
                             color: GexoColors.secondaryText,
