@@ -96,6 +96,9 @@ class Database {
   /* Names for a set of app ids, so a list of numbers becomes a list of programs. */
   bool appNames(std::vector<AppTotal>* totals, std::string* error) const;
 
+  /* Image path for one app id, empty when it is not known. */
+  std::string appPath(int64_t app_id) const;
+
   bool upsertLimit(LimitRecord* limit, std::string* error);
   bool deleteLimit(int64_t id, std::string* error);
   bool listLimits(std::vector<LimitRecord>* out, std::string* error) const;

@@ -165,3 +165,34 @@ jobs:
           name: gexonet-installer
           path: installer/Output/*.exe
           if-no-files-found: error
+
+  windows-firewall:
+    name: Firewall rule applied, listed and removed
+    runs-on: windows-latest
+    needs: [windows-tests]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure and build the probe
+        run: |
+          cmake -S core -B build -A x64
+          cmake --build build --config Release --target gx_firewall_probe -j
+      - name: Apply, list, remove, list again
+        shell: pwsh
+        run: |
+          $probe = ".\build\Release\gx_firewall_probe.exe"
+          $target = "$env:SystemRoot\System32\curl.exe"
+          Write-Host "before:"; & $probe list
+          & $probe apply $target 9001
+          Write-Host "after apply:"; & $probe list
+          & $probe remove 9001
+          Write-Host "after remove:"; & $probe list
+          $after = & $probe list | ConvertFrom-Json
+          if ($after.count -ne 0) {
+            Write-Host "::error::A GexoNet rule survived removal."
+            exit 1
+          }
+          Write-Host "No GexoNet rule remains."
+      - name: Always leave the machine clean
+        if: always()
+        shell: pwsh
+        run: .\build\Release\gx_firewall_probe.exe revert

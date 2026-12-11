@@ -31,6 +31,24 @@ class RulesScreen extends StatelessWidget {
           'Blocking needs administrator rights. The choice is recorded here and applied to Windows Firewall.',
           style: TextStyle(color: GexoColors.secondaryText, fontSize: 12),
         ),
+        const SizedBox(height: 8),
+        Row(
+          children: <Widget>[
+            OutlinedButton.icon(
+              onPressed: () => state.revertRules(),
+              icon: const Icon(Icons.layers_clear, size: 18),
+              label: const Text('Remove all GexoNet rules'),
+            ),
+            const SizedBox(width: 12),
+            if (state.lastRuleError != null)
+              Expanded(
+                child: Text(
+                  state.lastRuleError!,
+                  style: const TextStyle(color: Color(0xFFE57373), fontSize: 12),
+                ),
+              ),
+          ],
+        ),
         const SizedBox(height: 12),
         if (state.apps.isEmpty)
           const Padding(

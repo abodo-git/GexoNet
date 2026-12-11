@@ -50,5 +50,9 @@ Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
+[UninstallRun]
+; Nothing this app created may outlive it, firewall rules included.
+Filename: "{app}\{#AppExe}"; Parameters: "--revert-firewall"; Flags: runhidden; RunOnceId: "RemoveGexoNetRules"
+
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Start GexoNet"; Flags: nowait postinstall skipifsilent
