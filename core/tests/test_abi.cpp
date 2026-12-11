@@ -62,9 +62,9 @@ TEST(abi_live_snapshot_is_json_with_the_fields_the_ui_reads) {
 
 TEST(abi_unimplemented_calls_say_so) {
   /* Firewall execution lands in M7; until then the call states that plainly. */
-  const std::string json = Take(gexonet_request("firewall.revert_all", "{}"));
+  const std::string json = Take(gexonet_request("history.purge", "{}"));
   CHECK(json.find("not_implemented") != std::string::npos);
-  CHECK(json.find("firewall.revert_all") != std::string::npos);
+  CHECK(json.find("history.purge") != std::string::npos);
 }
 
 TEST(abi_limits_round_trip_through_the_store) {

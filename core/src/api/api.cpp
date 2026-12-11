@@ -24,6 +24,7 @@
 #include "store/db.h"
 #include "common/limits.h"
 #include "win/etw_consumer.h"
+#include "win/firewall.h"
 #include "win/process_map.h"
 
 using gx::Aggregator;
@@ -305,10 +306,40 @@ class Runtime {
     rule.source = JsonStr(params, "source", "manual");
     rule.created_at = nowSeconds();
     if (rule.app_id <= 0) return std::string("{\"error\":\"a rule needs a program\"}");
+
+    /* Ask Windows first. A switch that says blocked while the program still
+     * talks is worse than a switch that says it could not. */
+    std::string firewall_error;
+    bool applied = false;
+    const std::string program_path = appPath(rule.app_id);
+    if (program_path.empty()) {
+      firewall_error = "the program has no known path";
+    } else {
+      gx::FirewallRuleSpec spec;
+      spec.app_id = rule.app_id;
+      spec.program_path = program_path;
+      spec.outbound = rule.direction == 0;
+      spec.block = rule.action == 1;
+      if (spec.block) {
+        applied = gx::ApplyFirewallRule(spec, &firewall_error);
+      } else {
+        applied = gx::RemoveFirewallRule(rule.app_id, spec.outbound, &firewall_error);
+        if (!applied && !gx::FirewallAvailable()) applied = false;
+      }
+    }
+
     if (!db_.upsertRule(&rule, error)) return std::string();
-    char buf[96];
-    std::snprintf(buf, sizeof(buf), "{\"id\":%lld}", static_cast<long long>(rule.id));
+    char buf[512];
+    std::snprintf(buf, sizeof(buf), "{\"id\":%lld,\"applied\":%s,\"error\":\"%s\"}",
+                  static_cast<long long>(rule.id), applied ? "true" : "false",
+                  JsonEscape(firewall_error).c_str());
     return std::string(buf);
+  }
+
+  /* The path of a program we have already seen. */
+  std::string appPath(int64_t app_id) {
+    if (!db_.isOpen()) return std::string();
+    return db_.appPath(app_id);
   }
 
   std::string settingsUpdate(const char* params, std::string* error) {
@@ -512,11 +543,13 @@ char* gexonet_request(const char* method, const char* params_json) {
   if (m == "limits.upsert") return reply(Runtime::instance().limitsUpsert(params_json, &error), error);
   if (m == "limits.delete") return reply(Runtime::instance().limitsDelete(params_json, &error), error);
   if (m == "rules.set") return reply(Runtime::instance().rulesSet(params_json, &error), error);
-  if (m == "rules.clear") {
-    Runtime& rt = Runtime::instance();
+  if (m == "rules.clear" || m == "firewall.revert_all") {
     std::string err;
-    rt.clearRules(&err);
-    return Dup(err.empty() ? "{\"cleared\":true}" : "{\"error\":\"" + JsonEscape(err) + "\"}");
+    const bool removed = gx::RemoveAllGexoNetRules(&err);
+    Runtime::instance().clearRules(&err);
+    return Dup(removed ? "{\"cleared\":true,\"applied\":true}"
+                       : "{\"cleared\":true,\"applied\":false,\"error\":\"" +
+                             JsonEscape(err) + "\"}");
   }
   if (m == "settings.update") return reply(Runtime::instance().settingsUpdate(params_json, &error), error);
   return Dup(NotImplemented(method));

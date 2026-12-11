@@ -109,12 +109,30 @@ class AppState extends ChangeNotifier {
     await refresh();
   }
 
+  /// Null when the last rule change reached Windows Firewall, a message when it
+  /// did not, so the switch cannot claim something the firewall never accepted.
+  String? lastRuleError;
+
   Future<void> setRule({required int appId, required bool blocked}) async {
-    await core.request('rules.set', <String, Object?>{
+    final Map<String, dynamic> reply = await core.request('rules.set', <String, Object?>{
       'app_id': appId,
-      'direction': 0,
+      'direction': 0, // outbound only: never inbound, never a blanket block
       'action': blocked ? 1 : 0,
     });
+    final bool applied = reply['applied'] as bool? ?? false;
+    lastRuleError = applied
+        ? null
+        : (reply['error'] as String?)?.isNotEmpty == true
+            ? reply['error'] as String
+            : 'Windows Firewall did not accept the change';
+    await refresh();
+  }
+
+  /// One action that removes every rule this app ever wrote.
+  Future<void> revertRules() async {
+    final Map<String, dynamic> reply = await core.request('firewall.revert_all');
+    final bool applied = reply['applied'] as bool? ?? false;
+    lastRuleError = applied ? null : (reply['error'] as String? ?? 'could not remove the rules');
     await refresh();
   }
 

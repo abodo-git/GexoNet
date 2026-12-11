@@ -432,6 +432,23 @@ bool Database::appNames(std::vector<AppTotal>* totals, std::string* error) const
   return true;
 }
 
+std::string Database::appPath(int64_t app_id) const {
+  if (!db_) return std::string();
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_, "SELECT exe_path FROM apps WHERE id = ?1", -1, &st, nullptr) !=
+      SQLITE_OK) {
+    return std::string();
+  }
+  BindInt64(st, 1, app_id);
+  std::string path;
+  if (sqlite3_step(st) == SQLITE_ROW) {
+    const unsigned char* text = sqlite3_column_text(st, 0);
+    if (text) path = reinterpret_cast<const char*>(text);
+  }
+  sqlite3_finalize(st);
+  return path;
+}
+
 bool Database::upsertLimit(LimitRecord* limit, std::string* error) {
   if (!db_ || !limit) {
     if (error) *error = "database is not open";

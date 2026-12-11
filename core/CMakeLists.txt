@@ -44,6 +44,7 @@ if(WIN32)
     src/api/api.cpp
     src/win/adapter_sampler.cpp
     src/win/etw_consumer.cpp
+    src/win/firewall.cpp
     src/win/process_map.cpp
   )
   target_link_libraries(gx_core PRIVATE gx_logic gx_store advapi32 iphlpapi ole32 oleaut32 version)
@@ -51,6 +52,12 @@ if(WIN32)
   if(MSVC)
     target_compile_options(gx_core PRIVATE /W4 /permissive-)
   endif()
+
+  # Firewall probe: applies, lists and removes a rule so CI can show the state
+  # before and after instead of asserting that a call succeeded.
+  add_executable(gx_firewall_probe tools/gx_firewall_probe.cpp src/win/firewall.cpp)
+  target_link_libraries(gx_firewall_probe PRIVATE ole32 oleaut32)
+  target_compile_definitions(gx_firewall_probe PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 
   # Measurement probe: produces the M1 gate numbers on a real Windows machine.
   add_executable(gx_probe
@@ -75,6 +82,7 @@ if(NOT WIN32)
     src/api/api.cpp
     src/win/adapter_sampler.cpp
     src/win/etw_consumer.cpp
+    src/win/firewall.cpp
     src/win/process_map.cpp
   )
   target_link_libraries(gx_core_stub PRIVATE gx_logic gx_store)

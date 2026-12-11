@@ -2,8 +2,12 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+#include <cstdio>
+#include <string>
+
 #include "flutter_window.h"
 #include "overlay_behavior.h"
+#include "win/firewall.h"
 #include "utils.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -34,6 +38,24 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     } else {
       ++it;
     }
+  }
+
+  /* The uninstaller calls this so no firewall rule outlives the app. */
+  bool revert_firewall = false;
+  for (auto it = command_line_arguments.begin(); it != command_line_arguments.end();) {
+    if (*it == "--revert-firewall") {
+      revert_firewall = true;
+      it = command_line_arguments.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  if (revert_firewall) {
+    std::string error;
+    const bool ok = gx::RemoveAllGexoNetRules(&error);
+    std::printf("{\"revert\":%s,\"error\":\"%s\"}\n", ok ? "true" : "false", error.c_str());
+    ::CoUninitialize();
+    return ok ? EXIT_SUCCESS : EXIT_FAILURE;
   }
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
