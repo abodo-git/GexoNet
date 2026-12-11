@@ -35,15 +35,17 @@ bool eventIdToShape(uint16_t event_id, NetFamily* family, Transport* transport,
   }
 }
 
-bool decodeNetEvent(uint16_t event_id, const uint8_t* data, size_t len, NetEvent* out) {
+DecodeResult decodeNetEvent(uint16_t event_id, const uint8_t* data, size_t len,
+                            NetEvent* out) {
   NetFamily family = NetFamily::V4;
   Transport transport = Transport::Tcp;
   Direction dir = Direction::Down;
-  if (!out || !data) return false;
-  if (!eventIdToShape(event_id, &family, &transport, &dir)) return false;
+  /* The id decides first: a connection event is NotData whatever else is wrong. */
+  if (!eventIdToShape(event_id, &family, &transport, &dir)) return DecodeResult::NotData;
+  if (!out || !data) return DecodeResult::Malformed;
 
   if (family == NetFamily::V4) {
-    if (len < kPayloadV4) return false;
+    if (len < kPayloadV4) return DecodeResult::Malformed;
     out->pid = readU32(data + 0);
     out->size = readU32(data + 4);
     /* The manifest types these as UInt32, so the field is a host-order
@@ -62,7 +64,7 @@ bool decodeNetEvent(uint16_t event_id, const uint8_t* data, size_t len, NetEvent
     out->dport = readU16(data + 16);
     out->sport = readU16(data + 18);
   } else {
-    if (len < kPayloadV6) return false;
+    if (len < kPayloadV6) return DecodeResult::Malformed;
     out->pid = readU32(data + 0);
     out->size = readU32(data + 4);
     std::memcpy(out->remote_addr, data + 8, 16);
@@ -71,11 +73,11 @@ bool decodeNetEvent(uint16_t event_id, const uint8_t* data, size_t len, NetEvent
     out->sport = readU16(data + 42);
   }
 
-  if (out->size == 0) return false; /* keep-alive and pure ACKs carry no payload */
+  if (out->size == 0) return DecodeResult::Empty; /* pure ACKs, keep-alives */
   out->family = family;
   out->transport = transport;
   out->dir = dir;
-  return true;
+  return DecodeResult::Ok;
 }
 
 }  // namespace gx

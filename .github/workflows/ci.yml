@@ -46,18 +46,27 @@ jobs:
         run: cmake -S core -B build -A x64
       - name: Build probe
         run: cmake --build build --config Release --target gx_probe -j
-      - name: Measure a fixed 100 MB download
+      - name: Measure a fixed download
         shell: pwsh
         run: |
           $probe = ".\build\Release\gx_probe.exe"
-          $p = Start-Process -FilePath $probe -ArgumentList "--seconds","75" `
+          $p = Start-Process -FilePath $probe -ArgumentList "--seconds","90" `
                -RedirectStandardOutput "probe.json" -PassThru -NoNewWindow
           Start-Sleep -Seconds 5
-          curl.exe -sS -o NUL "https://speed.cloudflare.com/__down?bytes=100000000"
+          $bytes = & curl.exe -sS -L -o NUL -w "%{size_download}" "https://speed.hetzner.de/100MB.bin"
+          "$bytes" | Out-File -Encoding ascii downloaded.txt
+          Write-Host "downloaded bytes: $bytes"
+          if ([int64]$bytes -lt 1000000) {
+            Write-Host "::error::The download itself did not happen, so there is nothing to measure."
+            exit 1
+          }
           $p.WaitForExit()
           Get-Content probe.json
       - name: Check the numbers
-        run: python tools/check_gate.py probe.json --expect-bytes 100000000 --tolerance 0.02
+        shell: pwsh
+        run: |
+          $bytes = [int64](Get-Content downloaded.txt)
+          python tools/check_gate.py probe.json --expect-bytes $bytes --tolerance 0.02
       - name: Keep the report
         if: always()
         uses: actions/upload-artifact@v4
