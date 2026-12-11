@@ -32,6 +32,23 @@ bool SetOnDesktop(HWND window, bool on_desktop);
 // Makes clicks pass through to whatever is underneath.
 void SetClickThrough(HWND window, bool click_through);
 
+// Whether something fullscreen is in front, which is when the rectangle gets
+// out of the way. Two checks, because Windows only announces one of them:
+// SHQueryUserNotificationState reports exclusive Direct3D fullscreen and
+// presentation mode, while the borderless fullscreen that most games and video
+// players use is only visible as a foreground window covering its whole
+// monitor.
+bool FullscreenInFront(HWND self);
+
+// Hides or shows without closing, so the measurement and the geometry survive.
+// Returns the new hidden state.
+bool UpdateFullscreenVisibility(HWND window, bool hide_on_fullscreen, bool hidden_now);
+
+// Reads the setting, defaulting to hiding: the user asked for the rectangle to
+// get out of the way of anything fullscreen.
+bool LoadHideOnFullscreen();
+void SaveHideOnFullscreen(bool hide);
+
 // Geometry persistence: HKCU\Software\GexoNet\Widget. The settings table in the
 // core owns user settings from M5; window state is kept where Windows keeps
 // window state, and moves into the table when the settings screen exists.

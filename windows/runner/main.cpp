@@ -1,0 +1,99 @@
+#include <flutter/dart_project.h>
+#include <flutter/flutter_view_controller.h>
+#include <windows.h>
+
+#include "flutter_window.h"
+#include "overlay_behavior.h"
+#include "utils.h"
+
+int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
+                      _In_ wchar_t *command_line, _In_ int show_command) {
+  // Attach to console when present (e.g., 'flutter run') or create a
+  // new console when running with a debugger.
+  if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
+    CreateAndAttachConsole();
+  }
+
+  // Initialize COM, so that it is available for use in the library and/or
+  // plugins.
+  ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+
+  flutter::DartProject project(L"data");
+
+  std::vector<std::string> command_line_arguments =
+      GetCommandLineArguments();
+
+  /* --widget runs the window as the rectangle: frameless, no taskbar entry,
+   * geometry and mode restored from the last run. Without it the app is a
+   * normal window, which is what the dashboard needs. */
+  bool widget_mode = false;
+  for (auto it = command_line_arguments.begin(); it != command_line_arguments.end();) {
+    if (*it == "--widget") {
+      widget_mode = true;
+      it = command_line_arguments.erase(it);
+    } else {
+      ++it;
+    }
+  }
+
+  project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
+
+  FlutterWindow window(project);
+  Win32Window::Point origin(10, 10);
+  Win32Window::Size size(1280, 720);
+
+  gx::WidgetPlacement placement;
+  std::vector<gx::MonitorRect> monitors;
+  if (widget_mode) {
+    monitors = overlay::QueryMonitorRects();
+    placement = overlay::LoadPlacement(monitors);
+    origin = Win32Window::Point(placement.x, placement.y);
+    size = Win32Window::Size(placement.width, placement.height);
+  }
+
+  if (!window.Create(L"gexonet", origin, size)) {
+    return EXIT_FAILURE;
+  }
+  window.SetQuitOnClose(true);
+
+  if (widget_mode) {
+    HWND handle = window.GetHandle();
+    overlay::ApplyFramelessStyles(handle);
+    overlay::SetAlwaysOnTop(handle, placement.always_on_top);
+    overlay::SetOnDesktop(handle, placement.on_desktop);
+    overlay::SetClickThrough(handle, placement.click_through);
+    /* A one second timer wakes the loop so the fullscreen check runs even when
+     * nothing else is happening. */
+    ::SetTimer(handle, 1, 1000, nullptr);
+  }
+
+  bool hidden_for_fullscreen = false;
+  const bool hide_on_fullscreen = widget_mode ? overlay::LoadHideOnFullscreen() : false;
+  ULONGLONG last_fullscreen_check = 0;
+
+  ::MSG msg;
+  while (::GetMessage(&msg, nullptr, 0, 0)) {
+    if (widget_mode && ::GetTickCount64() - last_fullscreen_check >= 1000) {
+      last_fullscreen_check = ::GetTickCount64();
+      hidden_for_fullscreen = overlay::UpdateFullscreenVisibility(
+          window.GetHandle(), hide_on_fullscreen, hidden_for_fullscreen);
+    }
+    ::TranslateMessage(&msg);
+    ::DispatchMessage(&msg);
+  }
+
+  if (widget_mode) {
+    /* Remember where it ended up, so the next run opens in the same place. */
+    RECT rect = {};
+    if (::GetWindowRect(window.GetHandle(), &rect)) {
+      placement.x = rect.left;
+      placement.y = rect.top;
+      placement.width = rect.right - rect.left;
+      placement.height = rect.bottom - rect.top;
+    }
+    overlay::SavePlacement(placement);
+  }
+
+  ::CoUninitialize();
+  return EXIT_SUCCESS;
+}

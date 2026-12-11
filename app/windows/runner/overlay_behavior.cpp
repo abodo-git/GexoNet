@@ -1,6 +1,9 @@
 #include "overlay_behavior.h"
 
 #include <algorithm>
+#include <cwchar>
+
+#include <shellapi.h>
 
 namespace overlay {
 
@@ -127,6 +130,76 @@ void SetClickThrough(HWND window, bool click_through) {
   }
   ::SetWindowPos(window, nullptr, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+}
+
+bool FullscreenInFront(HWND self) {
+  QUERY_USER_NOTIFICATION_STATE state = QUNS_ACCEPTS_NOTIFICATIONS;
+  if (SUCCEEDED(::SHQueryUserNotificationState(&state))) {
+    if (state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_PRESENTATION_MODE) {
+      return true;
+    }
+  }
+
+  /* Borderless fullscreen: a foreground window that covers its whole monitor
+   * and is not the shell, the desktop or us. */
+  HWND foreground = ::GetForegroundWindow();
+  if (!foreground || foreground == self) return false;
+
+  wchar_t cls[64] = {0};
+  if (::GetClassNameW(foreground, cls, 64) == 0) return false;
+  if (std::wcscmp(cls, L"Progman") == 0 || std::wcscmp(cls, L"WorkerW") == 0 ||
+      std::wcscmp(cls, L"Shell_TrayWnd") == 0 || std::wcscmp(cls, L"Windows.UI.Core.CoreWindow") == 0) {
+    return false;
+  }
+
+  MONITORINFO info = {};
+  info.cbSize = sizeof(info);
+  const HMONITOR monitor = ::MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST);
+  if (!monitor || !::GetMonitorInfoW(monitor, &info)) return false;
+
+  RECT rect = {};
+  if (!::GetWindowRect(foreground, &rect)) return false;
+
+  return rect.left <= info.rcMonitor.left && rect.top <= info.rcMonitor.top &&
+         rect.right >= info.rcMonitor.right && rect.bottom >= info.rcMonitor.bottom;
+}
+
+bool UpdateFullscreenVisibility(HWND window, bool hide_on_fullscreen, bool hidden_now) {
+  if (!hide_on_fullscreen) {
+    if (hidden_now) ::ShowWindow(window, SW_SHOWNOACTIVATE);
+    return false;
+  }
+  const bool fullscreen = FullscreenInFront(window);
+  if (fullscreen && !hidden_now) {
+    /* Hide, never close: measurement carries on and the geometry is untouched. */
+    ::ShowWindow(window, SW_HIDE);
+    return true;
+  }
+  if (!fullscreen && hidden_now) {
+    ::ShowWindow(window, SW_SHOWNOACTIVATE);
+    return false;
+  }
+  return hidden_now;
+}
+
+bool LoadHideOnFullscreen() {
+  HKEY key = nullptr;
+  if (::RegOpenKeyExW(HKEY_CURRENT_USER, kRegKey, 0, KEY_READ, &key) != ERROR_SUCCESS) {
+    return true; /* hiding is the default the user asked for */
+  }
+  const bool hide = ReadInt(key, L"hide_on_fullscreen", 1) != 0;
+  ::RegCloseKey(key);
+  return hide;
+}
+
+void SaveHideOnFullscreen(bool hide) {
+  HKEY key = nullptr;
+  if (::RegCreateKeyExW(HKEY_CURRENT_USER, kRegKey, 0, nullptr, 0, KEY_WRITE, nullptr, &key,
+                        nullptr) != ERROR_SUCCESS) {
+    return;
+  }
+  WriteInt(key, L"hide_on_fullscreen", hide ? 1 : 0);
+  ::RegCloseKey(key);
 }
 
 gx::WidgetPlacement LoadPlacement(const std::vector<gx::MonitorRect>& monitors) {

@@ -300,7 +300,17 @@ Placement modes:
 
 - **Always on top**: `SetWindowPos(HWND_TOPMOST)` plus `WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW`, so it never takes focus and never shows in Alt-Tab or the taskbar.
 - **On the desktop**: parent the window to the desktop's `WorkerW`/`Progman` host, so it sits behind normal windows and stays with the desktop, the way desktop gadgets used to.
-- Optional **click-through** (`WS_EX_TRANSPARENT|WS_EX_LAYERED`), and optional hide when a full-screen app is in the foreground.
+- Optional **click-through** (`WS_EX_TRANSPARENT|WS_EX_LAYERED`).
+
+### Fullscreen: the rectangle gets out of the way
+
+Decided with the user on 12 Dec, and it replaces the earlier "stay on top of everything" reading: the rectangle must **not** be visible over anything fullscreen. Not a game, not a video, nothing.
+
+- `SHQueryUserNotificationState` reports `QUNS_RUNNING_D3D_FULL_SCREEN` and `QUNS_PRESENTATION_MODE` for exclusive fullscreen and presentation mode.
+- Borderless fullscreen, which most games and players actually use, is not announced by that API, so it needs the second check: the foreground window covers its monitor's full bounds and is not the shell, the desktop, or us.
+- Either way the widget **hides rather than closes**, and comes back when the state clears, with the same geometry and the same modes.
+- Hiding is a setting and the default. He can turn it off if he ever wants the rectangle over a video.
+- **Hiding never stops the measurement.** The ETW consumer and the adapter sampler are independent of the window, so the dashboard shows the traffic that happened while the rectangle was away. A meter that stops counting when it is hidden would be lying about exactly the hours it was not watching.
 
 ### Contents
 

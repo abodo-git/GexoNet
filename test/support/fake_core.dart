@@ -1,0 +1,77 @@
+import 'dart:async';
+
+import 'package:gexonet/core/network_core.dart';
+
+/// A core that answers from memory, so the screens can be tested without
+/// Windows, ETW or a database.
+class FakeCore implements NetworkCore {
+  FakeCore({
+    this.apps = const <Map<String, dynamic>>[],
+    this.limits = const <Map<String, dynamic>>[],
+    this.rules = const <Map<String, dynamic>>[],
+  });
+
+  final List<Map<String, dynamic>> apps;
+  final List<Map<String, dynamic>> limits;
+  final List<Map<String, dynamic>> rules;
+  final List<String> requests = <String>[];
+  final StreamController<LiveSnapshot> _ticks = StreamController<LiveSnapshot>.broadcast();
+
+  @override
+  Future<void> start() async {}
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Stream<LiveSnapshot> get ticks => _ticks.stream;
+
+  @override
+  Future<LiveSnapshot> snapshot() async => const LiveSnapshot(
+        downBps: 1000000,
+        upBps: 200000,
+        topAppId: 1,
+        topAppBps: 400000,
+        events: 10,
+        bytes: 1000,
+        lostEvents: 0,
+        decodeFailures: 0,
+        lateEvents: 0,
+        lateBytes: 0,
+      );
+
+  @override
+  Future<Map<String, dynamic>> query(String method,
+      [Map<String, Object?> params = const <String, Object?>{}]) async {
+    switch (method) {
+      case 'history.top_apps':
+        return <String, dynamic>{'apps': apps};
+      case 'limits.list':
+        return <String, dynamic>{'limits': limits};
+      case 'rules.list':
+        return <String, dynamic>{'rules': rules};
+      case 'snapshot.live':
+        final LiveSnapshot s = await snapshot();
+        return <String, dynamic>{
+          'down_bps': s.downBps,
+          'up_bps': s.upBps,
+          'top_app_id': s.topAppId,
+          'top_app_bps': s.topAppBps,
+          'events': s.events,
+          'bytes': s.bytes,
+          'lost_events': 0,
+          'decode_failures': 0,
+          'late_events': 0,
+          'late_bytes': 0,
+        };
+    }
+    return <String, dynamic>{};
+  }
+
+  @override
+  Future<Map<String, dynamic>> request(String method,
+      [Map<String, Object?> params = const <String, Object?>{}]) async {
+    requests.add(method);
+    return <String, dynamic>{'ok': true};
+  }
+}

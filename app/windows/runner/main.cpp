@@ -62,10 +62,22 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     overlay::SetAlwaysOnTop(handle, placement.always_on_top);
     overlay::SetOnDesktop(handle, placement.on_desktop);
     overlay::SetClickThrough(handle, placement.click_through);
+    /* A one second timer wakes the loop so the fullscreen check runs even when
+     * nothing else is happening. */
+    ::SetTimer(handle, 1, 1000, nullptr);
   }
+
+  bool hidden_for_fullscreen = false;
+  const bool hide_on_fullscreen = widget_mode ? overlay::LoadHideOnFullscreen() : false;
+  ULONGLONG last_fullscreen_check = 0;
 
   ::MSG msg;
   while (::GetMessage(&msg, nullptr, 0, 0)) {
+    if (widget_mode && ::GetTickCount64() - last_fullscreen_check >= 1000) {
+      last_fullscreen_check = ::GetTickCount64();
+      hidden_for_fullscreen = overlay::UpdateFullscreenVisibility(
+          window.GetHandle(), hide_on_fullscreen, hidden_for_fullscreen);
+    }
     ::TranslateMessage(&msg);
     ::DispatchMessage(&msg);
   }

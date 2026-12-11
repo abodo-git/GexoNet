@@ -1,0 +1,130 @@
+import 'package:flutter/material.dart';
+
+import '../app_state.dart';
+import '../core/models.dart';
+import '../format/units.dart';
+import '../theme/gexo_colors.dart';
+
+/// Per-program consumption today, the month's total, and the live figures the
+/// rectangle shows in miniature.
+class DashboardScreen extends StatelessWidget {
+  const DashboardScreen({super.key, required this.state});
+
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final int peak = state.apps.isEmpty
+        ? 0
+        : state.apps.map((AppUsage a) => a.bytes).reduce((int a, int b) => a > b ? a : b);
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            _figure(context, formatBitsPerSecond(state.snapshot.downBps), 'Down',
+                GexoColors.down),
+            const SizedBox(width: 24),
+            _figure(context, formatBitsPerSecond(state.snapshot.upBps), 'Up', GexoColors.up),
+            const Spacer(),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: <Widget>[
+                Text('Today  ${formatBytes(state.todayBytes)}',
+                    style: const TextStyle(color: GexoColors.primaryText)),
+                Text('This month  ${formatBytes(state.monthBytes)}',
+                    style: const TextStyle(color: GexoColors.secondaryText)),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (state.error != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(state.error!,
+                style: const TextStyle(color: Color(0xFFE57373), fontSize: 12)),
+          ),
+        Text('Programs today',
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(color: GexoColors.primaryText)),
+        const SizedBox(height: 8),
+        if (state.apps.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Text('No traffic recorded yet',
+                style: TextStyle(color: GexoColors.secondaryText)),
+          )
+        else
+          ...state.apps.map((AppUsage app) => _AppRow(app: app, peak: peak)),
+      ],
+    );
+  }
+
+  Widget _figure(BuildContext context, Formatted value, String label, Color colour) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: <Widget>[
+        Text(value.value,
+            textDirection: TextDirection.ltr,
+            style: TextStyle(color: colour, fontSize: 26, fontWeight: FontWeight.w600)),
+        const SizedBox(width: 4),
+        Text(value.unit, style: TextStyle(color: colour, fontSize: 12)),
+        const SizedBox(width: 6),
+        Text(label, style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
+      ],
+    );
+  }
+}
+
+class _AppRow extends StatelessWidget {
+  const _AppRow({required this.app, required this.peak});
+
+  final AppUsage app;
+  final int peak;
+
+  @override
+  Widget build(BuildContext context) {
+    final double share = peak <= 0 ? 0 : app.bytes / peak;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            flex: 3,
+            child: Text(app.name,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: GexoColors.primaryText)),
+          ),
+          Expanded(
+            flex: 4,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: ClipRRect(
+                borderRadius: const BorderRadius.all(Radius.circular(3)),
+                child: LinearProgressIndicator(
+                  value: share.clamp(0.0, 1.0),
+                  minHeight: 6,
+                  backgroundColor: const Color(0x22FFFFFF),
+                  valueColor: const AlwaysStoppedAnimation<Color>(GexoColors.down),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 90,
+            child: Text(
+              formatBytes(app.bytes).toString(),
+              textAlign: TextAlign.end,
+              style: const TextStyle(color: GexoColors.secondaryText),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
