@@ -41,10 +41,13 @@ class EtwConsumer {
   bool running() const { return running_.load(); }
   EtwStats stats() const;
 
+  /* Opaque, but public: the ETW callback is a plain C function and reaches the
+   * object through this. */
+  struct Impl;
+
  private:
   void handleRecord(const void* record);
 
-  struct Impl;
   Impl* impl_ = nullptr;
   Callback cb_;
   std::atomic<bool> running_{false};
