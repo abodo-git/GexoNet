@@ -8,6 +8,7 @@ import 'support/fake_core.dart';
 void main() {
   Future<void> pumpShell(WidgetTester tester, FakeCore core) async {
     final AppState state = AppState(core);
+    await state.loadStatus();
     await state.refresh();
     await tester.pumpWidget(GexoNetApp(state: state));
     await tester.pumpAndSettle();
@@ -160,5 +161,51 @@ void main() {
     // And a window that has them says nothing about it.
     await pumpShell(tester, FakeCore(elevated: true));
     expect(find.textContaining('without the rights'), findsNothing);
+  });
+
+  testWidgets('an unelevated window is a notice, not a dashboard of zeros',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore(
+      elevated: false,
+      apps: <Map<String, dynamic>>[
+        <String, dynamic>{'app_id': 1, 'name': 'chrome.exe', 'bytes': 3000000000},
+      ],
+    );
+    final AppState state = AppState(core);
+    await state.start();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('without the rights'), findsOneWidget);
+    expect(find.text('Start it with the rights it needs'), findsOneWidget);
+    // Nothing that looks like a measurement: no live figures, no program list,
+    // and the core was never asked to start.
+    expect(find.text('Down'), findsNothing);
+    expect(find.textContaining('Programs today'), findsNothing);
+    expect(find.text('chrome.exe'), findsNothing);
+    expect(state.started, isFalse);
+  });
+
+  testWidgets('a missing logon task is said in plain words', (WidgetTester tester) async {
+    final AppState state = AppState(FakeCore(elevated: false, taskExists: false));
+    await state.start();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('logon task'), findsOneWidget);
+  });
+
+  testWidgets('a core failure is a sentence, never the core\'s own words',
+      (WidgetTester tester) async {
+    final AppState state = AppState(FakeCore(
+      startError: 'CoreException: {"error":"starting the ETW session needs administrator rights"}',
+    ));
+    await state.start();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('CoreException'), findsNothing);
+    expect(find.textContaining('{"error"'), findsNothing);
+    expect(find.textContaining('could not start measuring'), findsOneWidget);
+    expect(state.errorKey, 'startFailed');
   });
 }

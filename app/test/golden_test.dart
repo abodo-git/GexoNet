@@ -7,6 +7,9 @@ import 'package:gexonet/chart/minute_buckets.dart';
 import 'package:gexonet/core/network_core.dart';
 import 'package:gexonet/app_state.dart';
 import 'package:gexonet/main.dart';
+import 'dart:convert';
+
+import 'package:gexonet/widget_view.dart';
 import 'package:gexonet/widgets/language_button.dart';
 import 'package:gexonet/widgets/traffic_card.dart';
 
@@ -83,12 +86,15 @@ void main() {
     await expectLater(find.byType(TrafficCard), matchesGoldenFile('goldens/card_en.png'));
   });
 
-  Future<void> pumpShell(WidgetTester tester, String locale) async {
+  Future<void> pumpShell(WidgetTester tester, String locale,
+      {bool elevated = true, bool taskExists = true}) async {
     await loadRealFonts();
     tester.view.physicalSize = const Size(900, 560);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final AppState state = AppState(FakeCore(
+      elevated: elevated,
+      taskExists: taskExists,
       apps: <Map<String, dynamic>>[
         <String, dynamic>{'app_id': 1, 'name': 'chrome.exe', 'bytes': 3100000000},
         <String, dynamic>{'app_id': 2, 'name': 'steam.exe', 'bytes': 1200000000},
@@ -108,6 +114,7 @@ void main() {
         },
       ],
     ));
+    await state.loadStatus();
     await state.refresh();
     state.localeCode = locale;
     await tester.pumpWidget(GexoNetApp(state: state));
@@ -161,6 +168,32 @@ void main() {
     await pumpLanguageButton(tester, 'ar');
     await expectLater(
         find.byType(LanguageButton), matchesGoldenFile('goldens/lang_button_ar.png'));
+  });
+
+  testWidgets('golden rectangle', skip: !Platform.isLinux, (WidgetTester tester) async {
+    await loadRealFonts();
+    tester.view.physicalSize = const Size(360, 150);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final FakeCore core = FakeCore();
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 42500000,
+      'up_bps': 3100000,
+      'top_app_bps': 18400000,
+      'events': 1200,
+      'bytes': 3000000000,
+      'ts': 1700000000,
+      'top_name': 'chrome.exe',
+    });
+    await tester.pumpWidget(MaterialApp(home: WidgetCard(core: core)));
+    await tester.pump(const Duration(milliseconds: 200));
+    await expectLater(find.byType(WidgetCard), matchesGoldenFile('goldens/rectangle.png'));
+  });
+
+  testWidgets('golden shell unelevated', skip: !Platform.isLinux,
+      (WidgetTester tester) async {
+    await pumpShell(tester, 'en', elevated: false);
+    await expectLater(find.byType(GexoNetApp), matchesGoldenFile('goldens/shell_unelevated.png'));
   });
 
   testWidgets('golden shell arabic', skip: !Platform.isLinux, (WidgetTester tester) async {

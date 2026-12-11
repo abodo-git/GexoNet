@@ -157,4 +157,26 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get relaunchElevated => 'ابدأه بالصلاحيات التي يحتاجها';
+
+  @override
+  String get notElevatedNoTask =>
+      'المهمة المجدولة التي يفترض أن تبدأ GexoNet غير موجودة، لذلك سيطلب الصلاحية من Windows مباشرة.';
+
+  @override
+  String get startFailed => 'تعذّر على GexoNet بدء القياس.';
+
+  @override
+  String get startFailedHint =>
+      'لا يجري عدّ أي بيانات. التفاصيل في الملف gexonet.log داخل مجلد بيانات GexoNet.';
+
+  @override
+  String get relaunchFailed =>
+      'لم يبدأه Windows بالصلاحيات التي يحتاجها. اضغط بزر الفأرة الأيمن على اختصار GexoNet واختر التشغيل كمسؤول.';
+
+  @override
+  String get quit => 'إنهاء';
+
+  @override
+  String get waitingForTraffic =>
+      'القياس يعمل. لم يُسجَّل أي استهلاك بعد، لذلك ستبقى هذه الأرقام صفرًا حتى يستخدم شيء الشبكة.';
 }

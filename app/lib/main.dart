@@ -3,16 +3,24 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app_state.dart';
 import 'core/ffi_core.dart';
+import 'core/network_core.dart';
 import 'l10n/app_localizations.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/limits_screen.dart';
 import 'screens/rules_screen.dart';
 import 'theme/gexo_colors.dart';
+import 'widget_view.dart';
 import 'widgets/language_button.dart';
 
-void main() {
+void main(List<String> arguments) {
   WidgetsFlutterBinding.ensureInitialized();
-  final AppState state = AppState(WindowsFfiCore());
+  final NetworkCore core = WindowsFfiCore();
+  if (arguments.contains('--widget')) {
+    // The rectangle: its own process, drawing what the dashboard publishes.
+    runApp(WidgetApp(core: core));
+    return;
+  }
+  final AppState state = AppState(core);
   // Starting is asynchronous; the shell shows what it has while it fills in.
   state.start();
   runApp(GexoNetApp(state: state));
@@ -116,9 +124,18 @@ class _HomeShellState extends State<HomeShell> {
                   alignment: Alignment.bottomCenter,
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 16),
-                    child: LanguageButton(
-                      localeCode: l10n.localeName,
-                      onChanged: widget.state.setLocale,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        LanguageButton(
+                          localeCode: l10n.localeName,
+                          onChanged: widget.state.setLocale,
+                        ),
+                        TextButton(
+                          onPressed: widget.state.quit,
+                          child: Text(l10n.quit),
+                        ),
+                      ],
                     ),
                   ),
                 ),

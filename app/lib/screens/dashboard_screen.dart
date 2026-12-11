@@ -23,26 +23,27 @@ class DashboardScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            _figure(context, formatBitsPerSecond(state.snapshot.downBps), l10n.liveDown,
-                GexoColors.down),
-            const SizedBox(width: 24),
-            _figure(context, formatBitsPerSecond(state.snapshot.upBps), l10n.liveUp,
-                GexoColors.up),
-            const Spacer(),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: <Widget>[
-                Text(l10n.todayBytes(formatBytes(state.todayBytes).toString()),
-                    style: const TextStyle(color: GexoColors.primaryText)),
-                Text(l10n.monthBytes(formatBytes(state.monthBytes).toString()),
-                    style: const TextStyle(color: GexoColors.secondaryText)),
-              ],
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
+        if (state.elevated)
+          Row(
+            children: <Widget>[
+              _figure(context, formatBitsPerSecond(state.snapshot.downBps), l10n.liveDown,
+                  GexoColors.down),
+              const SizedBox(width: 24),
+              _figure(context, formatBitsPerSecond(state.snapshot.upBps), l10n.liveUp,
+                  GexoColors.up),
+              const Spacer(),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[
+                  Text(l10n.todayBytes(formatBytes(state.todayBytes).toString()),
+                      style: const TextStyle(color: GexoColors.primaryText)),
+                  Text(l10n.monthBytes(formatBytes(state.monthBytes).toString()),
+                      style: const TextStyle(color: GexoColors.secondaryText)),
+                ],
+              ),
+            ],
+          ),
+        if (state.elevated) const SizedBox(height: 16),
         if (!state.elevated) ...<Widget>[
           Container(
             padding: const EdgeInsets.all(12),
@@ -60,6 +61,17 @@ class DashboardScreen extends StatelessWidget {
                 Text(l10n.notElevatedBody,
                     style: const TextStyle(
                         color: GexoColors.secondaryText, fontSize: 12)),
+                if (!state.taskExists) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(l10n.notElevatedNoTask,
+                      style: const TextStyle(
+                          color: GexoColors.secondaryText, fontSize: 12)),
+                ],
+                if (state.errorKey == 'relaunchFailed') ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(l10n.relaunchFailed,
+                      style: const TextStyle(color: Color(0xFFFFB4A9), fontSize: 12)),
+                ],
                 const SizedBox(height: 8),
                 FilledButton(
                   onPressed: () => state.relaunchElevated(),
@@ -70,22 +82,28 @@ class DashboardScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
         ],
-        if (state.error != null)
+        if (state.errorKey != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Text(state.error!,
+            child: Text('${l10n.startFailed} ${l10n.startFailedHint}',
                 style: const TextStyle(color: Color(0xFFE57373), fontSize: 12)),
           ),
+        if (!state.elevated) const SizedBox.shrink(),
+        if (state.elevated)
         Text(l10n.programsToday,
             style: Theme.of(context)
                 .textTheme
                 .titleMedium
                 ?.copyWith(color: GexoColors.primaryText)),
         const SizedBox(height: 8),
-        if (state.apps.isEmpty)
+        if (!state.elevated)
+          const SizedBox.shrink()
+        else if (state.apps.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Text(l10n.noData,
+            // Zero with a reason, never zero on its own: the session may be
+            // running perfectly and simply have nothing to report yet.
+            child: Text(state.started ? l10n.waitingForTraffic : l10n.noData,
                 style: const TextStyle(color: GexoColors.secondaryText)),
           )
         else

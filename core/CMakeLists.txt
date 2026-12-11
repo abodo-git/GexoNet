@@ -60,6 +60,16 @@ if(WIN32)
   target_link_libraries(gx_firewall_probe PRIVATE ole32 oleaut32)
   target_compile_definitions(gx_firewall_probe PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 
+  # Proves the rectangle is actually on screen: launches the app and counts the
+  # topmost frameless windows it owns.
+  add_executable(gx_window_probe tools/gx_window_probe.cpp)
+  target_link_libraries(gx_window_probe PRIVATE user32)
+
+  # Exercises the logon task the installer creates, which is the only elevated
+  # way the meter starts.
+  add_executable(gx_task_probe tools/gx_task_probe.cpp)
+  target_include_directories(gx_task_probe PRIVATE src)
+
   # Measurement probe: produces the M1 gate numbers on a real Windows machine.
   add_executable(gx_probe
     tools/gx_probe.cpp

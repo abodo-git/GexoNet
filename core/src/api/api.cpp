@@ -44,6 +44,49 @@ bool ProcessIsElevated() {
 }
 #endif
 
+#ifdef _WIN32
+/* Runs a program with these arguments, hidden, and returns its exit code (-1 if
+ * it could not start). Used for the logon task, which is the elevated entry
+ * point, so the app can tell "the task is missing" apart from "the task
+ * refused". */
+int RunHiddenAndWait(const std::wstring& exe, const std::wstring& arguments) {
+  std::wstring command = L"\"" + exe + L"\" " + arguments;
+  STARTUPINFOW startup;
+  std::memset(&startup, 0, sizeof(startup));
+  startup.cb = sizeof(startup);
+  startup.dwFlags = STARTF_USESHOWWINDOW;
+  startup.wShowWindow = SW_HIDE;
+  PROCESS_INFORMATION process;
+  std::memset(&process, 0, sizeof(process));
+  std::vector<wchar_t> mutable_command(command.begin(), command.end());
+  mutable_command.push_back(L'\0');
+  if (!CreateProcessW(nullptr, mutable_command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
+                      nullptr, nullptr, &startup, &process)) {
+    return -1;
+  }
+  WaitForSingleObject(process.hProcess, 20000);
+  DWORD code = 1;
+  GetExitCodeProcess(process.hProcess, &code);
+  CloseHandle(process.hProcess);
+  CloseHandle(process.hThread);
+  return static_cast<int>(code);
+}
+
+std::wstring SystemProgram(const wchar_t* name) {
+  wchar_t directory[MAX_PATH] = {0};
+  const UINT length = GetSystemDirectoryW(directory, MAX_PATH);
+  if (length == 0) return std::wstring(name);
+  return std::wstring(directory, length) + L"\\" + name;
+}
+
+constexpr wchar_t kTaskName[] = L"GexoNet measurement service";
+
+bool LogonTaskExists() {
+  return RunHiddenAndWait(SystemProgram(L"schtasks.exe"),
+                          L"/Query /TN \"" + std::wstring(kTaskName) + L"\"") == 0;
+}
+#endif
+
 using gx::Aggregator;
 using gx::AppTotal;
 using gx::Database;
@@ -571,14 +614,24 @@ char* gexonet_request(const char* method, const char* params_json) {
   if (m == "settings.update") return reply(Runtime::instance().settingsUpdate(params_json, &error), error);
   if (m == "app.relaunch_elevated") {
 #ifdef _WIN32
-    /* The logon task is the elevated entry point, so asking it to run starts a
-     * copy with the rights the measurement needs, without a permission prompt. */
-    const HINSTANCE started = ShellExecuteW(
-        nullptr, L"open", L"schtasks.exe",
-        L"/Run /TN \"GexoNet measurement service\"", nullptr, SW_HIDE);
-    const bool ok = reinterpret_cast<INT_PTR>(started) > 32;
-    return Dup(ok ? "{\"started\":true}"
-                  : "{\"started\":false,\"error\":\"could not ask the logon task to start GexoNet\"}");
+    /* Two routes, in order: ask the logon task, which starts an elevated copy
+     * with no prompt; or, when the task is missing, ask Windows for elevation
+     * directly. Either way the caller closes the unelevated window. */
+    const std::wstring schtasks = SystemProgram(L"schtasks.exe");
+    if (LogonTaskExists() &&
+        RunHiddenAndWait(schtasks, L"/Run /TN \"" + std::wstring(kTaskName) + L"\"") == 0) {
+      return Dup("{\"started\":true,\"via\":\"task\"}");
+    }
+    wchar_t self[MAX_PATH] = {0};
+    if (GetModuleFileNameW(nullptr, self, MAX_PATH) > 0) {
+      const HINSTANCE started =
+          ShellExecuteW(nullptr, L"runas", self, nullptr, nullptr, SW_SHOWNORMAL);
+      if (reinterpret_cast<INT_PTR>(started) > 32) {
+        return Dup("{\"started\":true,\"via\":\"elevation prompt\"}");
+      }
+    }
+    return Dup("{\"started\":false,\"error\":\"the logon task is missing and Windows did "
+               "not allow an elevated start\"}");
 #else
     return Dup("{\"started\":false,\"error\":\"only Windows has a logon task\"}");
 #endif
@@ -592,10 +645,11 @@ char* gexonet_query(const char* method, const char* params_json) {
   std::string error;
   if (m == "app.status") {
 #ifdef _WIN32
-    return Dup(ProcessIsElevated() ? "{\"elevated\":true}"
-                                   : "{\"elevated\":false}");
+    const std::string elevated = ProcessIsElevated() ? "true" : "false";
+    const std::string task = LogonTaskExists() ? "true" : "false";
+    return Dup("{\"elevated\":" + elevated + ",\"task\":" + task + "}");
 #else
-    return Dup("{\"elevated\":true}");
+    return Dup("{\"elevated\":true,\"task\":true}");
 #endif
   }
   if (m == "snapshot.live") return Dup(Runtime::instance().liveSnapshot());

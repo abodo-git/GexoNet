@@ -364,6 +364,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start it with the rights it needs'**
   String get relaunchElevated;
+
+  /// No description provided for @notElevatedNoTask.
+  ///
+  /// In en, this message translates to:
+  /// **'The logon task that should start GexoNet is missing, so it will ask Windows for permission instead.'**
+  String get notElevatedNoTask;
+
+  /// No description provided for @startFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'GexoNet could not start measuring.'**
+  String get startFailed;
+
+  /// No description provided for @startFailedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is being counted. The details are in gexonet.log in your GexoNet data folder.'**
+  String get startFailedHint;
+
+  /// No description provided for @relaunchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows did not start it with the rights it needs. Right-click the GexoNet shortcut and choose Run as administrator.'**
+  String get relaunchFailed;
+
+  /// No description provided for @quit.
+  ///
+  /// In en, this message translates to:
+  /// **'Quit'**
+  String get quit;
+
+  /// No description provided for @waitingForTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'Measuring. No traffic has been recorded yet, so these figures will stay at zero until something uses the network.'**
+  String get waitingForTraffic;
 }
 
 class _AppLocalizationsDelegate

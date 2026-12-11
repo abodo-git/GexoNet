@@ -132,6 +132,31 @@ void SetClickThrough(HWND window, bool click_through) {
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
 }
 
+namespace {
+
+/* True when the window belongs to this process or to another copy of this
+ * executable, such as the dashboard that started the widget. */
+bool BelongsToThisProgram(HWND window) {
+  DWORD owner = 0;
+  ::GetWindowThreadProcessId(window, &owner);
+  if (owner == 0) return false;
+  if (owner == ::GetCurrentProcessId()) return true;
+
+  wchar_t self_path[MAX_PATH] = {0};
+  if (::GetModuleFileNameW(nullptr, self_path, MAX_PATH) == 0) return false;
+
+  HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, owner);
+  if (!process) return false;
+  wchar_t other_path[MAX_PATH] = {0};
+  DWORD size = MAX_PATH;
+  const BOOL ok = ::QueryFullProcessImageNameW(process, 0, other_path, &size);
+  ::CloseHandle(process);
+  if (!ok) return false;
+  return _wcsicmp(self_path, other_path) == 0;
+}
+
+}  // namespace
+
 bool FullscreenInFront(HWND self) {
   QUERY_USER_NOTIFICATION_STATE state = QUNS_ACCEPTS_NOTIFICATIONS;
   if (SUCCEEDED(::SHQueryUserNotificationState(&state))) {
@@ -141,9 +166,14 @@ bool FullscreenInFront(HWND self) {
   }
 
   /* Borderless fullscreen: a foreground window that covers its whole monitor
-   * and is not the shell, the desktop or us. */
+   * and is not the shell, the desktop or anything of ours. */
   HWND foreground = ::GetForegroundWindow();
   if (!foreground || foreground == self) return false;
+
+  /* Our own windows are never the reason to hide the rectangle. The dashboard is
+   * a separate process from the widget, and a maximised dashboard covers its
+   * monitor, which used to hide the widget because of itself. */
+  if (BelongsToThisProgram(foreground)) return false;
 
   wchar_t cls[64] = {0};
   if (::GetClassNameW(foreground, cls, 64) == 0) return false;
