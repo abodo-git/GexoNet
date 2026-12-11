@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import 'chart/minute_buckets.dart';
-import 'core/models.dart';
 import 'core/network_core.dart';
 import 'l10n/app_localizations.dart';
 import 'widgets/traffic_card.dart';

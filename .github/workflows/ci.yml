@@ -256,6 +256,11 @@ jobs:
           $probe = ".\\build\\Release\\gx_task_probe.exe"
           $report = Join-Path $env:TEMP 'gexonet-task-report.json'
           Remove-Item $report -ErrorAction SilentlyContinue
+          Write-Host "first, the probe writing a report directly, so a broken probe cannot look like a broken task"
+          & $probe report $report
+          if (-not (Test-Path $report)) { Write-Host "::error::The probe cannot write its own report."; exit 1 }
+          Write-Host "direct report: $(Get-Content $report -Raw)"
+          Remove-Item $report -ErrorAction SilentlyContinue
           & $probe create $probe 'report' $report
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::Could not create the logon task."; exit 1 }
           & $probe query
@@ -264,6 +269,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::Task Scheduler refused to run the task."; exit 1 }
           for ($i = 0; $i -lt 30 -and -not (Test-Path $report); $i++) { Start-Sleep -Seconds 2 }
           if (-not (Test-Path $report)) {
+            Write-Host "what Task Scheduler says about the last run:"
+            schtasks /Query /TN "GexoNet measurement service" /V /FO LIST
             Write-Host "::error::The task ran but produced nothing, so the meter would never start."
             exit 1
           }
