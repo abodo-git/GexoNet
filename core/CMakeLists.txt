@@ -1,0 +1,70 @@
+cmake_minimum_required(VERSION 3.20)
+project(GexoNetCore CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Portable logic: measurement math, event decoding, process registry.
+# Builds and tests on any host, including the Linux CI used during development.
+add_library(gx_logic STATIC
+  src/common/aggregator.cpp
+  src/common/etw_decode.cpp
+  src/common/pid_registry.cpp
+  src/common/rate_window.cpp
+)
+target_include_directories(gx_logic PUBLIC include src)
+if(MSVC)
+  target_compile_options(gx_logic PRIVATE /W4 /permissive-)
+else()
+  target_compile_options(gx_logic PRIVATE -Wall -Wextra)
+endif()
+
+# Windows-only core: ETW consumer, adapter counters, process mapping, C ABI.
+if(WIN32)
+  add_library(gx_core SHARED
+    src/api/api.cpp
+    src/win/adapter_sampler.cpp
+    src/win/etw_consumer.cpp
+    src/win/process_map.cpp
+  )
+  target_link_libraries(gx_core PRIVATE gx_logic advapi32 iphlpapi ole32 oleaut32 version)
+  target_compile_definitions(gx_core PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+  if(MSVC)
+    target_compile_options(gx_core PRIVATE /W4 /permissive-)
+  endif()
+endif()
+
+
+# On a non-Windows development machine, compile the Windows files' fallback
+# branches plus the ABI shell. Nothing here can sample, but it type-checks the
+# C ABI and proves the guards behave instead of crashing.
+if(NOT WIN32)
+  add_library(gx_core_stub STATIC
+    src/api/api.cpp
+    src/win/adapter_sampler.cpp
+    src/win/etw_consumer.cpp
+    src/win/process_map.cpp
+  )
+  target_link_libraries(gx_core_stub PRIVATE gx_logic)
+endif()
+
+enable_testing()
+add_executable(gx_tests
+  tests/framework.cpp
+  tests/main.cpp
+  tests/test_aggregator.cpp
+  tests/test_etw_decode.cpp
+  tests/test_pid_registry.cpp
+  tests/test_rate_window.cpp
+)
+target_link_libraries(gx_tests PRIVATE gx_logic)
+target_include_directories(gx_tests PRIVATE tests)
+add_test(NAME gx_tests COMMAND gx_tests)
+
+if(NOT WIN32)
+  add_executable(gx_abi_tests tests/framework.cpp tests/main.cpp tests/test_abi.cpp)
+  target_link_libraries(gx_abi_tests PRIVATE gx_core_stub)
+  target_include_directories(gx_abi_tests PRIVATE include tests)
+  add_test(NAME gx_abi_tests COMMAND gx_abi_tests)
+endif()

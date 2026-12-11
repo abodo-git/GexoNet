@@ -1,0 +1,71 @@
+#ifndef GX_COMMON_AGGREGATOR_H
+#define GX_COMMON_AGGREGATOR_H
+
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <vector>
+
+#include "common/bytes.h"
+
+namespace gx {
+
+/* One stored row: bytes and packet count for one app, one direction, one
+ * minute. This is the shape written to SQLite. */
+struct MinuteRow {
+  int64_t ts_minute = 0; /* unix seconds, floored to the minute */
+  uint32_t app_id = 0;
+  Direction dir = Direction::Down;
+  uint64_t bytes = 0;
+  uint64_t packets = 0;
+};
+
+/* Folds a stream of per-transfer events into minute rows.
+ *
+ * ETW events arrive with the kernel's timestamp and can land slightly out of
+ * order, so events for a minute that has already been drained are counted as
+ * late instead of silently dropped or misfiled into the current minute. */
+class Aggregator {
+ public:
+  explicit Aggregator(int64_t minute_seconds = 60);
+
+  void add(int64_t ts_sec, uint32_t app_id, Direction dir, uint64_t bytes);
+
+  /* Every row for minutes strictly before the minute containing now_sec.
+   * Removes those rows from live state. Safe to call every second. */
+  std::vector<MinuteRow> drainClosed(int64_t now_sec);
+
+  /* Rows for the minute containing now_sec, for the live widget. */
+  std::vector<MinuteRow> currentMinute(int64_t now_sec) const;
+
+  /* Bytes for one app and direction in the minute containing now_sec. */
+  uint64_t bytesIn(uint32_t app_id, Direction dir, int64_t now_sec) const;
+
+  uint64_t lateBytes() const { return late_bytes_; }
+  uint64_t lateEvents() const { return late_events_; }
+  size_t liveRowCount() const { return rows_.size(); }
+
+ private:
+  struct Key {
+    int64_t ts_minute;
+    uint32_t app_id;
+    Direction dir;
+    bool operator<(const Key& o) const {
+      if (ts_minute != o.ts_minute) return ts_minute < o.ts_minute;
+      if (app_id != o.app_id) return app_id < o.app_id;
+      return static_cast<int>(dir) < static_cast<int>(o.dir);
+    }
+  };
+
+  int64_t floorMinute(int64_t ts) const;
+
+  int64_t minute_seconds_;
+  std::map<Key, MinuteRow> rows_;
+  int64_t drained_before_ = 0; /* minutes below this were already emitted */
+  uint64_t late_bytes_ = 0;
+  uint64_t late_events_ = 0;
+};
+
+}  // namespace gx
+
+#endif
