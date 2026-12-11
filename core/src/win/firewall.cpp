@@ -101,19 +101,31 @@ bool RunNetsh(const std::wstring& arguments, std::string* output, std::string* w
                                  ? std::wstring(system_root, root_len) + L"\\netsh.exe"
                                  : std::wstring(L"netsh.exe");
   const std::wstring command = L"\"" + netsh + L"\" " + arguments;
-  SECURITY_ATTRIBUTES inheritable = {sizeof(inheritable), nullptr, TRUE};
-  HANDLE read_end = nullptr;
-  HANDLE write_end = nullptr;
-  if (!CreatePipe(&read_end, &write_end, &inheritable, 0)) return false;
-  SetHandleInformation(read_end, HANDLE_FLAG_INHERIT, 0);
+
+  /* netsh's console output does not survive a pipe here, so it writes to a file
+   * we hand it, and the file is what the error message quotes. */
+  wchar_t temp_dir[MAX_PATH] = {0};
+  if (GetTempPathW(MAX_PATH, temp_dir) == 0) {
+    if (why) *why = "no temporary folder for the netsh log";
+    return false;
+  }
+  const std::wstring log_path = std::wstring(temp_dir) + L"gexonet-netsh.txt";
+  SECURITY_ATTRIBUTES inheritable = {sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
+  HANDLE log = CreateFileW(log_path.c_str(), GENERIC_WRITE | GENERIC_READ,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE, &inheritable, CREATE_ALWAYS,
+                           FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (log == INVALID_HANDLE_VALUE) {
+    if (why) *why = "could not open a log for netsh";
+    return false;
+  }
 
   STARTUPINFOW startup;
   std::memset(&startup, 0, sizeof(startup));
   startup.cb = sizeof(startup);
   startup.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
   startup.wShowWindow = SW_HIDE;
-  startup.hStdOutput = write_end;
-  startup.hStdError = write_end;
+  startup.hStdOutput = log;
+  startup.hStdError = log;
 
   PROCESS_INFORMATION process;
   std::memset(&process, 0, sizeof(process));
@@ -121,24 +133,28 @@ bool RunNetsh(const std::wstring& arguments, std::string* output, std::string* w
   mutable_command.push_back(L'\0');
   const BOOL started = CreateProcessW(nullptr, mutable_command.data(), nullptr, nullptr, TRUE,
                                       CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process);
-  CloseHandle(write_end);
   if (!started) {
     if (why) *why = "could not start netsh (error " + std::to_string(GetLastError()) + ")";
-    CloseHandle(read_end);
+    CloseHandle(log);
     return false;
-  }
-
-  char chunk[512];
-  DWORD read = 0;
-  while (ReadFile(read_end, chunk, sizeof(chunk), &read, nullptr) && read > 0) {
-    if (output) output->append(chunk, read);
   }
   WaitForSingleObject(process.hProcess, 30000);
   DWORD code = 1;
   GetExitCodeProcess(process.hProcess, &code);
   CloseHandle(process.hProcess);
   CloseHandle(process.hThread);
-  CloseHandle(read_end);
+
+  LARGE_INTEGER zero;
+  zero.QuadPart = 0;
+  SetFilePointerEx(log, zero, nullptr, FILE_BEGIN);
+  char chunk[512];
+  DWORD read = 0;
+  while (ReadFile(log, chunk, sizeof(chunk), &read, nullptr) && read > 0) {
+    if (output) output->append(chunk, read);
+  }
+  CloseHandle(log);
+  DeleteFileW(log_path.c_str());
+
   if (code != 0 && why) {
     *why = "netsh exited " + std::to_string(static_cast<unsigned long>(code)) +
            (output && !output->empty() ? ": " + FirstLine(*output) : " with no output");
