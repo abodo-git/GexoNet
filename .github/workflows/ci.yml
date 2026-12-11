@@ -89,3 +89,25 @@ jobs:
         with:
           name: gx-probe-report
           path: probe.json
+
+  windows-app:
+    name: Build the Flutter app (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+      - name: Pub get
+        working-directory: app
+        run: flutter pub get
+      - name: Analyze
+        working-directory: app
+        run: flutter analyze
+      - name: Test
+        working-directory: app
+        run: flutter test
+      - name: Build the Windows runner
+        working-directory: app
+        run: flutter build windows --debug
