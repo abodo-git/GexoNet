@@ -6,6 +6,7 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#include <shellapi.h>
 #endif
 
 #include <atomic>
@@ -26,6 +27,22 @@
 #include "win/etw_consumer.h"
 #include "win/firewall.h"
 #include "win/process_map.h"
+
+
+#ifdef _WIN32
+/* True when this process already holds administrator rights. An unelevated
+ * process cannot open the kernel traffic session, and a meter that reports zero
+ * because it lacks permission is worse than one that says so. */
+bool ProcessIsElevated() {
+  HANDLE token = nullptr;
+  if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return false;
+  TOKEN_ELEVATION elevation;
+  DWORD size = sizeof(elevation);
+  const BOOL ok = GetTokenInformation(token, TokenElevation, &elevation, size, &size);
+  CloseHandle(token);
+  return ok && elevation.TokenIsElevated != 0;
+}
+#endif
 
 using gx::Aggregator;
 using gx::AppTotal;
@@ -552,6 +569,20 @@ char* gexonet_request(const char* method, const char* params_json) {
                              JsonEscape(err) + "\"}");
   }
   if (m == "settings.update") return reply(Runtime::instance().settingsUpdate(params_json, &error), error);
+  if (m == "app.relaunch_elevated") {
+#ifdef _WIN32
+    /* The logon task is the elevated entry point, so asking it to run starts a
+     * copy with the rights the measurement needs, without a permission prompt. */
+    const HINSTANCE started = ShellExecuteW(
+        nullptr, L"open", L"schtasks.exe",
+        L"/Run /TN \"GexoNet measurement service\"", nullptr, SW_HIDE);
+    const bool ok = reinterpret_cast<INT_PTR>(started) > 32;
+    return Dup(ok ? "{\"started\":true}"
+                  : "{\"started\":false,\"error\":\"could not ask the logon task to start GexoNet\"}");
+#else
+    return Dup("{\"started\":false,\"error\":\"only Windows has a logon task\"}");
+#endif
+  }
   return Dup(NotImplemented(method));
 }
 
@@ -559,6 +590,14 @@ char* gexonet_query(const char* method, const char* params_json) {
   if (!method) return nullptr;
   const std::string m(method);
   std::string error;
+  if (m == "app.status") {
+#ifdef _WIN32
+    return Dup(ProcessIsElevated() ? "{\"elevated\":true}"
+                                   : "{\"elevated\":false}");
+#else
+    return Dup("{\"elevated\":true}");
+#endif
+  }
   if (m == "snapshot.live") return Dup(Runtime::instance().liveSnapshot());
   if (m == "db.stats") {
     const std::string json = Runtime::instance().dbStats(&error);

@@ -346,6 +346,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Language'**
   String get language;
+
+  /// No description provided for @notElevated.
+  ///
+  /// In en, this message translates to:
+  /// **'GexoNet is running without the rights it needs'**
+  String get notElevated;
+
+  /// No description provided for @notElevatedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows only lets an administrator start the traffic measurement, so nothing is being counted right now. Start it the proper way and this window closes.'**
+  String get notElevatedBody;
+
+  /// No description provided for @relaunchElevated.
+  ///
+  /// In en, this message translates to:
+  /// **'Start it with the rights it needs'**
+  String get relaunchElevated;
 }
 
 class _AppLocalizationsDelegate

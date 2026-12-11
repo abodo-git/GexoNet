@@ -147,4 +147,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get language => 'Language';
+
+  @override
+  String get notElevated => 'GexoNet is running without the rights it needs';
+
+  @override
+  String get notElevatedBody =>
+      'Windows only lets an administrator start the traffic measurement, so nothing is being counted right now. Start it the proper way and this window closes.';
+
+  @override
+  String get relaunchElevated => 'Start it with the rights it needs';
 }

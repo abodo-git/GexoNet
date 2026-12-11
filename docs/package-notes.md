@@ -28,9 +28,14 @@ one. The same is true for writing a Windows Firewall rule when you block a
 program. That is the whole reason for the elevated start: without it there is
 no per-program measurement at all, only a total.
 
-Installing asks once, and the logon task is how it starts afterwards without
-asking again. Starting it by hand from the Start Menu does ask, because Windows
-asks for anything started that way.
+The app itself does not request elevation in its own manifest. The installer
+asks once, and the logon task **GexoNet measurement service** is what starts the
+meter with those rights afterwards, so there is no prompt at every launch.
+
+If you start `gexonet.exe` directly, or from the Start Menu entry, Windows does
+not elevate it. The window then says so at the top, in the language you chose,
+with a button that asks the logon task to start the meter properly and closes
+the unelevated window. It never shows zeros as if they were measurements.
 
 ## How to remove it
 

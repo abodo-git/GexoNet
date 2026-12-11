@@ -92,5 +92,8 @@
   },
   "usage": "Usage",
   "access": "Access",
-  "language": "Language"
+  "language": "Language",
+  "notElevated": "GexoNet is running without the rights it needs",
+  "notElevatedBody": "Windows only lets an administrator start the traffic measurement, so nothing is being counted right now. Start it the proper way and this window closes.",
+  "relaunchElevated": "Start it with the rights it needs"
 }
