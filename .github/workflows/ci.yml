@@ -18,6 +18,7 @@ jobs:
       - name: Test
         run: |
           ./build/gx_tests
+          ./build/gx_store_tests
           ./build/gx_abi_tests
 
   windows-tests:
@@ -32,6 +33,7 @@ jobs:
       - name: Test
         run: |
           .\build\Release\gx_tests.exe
+          .\build\Release\gx_store_tests.exe
           .\build\Release\gx_abi_tests.exe
 
   windows-gate:
