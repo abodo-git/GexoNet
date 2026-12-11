@@ -20,9 +20,9 @@ class CoreException implements Exception {
 }
 
 class WindowsFfiCore implements NetworkCore {
-  WindowsFfiCore({String libraryPath = coreLibraryName}) : _libraryPath = libraryPath;
+  WindowsFfiCore({this.libraryPath = coreLibraryName});
 
-  final String _libraryPath;
+  final String libraryPath;
   final StreamController<LiveSnapshot> _ticks = StreamController<LiveSnapshot>.broadcast();
   late final GexonetAbiVersionDart _abiVersion;
   late final GexonetStartDart _start;
@@ -39,7 +39,7 @@ class WindowsFfiCore implements NetworkCore {
   void _load() {
     if (_loaded) return;
     final DynamicLibrary lib = Platform.isWindows
-        ? DynamicLibrary.open(_libraryPath)
+        ? DynamicLibrary.open(libraryPath)
         : DynamicLibrary.process();
     _abiVersion = lib.lookupFunction<GexonetAbiVersionNative, GexonetAbiVersionDart>(
         'gexonet_abi_version');

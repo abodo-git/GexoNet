@@ -1,0 +1,219 @@
+
+import 'package:flutter/material.dart';
+
+import '../chart/minute_buckets.dart';
+import '../core/network_core.dart';
+import '../format/units.dart';
+import '../theme/gexo_colors.dart';
+
+/// The small rectangle: columns over the last minutes, the live figures, and
+/// the top program right now.
+///
+/// Layout follows the rules agreed with the user: no frame, no title bar, no
+/// bevels or shadows; one axis with few numbers and the unit written once; the
+/// live figure large with the total and peak smaller beside it; one fixed
+/// colour per direction; the axis flipping with the reading direction.
+class TrafficCard extends StatelessWidget {
+  const TrafficCard({
+    super.key,
+    required this.buckets,
+    required this.snapshot,
+    this.topProgramName = '',
+    this.rtl = false,
+    this.compact = false,
+  });
+
+  final List<TrafficBucket> buckets;
+  final LiveSnapshot snapshot;
+  final String topProgramName;
+  final bool rtl;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<TrafficBucket> ordered = inReadingOrder(buckets, rtl: rtl);
+    final int peak = ordered.fold<int>(0, (int m, TrafficBucket b) => b.total > m ? b.total : m);
+    final double peakBps = peak * 8 / (buckets.isEmpty ? 1 : 5);
+
+    final Formatted down = formatBitsPerSecond(snapshot.downBps);
+    final Formatted up = formatBitsPerSecond(snapshot.upBps);
+
+    return Directionality(
+      textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(fontFamily: 'GexoLatin', fontFamilyFallback: <String>['GexoArabic']),
+        child: Container(
+        decoration: const BoxDecoration(
+          color: GexoColors.cardBackground,
+          borderRadius: BorderRadius.all(Radius.circular(10)),
+        ),
+        padding: EdgeInsets.all(compact ? 8 : 12),
+        child: LayoutBuilder(builder: (BuildContext context, BoxConstraints constraints) {
+          // The rectangle is user-resizable, so the chart takes whatever height
+          // is left instead of forcing the card past its own bounds.
+          final double chrome = (compact ? 8 : 12) * 2 +
+              (compact ? 30 : 40) +
+              (compact ? 20 : 24) +
+              (compact ? 18 : 26);
+          final double chartHeight = constraints.hasBoundedHeight
+              ? (constraints.maxHeight - chrome).clamp(16.0, 240.0)
+              : (compact ? 44 : 64);
+          return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: _live(down, GexoColors.down, compact),
+                  ),
+                ),
+                SizedBox(width: compact ? 6 : 10),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: _live(up, GexoColors.up, compact),
+                  ),
+                ),
+                SizedBox(width: compact ? 6 : 10),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: <Widget>[
+                        Text(
+                          formatBytes(snapshot.bytes).toString(),
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                            color: GexoColors.secondaryText,
+                            fontSize: compact ? 10 : 12,
+                          ),
+                        ),
+                        Text(
+                          '${formatBitsPerSecond(peakBps)} ${axisUnitForBits(peakBps)}',
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                            color: GexoColors.secondaryText,
+                            fontSize: compact ? 10 : 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: compact ? 6 : 10),
+            SizedBox(
+              height: chartHeight,
+              child: CustomPaint(
+                painter: _ColumnPainter(buckets: ordered, maxTotal: peak),
+                size: Size.infinite,
+              ),
+            ),
+            SizedBox(height: compact ? 6 : 8),
+            Row(
+              children: <Widget>[
+                Flexible(
+                  child: Text(
+                    topProgramName.isEmpty ? '—' : topProgramName,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: GexoColors.primaryText,
+                      fontSize: compact ? 11 : 13,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    formatBitsPerSecond(snapshot.topAppBps).toString(),
+                    textDirection: TextDirection.ltr,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: GexoColors.secondaryText,
+                      fontSize: compact ? 11 : 13,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          );
+        }),
+      ),
+      ),
+    );
+  }
+
+  Widget _live(Formatted value, Color colour, bool compact) {
+    // A value and its unit are one Latin run: it reads number then unit in both
+    // languages, and only its position in the card flips with the direction.
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: <Widget>[
+        Text(
+          value.value,
+          textDirection: TextDirection.ltr,
+          style: TextStyle(
+            color: colour,
+            fontSize: compact ? 22 : 30,
+            fontWeight: FontWeight.w600,
+            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+          ),
+        ),
+        const SizedBox(width: 3),
+        Text(
+          value.unit,
+          textDirection: TextDirection.ltr,
+          style: TextStyle(color: colour, fontSize: compact ? 10 : 12),
+        ),
+      ],
+      ),
+    );
+  }
+}
+
+class _ColumnPainter extends CustomPainter {
+  const _ColumnPainter({required this.buckets, required this.maxTotal});
+
+  final List<TrafficBucket> buckets;
+  final int maxTotal;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (buckets.isEmpty) return;
+    final double gap = buckets.length > 40 ? 1 : 2;
+    final double width = (size.width - gap * (buckets.length - 1)) / buckets.length;
+    final Paint down = Paint()..color = GexoColors.down;
+    final Paint up = Paint()..color = GexoColors.up;
+    final double scale = maxTotal <= 0 ? 0 : size.height / maxTotal;
+
+    for (int i = 0; i < buckets.length; ++i) {
+      final TrafficBucket b = buckets[i];
+      final double x = i * (width + gap);
+      final double totalHeight = b.total * scale;
+      final double downHeight = b.down * scale;
+      final double upHeight = totalHeight - downHeight;
+      if (totalHeight <= 0) continue;
+      canvas.drawRect(Rect.fromLTWH(x, size.height - totalHeight, width, upHeight), up);
+      canvas.drawRect(Rect.fromLTWH(x, size.height - downHeight, width, downHeight), down);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ColumnPainter old) =>
+      old.maxTotal != maxTotal || old.buckets.length != buckets.length;
+}
