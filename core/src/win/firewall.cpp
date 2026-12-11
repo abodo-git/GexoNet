@@ -133,6 +133,14 @@ bool ApplyFirewallRule(const FirewallRuleSpec& spec, std::string* error) {
     hr = existing->put_Action(spec.block ? NET_FW_ACTION_BLOCK : NET_FW_ACTION_ALLOW);
   }
   if (SUCCEEDED(hr)) {
+    step = "profiles";
+    /* Rules take a bitmask of the three real profiles. NET_FW_PROFILE2_ALL is
+     * 0x7FFFFFFF and the rule object rejects it, and an unset mask is rejected
+     * too, so the three bits are set explicitly. */
+    hr = existing->put_Profiles(NET_FW_PROFILE2_DOMAIN | NET_FW_PROFILE2_PRIVATE |
+                                NET_FW_PROFILE2_PUBLIC);
+  }
+  if (SUCCEEDED(hr)) {
     step = "enabled";
     hr = existing->put_Enabled(VARIANT_TRUE);
   }
