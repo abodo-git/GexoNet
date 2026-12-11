@@ -58,6 +58,14 @@ dev_dependencies:
 flutter:
   generate: true
 
+  fonts:
+    - family: GexoLatin
+      fonts:
+        - asset: assets/fonts/IBMPlexSans-Regular.ttf
+    - family: GexoArabic
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
   # the material Icons class.

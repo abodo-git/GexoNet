@@ -13,6 +13,7 @@ add_library(gx_logic STATIC
   src/common/pid_registry.cpp
   src/common/rate_window.cpp
   src/common/speed_meter.cpp
+  src/common/widget_geometry.cpp
 )
 target_include_directories(gx_logic PUBLIC include src)
 if(MSVC)
@@ -88,6 +89,7 @@ add_executable(gx_tests
   tests/test_pid_registry.cpp
   tests/test_rate_window.cpp
   tests/test_speed_meter.cpp
+  tests/test_widget_geometry.cpp
 )
 target_link_libraries(gx_tests PRIVATE gx_logic)
 target_include_directories(gx_tests PRIVATE tests)

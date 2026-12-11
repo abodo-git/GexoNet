@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/chart/minute_buckets.dart';
 import 'package:gexonet/core/network_core.dart';
@@ -6,6 +7,19 @@ import 'package:gexonet/widgets/traffic_card.dart';
 
 /// Renders the rectangle to an image so the layout can be looked at, not
 /// inferred from constraints. Arabic and English, compact and normal.
+Future<void> loadRealFonts() async {
+  // Without this the test font draws every glyph as a solid block, which makes
+  // a golden a picture of where boxes sit rather than of what the type looks
+  // like. With the real faces loaded, Arabic joining and shaping are on trial
+  // on every run.
+  final FontLoader latin = FontLoader('GexoLatin')
+    ..addFont(rootBundle.load('assets/fonts/IBMPlexSans-Regular.ttf'));
+  final FontLoader arabic = FontLoader('GexoArabic')
+    ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-Regular.ttf'));
+  await latin.load();
+  await arabic.load();
+}
+
 void main() {
   const LiveSnapshot snapshot = LiveSnapshot(
     downBps: 42500000,
@@ -52,11 +66,13 @@ void main() {
   }
 
   testWidgets('golden english normal', (WidgetTester tester) async {
+    await loadRealFonts();
     await pump(tester, rtl: false, compact: false, w: 320, h: 190);
     await expectLater(find.byType(TrafficCard), matchesGoldenFile('goldens/card_en.png'));
   });
 
   testWidgets('golden arabic compact', (WidgetTester tester) async {
+    await loadRealFonts();
     await pump(tester, rtl: true, compact: true, w: 240, h: 130);
     await expectLater(find.byType(TrafficCard), matchesGoldenFile('goldens/card_ar.png'));
   });

@@ -1,4 +1,3 @@
-import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
@@ -41,7 +40,9 @@ class TrafficCard extends StatelessWidget {
 
     return Directionality(
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
-      child: Container(
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(fontFamily: 'GexoLatin', fontFamilyFallback: <String>['GexoArabic']),
+        child: Container(
         decoration: const BoxDecoration(
           color: GexoColors.cardBackground,
           borderRadius: BorderRadius.all(Radius.circular(10)),
@@ -91,6 +92,7 @@ class TrafficCard extends StatelessWidget {
                       children: <Widget>[
                         Text(
                           formatBytes(snapshot.bytes).toString(),
+                          textDirection: TextDirection.ltr,
                           style: TextStyle(
                             color: GexoColors.secondaryText,
                             fontSize: compact ? 10 : 12,
@@ -98,6 +100,7 @@ class TrafficCard extends StatelessWidget {
                         ),
                         Text(
                           '${formatBitsPerSecond(peakBps)} ${axisUnitForBits(peakBps)}',
+                          textDirection: TextDirection.ltr,
                           style: TextStyle(
                             color: GexoColors.secondaryText,
                             fontSize: compact ? 10 : 12,
@@ -134,6 +137,7 @@ class TrafficCard extends StatelessWidget {
                 Flexible(
                   child: Text(
                     formatBitsPerSecond(snapshot.topAppBps).toString(),
+                    textDirection: TextDirection.ltr,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: GexoColors.secondaryText,
@@ -147,16 +151,22 @@ class TrafficCard extends StatelessWidget {
           );
         }),
       ),
+      ),
     );
   }
 
   Widget _live(Formatted value, Color colour, bool compact) {
-    return Row(
+    // A value and its unit are one Latin run: it reads number then unit in both
+    // languages, and only its position in the card flips with the direction.
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Row(
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: <Widget>[
         Text(
           value.value,
+          textDirection: TextDirection.ltr,
           style: TextStyle(
             color: colour,
             fontSize: compact ? 22 : 30,
@@ -167,9 +177,11 @@ class TrafficCard extends StatelessWidget {
         const SizedBox(width: 3),
         Text(
           value.unit,
+          textDirection: TextDirection.ltr,
           style: TextStyle(color: colour, fontSize: compact ? 10 : 12),
         ),
       ],
+      ),
     );
   }
 }
