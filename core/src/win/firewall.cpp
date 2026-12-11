@@ -109,30 +109,57 @@ bool ApplyFirewallRule(const FirewallRuleSpec& spec, std::string* error) {
   }
 
   const std::wstring program = WideFromUtf8(spec.program_path);
+  /* Name the property that failed: a bare HRESULT in a log is not a diagnosis. */
+  const char* step = "name";
   HRESULT hr = existing->put_Name(_bstr_t(name.c_str()));
-  if (SUCCEEDED(hr)) hr = existing->put_Grouping(_bstr_t(kGroup));
-  if (SUCCEEDED(hr)) hr = existing->put_ApplicationName(_bstr_t(program.c_str()));
-  if (SUCCEEDED(hr)) hr = existing->put_Protocol(NET_FW_IP_PROTOCOL_ANY);
   if (SUCCEEDED(hr)) {
+    step = "grouping";
+    hr = existing->put_Grouping(_bstr_t(kGroup));
+  }
+  if (SUCCEEDED(hr)) {
+    step = "application";
+    hr = existing->put_ApplicationName(_bstr_t(program.c_str()));
+  }
+  if (SUCCEEDED(hr)) {
+    step = "protocol";
+    hr = existing->put_Protocol(NET_FW_IP_PROTOCOL_ANY);
+  }
+  if (SUCCEEDED(hr)) {
+    step = "direction";
     hr = existing->put_Direction(spec.outbound ? NET_FW_RULE_DIR_OUT : NET_FW_RULE_DIR_IN);
   }
   if (SUCCEEDED(hr)) {
+    step = "action";
     hr = existing->put_Action(spec.block ? NET_FW_ACTION_BLOCK : NET_FW_ACTION_ALLOW);
   }
-  if (SUCCEEDED(hr)) hr = existing->put_Profiles(NET_FW_PROFILE2_ALL);
-  if (SUCCEEDED(hr)) hr = existing->put_Enabled(VARIANT_TRUE);
-  if (SUCCEEDED(hr)) hr = policy.rules()->Add(existing);
+  if (SUCCEEDED(hr)) {
+    step = "enabled";
+    hr = existing->put_Enabled(VARIANT_TRUE);
+  }
+  if (SUCCEEDED(hr)) {
+    step = "add";
+    hr = policy.rules()->Add(existing);
+  }
   existing->Release();
 
   if (FAILED(hr)) {
     if (error) {
-      char buffer[128];
-      std::snprintf(buffer, sizeof(buffer), "Windows Firewall refused the rule (0x%08lX)",
+      char buffer[192];
+      std::snprintf(buffer, sizeof(buffer),
+                    "Windows Firewall refused the rule at %s (0x%08lX)", step,
                     static_cast<unsigned long>(hr));
       *error = buffer;
     }
     return false;
   }
+
+  /* Read the rule back: the app never reports a rule it cannot see. */
+  INetFwRule* written = nullptr;
+  if (FAILED(policy.rules()->Item(_bstr_t(name.c_str()), &written)) || !written) {
+    if (error) *error = "the firewall accepted the rule but does not list it back";
+    return false;
+  }
+  written->Release();
   return true;
 }
 
