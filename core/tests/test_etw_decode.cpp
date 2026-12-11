@@ -80,14 +80,14 @@ TEST(etw_decode_rejects_connection_and_retransmit_events) {
   for (uint16_t id : not_data) {
     CHECK(!gx::eventIdToShape(id, nullptr, nullptr, nullptr));
     std::vector<uint8_t> buf(64, 0);
-    CHECK(!gx::decodeNetEvent(id, buf.data(), buf.size(), nullptr));
+    CHECK(gx::decodeNetEvent(id, buf.data(), buf.size(), nullptr) == gx::DecodeResult::NotData);
   }
 }
 
 TEST(etw_decode_reads_ipv4_payload) {
   auto buf = payloadV4(4242, 1460, 443, 51515);
   NetEvent e;
-  CHECK(gx::decodeNetEvent(10, buf.data(), buf.size(), &e));
+  CHECK(gx::decodeNetEvent(10, buf.data(), buf.size(), &e) == gx::DecodeResult::Ok);
   CHECK_EQ(e.pid, static_cast<uint32_t>(4242));
   CHECK_EQ(e.size, static_cast<uint32_t>(1460));
   CHECK_EQ(e.dport, static_cast<uint16_t>(443));
@@ -102,7 +102,7 @@ TEST(etw_decode_reads_ipv4_payload) {
 TEST(etw_decode_reads_ipv6_payload) {
   auto buf = payloadV6(99, 512, 53, 50000);
   NetEvent e;
-  CHECK(gx::decodeNetEvent(59, buf.data(), buf.size(), &e));
+  CHECK(gx::decodeNetEvent(59, buf.data(), buf.size(), &e) == gx::DecodeResult::Ok);
   CHECK_EQ(e.pid, static_cast<uint32_t>(99));
   CHECK_EQ(e.size, static_cast<uint32_t>(512));
   CHECK_EQ(e.dport, static_cast<uint16_t>(53));
@@ -115,13 +115,13 @@ TEST(etw_decode_reads_ipv6_payload) {
 TEST(etw_decode_rejects_short_buffers) {
   auto buf = payloadV4(1, 100, 80, 1234);
   NetEvent e;
-  CHECK(!gx::decodeNetEvent(10, buf.data(), 20, &e));   /* truncated v4 */
+  CHECK(gx::decodeNetEvent(10, buf.data(), 20, &e) == gx::DecodeResult::Malformed);
   auto buf6 = payloadV6(1, 100, 80, 1234);
-  CHECK(!gx::decodeNetEvent(26, buf6.data(), 40, &e));  /* truncated v6 */
+  CHECK(gx::decodeNetEvent(26, buf6.data(), 40, &e) == gx::DecodeResult::Malformed);
 }
 
-TEST(etw_decode_ignores_zero_byte_transfers) {
+TEST(etw_decode_marks_zero_byte_transfers_as_skipped_not_failed) {
   auto buf = payloadV4(1, 0, 80, 1234);
   NetEvent e;
-  CHECK(!gx::decodeNetEvent(10, buf.data(), buf.size(), &e));
+  CHECK(gx::decodeNetEvent(10, buf.data(), buf.size(), &e) == gx::DecodeResult::Empty);
 }

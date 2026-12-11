@@ -45,7 +45,8 @@ def main():
 
     print(f"window: {data.get('seconds'):.1f}s")
     print(f"etw: {etw.get('events')} events, {human(etw.get('bytes', 0))}, "
-          f"lost {etw.get('lost')}, decode failures {etw.get('decode_failures')}")
+          f"lost {etw.get('lost')}, decode failures {etw.get('decode_failures')}, "
+          f"zero-byte transfers skipped {etw.get('skipped_empty')}")
     adapter = data.get("adapter", {})
     print(f"adapter: rx {human(adapter.get('rx_delta', 0))} tx {human(adapter.get('tx_delta', 0))} "
           f"over {adapter.get('interfaces')} interfaces")

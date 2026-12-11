@@ -14,7 +14,8 @@ struct EtwStats {
   uint64_t events = 0;
   uint64_t bytes = 0;
   uint64_t lost = 0;
-  uint64_t decode_failures = 0;
+  uint64_t decode_failures = 0; /* malformed payloads: a real defect */
+  uint64_t skipped_empty = 0;   /* zero-byte transfers: expected, not a defect */
 };
 
 /* Real-time consumer for Microsoft-Windows-Kernel-Network.

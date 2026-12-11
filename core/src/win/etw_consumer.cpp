@@ -149,15 +149,14 @@ void EtwConsumer::handleRecord(const void* raw) {
   const uint16_t id = record->EventHeader.EventDescriptor.Id;
 
   NetEvent event;
-  if (!decodeNetEvent(id, static_cast<const uint8_t*>(record->UserData),
-                      record->UserDataLength, &event)) {
-    NetFamily family = NetFamily::V4;
-    Transport transport = Transport::Tcp;
-    Direction dir = Direction::Down;
-    if (eventIdToShape(id, &family, &transport, &dir)) {
-      /* A data event we could not read: counted, never guessed at. */
-      ++stats_.decode_failures;
-    }
+  const DecodeResult result = decodeNetEvent(
+      id, static_cast<const uint8_t*>(record->UserData), record->UserDataLength, &event);
+  if (result == DecodeResult::Empty) {
+    ++stats_.skipped_empty;
+    return;
+  }
+  if (result != DecodeResult::Ok) {
+    if (result == DecodeResult::Malformed) ++stats_.decode_failures;
     return;
   }
 

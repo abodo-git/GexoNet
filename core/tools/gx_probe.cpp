@@ -154,12 +154,13 @@ int main(int argc, char** argv) {
   std::printf("{\n");
   std::printf("  \"seconds\": %.2f,\n", static_cast<double>(elapsed_ms) / 1000.0);
   std::printf("  \"etw\": {\"started\": %s, \"error\": \"%s\", \"events\": %llu, \"bytes\": %llu, "
-              "\"lost\": %llu, \"decode_failures\": %llu},\n",
+              "\"lost\": %llu, \"decode_failures\": %llu, \"skipped_empty\": %llu},\n",
               started ? "true" : "false", JsonEscape(etw_error).c_str(),
               static_cast<unsigned long long>(stats.events),
               static_cast<unsigned long long>(stats.bytes),
               static_cast<unsigned long long>(stats.lost),
-              static_cast<unsigned long long>(stats.decode_failures));
+              static_cast<unsigned long long>(stats.decode_failures),
+              static_cast<unsigned long long>(stats.skipped_empty));
   std::printf("  \"adapter\": {\"interfaces\": %d, \"rx_delta\": %llu, \"tx_delta\": %llu, "
               "\"error\": \"%s\"},\n",
               iface_count,

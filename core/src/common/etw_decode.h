@@ -32,14 +32,23 @@ struct NetEvent {
  * not a byte count, so it is rejected here rather than guessed at. */
 bool eventIdToShape(uint16_t event_id, NetFamily* family, Transport* transport, Direction* dir);
 
+/* What came out of one event.
+ *
+ * Empty is a real transfer with no payload (a pure ACK, a keep-alive): it is
+ * skipped on purpose, not a failure. Malformed is a buffer that did not match
+ * the manifest layout, which is the only case worth counting as a defect. */
+enum class DecodeResult { Ok, NotData, Empty, Malformed };
+
 /* Decodes a data-transfer event payload.
  *
  * IPv4 payload: PID u32, size u32, daddr u32, saddr u32, dport u16, sport u16,
  *               startime u32, endtime u32 (28 bytes)
  * IPv6 payload: PID u32, size u32, daddr 16, saddr 16, dport u16, sport u16,
  *               startime u32, endtime u32 (52 bytes)
- * Returns false on an unknown id, a short buffer, or a zero-byte transfer. */
-bool decodeNetEvent(uint16_t event_id, const uint8_t* data, size_t len, NetEvent* out);
+ * Returns NotData for an unknown id, Malformed for a short buffer, Empty for
+ * a zero-byte transfer, and Ok when a byte count was read. */
+DecodeResult decodeNetEvent(uint16_t event_id, const uint8_t* data, size_t len,
+                            NetEvent* out);
 
 }  // namespace gx
 
