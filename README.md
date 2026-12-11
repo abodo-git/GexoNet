@@ -1,0 +1,23 @@
+# GexoNet
+
+A Windows program that measures, manages and records internet usage: which programs and services use the connection and how much, a small resizable rectangle on the desktop showing recent usage, current speed and the top program right now, per-program firewall control, and daily and monthly limit alerts. Arabic and English.
+
+**Status: planning.** No application code yet. The detailed plan is in [PLAN.md](PLAN.md).
+
+## Planned shape
+
+- **UI**: Flutter (Dart), so the same interface can run on a phone or another OS later.
+- **Windows core**: C++17, behind a versioned C ABI called from Dart over FFI.
+- **Measurement**: an ETW consumer on `Microsoft-Windows-Kernel-Network` for per-process bytes, plus adapter counters (`GetIfTable2`) for exact totals and live speed.
+- **Management**: per-program firewall rules through the Windows Firewall API. Needs administrator. No kernel driver, no driver signing.
+- **Storage**: local SQLite, no automatic deletion.
+- **Platforms**: Windows 10 and Windows 11, x64.
+
+## What v1 does not do
+
+Actual speed throttling. Firewall rules allow or block, they cannot slow a program down; shaping needs a signed kernel driver and a separate design. See section 11 of the plan.
+
+## Open items
+
+- The reference image for the widget layout has not arrived yet; the layout in the plan is derived from the description until it does.
+- The repository name and its private visibility are a proposal and can change.
