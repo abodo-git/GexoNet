@@ -94,8 +94,13 @@ std::string FirstLine(const std::string& text) {
  * write and delete the rule because the COM rule collection refuses Add with
  * E_INVALIDARG on this Windows build; the read-back below still goes through the
  * firewall API, so the app only reports a rule it can actually see. */
-bool RunNetsh(const std::wstring& arguments, std::string* output) {
-  const std::wstring command = L"netsh.exe " + arguments;
+bool RunNetsh(const std::wstring& arguments, std::string* output, std::string* why) {
+  wchar_t system_root[MAX_PATH] = {0};
+  const UINT root_len = GetSystemDirectoryW(system_root, MAX_PATH);
+  const std::wstring netsh = root_len > 0
+                                 ? std::wstring(system_root, root_len) + L"\\netsh.exe"
+                                 : std::wstring(L"netsh.exe");
+  const std::wstring command = L"\"" + netsh + L"\" " + arguments;
   SECURITY_ATTRIBUTES inheritable = {sizeof(inheritable), nullptr, TRUE};
   HANDLE read_end = nullptr;
   HANDLE write_end = nullptr;
@@ -118,6 +123,7 @@ bool RunNetsh(const std::wstring& arguments, std::string* output) {
                                       CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process);
   CloseHandle(write_end);
   if (!started) {
+    if (why) *why = "could not start netsh (error " + std::to_string(GetLastError()) + ")";
     CloseHandle(read_end);
     return false;
   }
@@ -133,6 +139,10 @@ bool RunNetsh(const std::wstring& arguments, std::string* output) {
   CloseHandle(process.hProcess);
   CloseHandle(process.hThread);
   CloseHandle(read_end);
+  if (code != 0 && why) {
+    *why = "netsh exited " + std::to_string(static_cast<unsigned long>(code)) +
+           (output && !output->empty() ? ": " + FirstLine(*output) : " with no output");
+  }
   return code == 0;
 }
 
@@ -154,8 +164,9 @@ bool ApplyFirewallRule(const FirewallRuleSpec& spec, std::string* error) {
   arguments += spec.block ? L"block" : L"allow";
   arguments += L" program=\"" + program + L"\" enable=yes profile=any";
   std::string output;
-  if (!RunNetsh(arguments, &output)) {
-    if (error) *error = "netsh refused the rule: " + FirstLine(output);
+  std::string why;
+  if (!RunNetsh(arguments, &output, &why)) {
+    if (error) *error = "could not write the rule: " + why;
     return false;
   }
 
@@ -177,7 +188,8 @@ bool ApplyFirewallRule(const FirewallRuleSpec& spec, std::string* error) {
 bool RemoveFirewallRule(int64_t app_id, bool outbound, std::string* error) {
   const std::wstring name = RuleName(app_id, outbound);
   std::string output;
-  RunNetsh(L"advfirewall firewall delete rule name=\"" + name + L"\"", &output);
+  std::string why;
+  RunNetsh(L"advfirewall firewall delete rule name=\"" + name + L"\"", &output, &why);
 
   /* Ask the firewall whether it is really gone instead of trusting the call. */
   ComPolicy policy;
@@ -252,7 +264,8 @@ bool RemoveAllGexoNetRules(std::string* error) {
     const std::string only_name = arrow == std::string::npos ? entry : entry.substr(0, arrow);
     const std::wstring name = WideFromUtf8(only_name);
     std::string output;
-    RunNetsh(L"advfirewall firewall delete rule name=\"" + name + L"\"", &output);
+    std::string why;
+    RunNetsh(L"advfirewall firewall delete rule name=\"" + name + L"\"", &output, &why);
   }
   const std::vector<std::string> left = ListGexoNetRules(&list_error);
   if (!left.empty()) {

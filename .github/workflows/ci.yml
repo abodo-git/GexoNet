@@ -182,6 +182,9 @@ jobs:
           $probe = ".\build\Release\gx_firewall_probe.exe"
           $target = "$env:SystemRoot\System32\notepad.exe"
           Write-Host "target: $target exists: $(Test-Path $target)"
+          $svc = Get-Service mpssvc
+          Write-Host "Windows Firewall service: $($svc.Status)"
+          netsh advfirewall show allprofiles state
           $before = & $probe list | ConvertFrom-Json
           Write-Host "before: count=$($before.count)"
           $apply = & $probe apply $target 9001 | ConvertFrom-Json
