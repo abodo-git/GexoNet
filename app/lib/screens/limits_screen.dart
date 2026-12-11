@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../core/models.dart';
+import '../l10n/app_localizations.dart';
 import '../format/units.dart';
 import '../theme/gexo_colors.dart';
 
@@ -14,12 +15,13 @@ class LimitsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: <Widget>[
         Row(
           children: <Widget>[
-            Text('Limits',
+            Text(l10n.limits,
                 style: Theme.of(context)
                     .textTheme
                     .titleMedium
@@ -28,32 +30,44 @@ class LimitsScreen extends StatelessWidget {
             FilledButton.icon(
               onPressed: () => _addDialog(context),
               icon: const Icon(Icons.add, size: 18),
-              label: const Text('Add limit'),
+              label: Text(l10n.addLimit),
             ),
           ],
         ),
         const SizedBox(height: 12),
         if (state.limits.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Text('No limits yet', style: TextStyle(color: GexoColors.secondaryText)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Text(l10n.noLimits,
+                style: const TextStyle(color: GexoColors.secondaryText)),
           )
         else
           ...state.limits.map((LimitView limit) => Card(
                 color: const Color(0xFF23262B),
                 child: ListTile(
                   title: Text(
-                    '${limit.period == 0 ? 'Daily' : 'Monthly'} ${formatBytes(limit.bytes)}',
+                    l10n.limitSummary(
+                      limit.period == 0 ? l10n.daily : l10n.monthly,
+                      formatBytes(limit.bytes).toString(),
+                    ),
                     style: const TextStyle(color: GexoColors.primaryText),
                   ),
                   subtitle: Text(
-                    'Warn at ${limit.warnPercent} percent  -  '
-                    '${limit.onReach == 2 ? 'block when reached' : limit.onReach == 1 ? 'alert when reached' : 'no action'}'
-                    '${limit.period == 1 ? '  -  billing day ${limit.anchorDay}' : ''}',
+                    l10n.limitDetail(
+                          '${limit.warnPercent}',
+                          limit.onReach == 2
+                              ? l10n.actionBlock
+                              : limit.onReach == 1
+                                  ? l10n.actionAlert
+                                  : l10n.actionNone,
+                        ) +
+                        (limit.period == 1
+                            ? '  -  ${l10n.billingDay('${limit.anchorDay}')}'
+                            : ''),
                     style: const TextStyle(color: GexoColors.secondaryText),
                   ),
                   trailing: IconButton(
-                    tooltip: 'Remove',
+                    tooltip: l10n.remove,
                     icon: const Icon(Icons.delete_outline, color: GexoColors.secondaryText),
                     onPressed: () => state.deleteLimit(limit.id),
                   ),
@@ -64,6 +78,7 @@ class LimitsScreen extends StatelessWidget {
   }
 
   Future<void> _addDialog(BuildContext context) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     int period = 0;
     int onReach = 1;
     final TextEditingController budget = TextEditingController(text: '5');
@@ -73,20 +88,20 @@ class LimitsScreen extends StatelessWidget {
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
         builder: (BuildContext ctx, StateSetter setLocal) => AlertDialog(
-          title: const Text('New limit'),
+          title: Text(l10n.newLimit),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  const Text('Budget, GB'),
+                  Text(l10n.budgetGb),
                   const SizedBox(width: 12),
                   SizedBox(
                     width: 90,
                     child: TextField(controller: budget, keyboardType: TextInputType.number),
                   ),
                   const SizedBox(width: 12),
-                  const Text('Warn, percent'),
+                  Text(l10n.warnPercent),
                   const SizedBox(width: 8),
                   SizedBox(
                     width: 70,
@@ -96,18 +111,18 @@ class LimitsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               SegmentedButton<int>(
-                segments: const <ButtonSegment<int>>[
-                  ButtonSegment<int>(value: 0, label: Text('Daily')),
-                  ButtonSegment<int>(value: 1, label: Text('Monthly')),
+                segments: <ButtonSegment<int>>[
+                  ButtonSegment<int>(value: 0, label: Text(l10n.daily)),
+                  ButtonSegment<int>(value: 1, label: Text(l10n.monthly)),
                 ],
                 selected: <int>{period},
                 onSelectionChanged: (Set<int> v) => setLocal(() => period = v.first),
               ),
               const SizedBox(height: 12),
               SegmentedButton<int>(
-                segments: const <ButtonSegment<int>>[
-                  ButtonSegment<int>(value: 1, label: Text('Alert')),
-                  ButtonSegment<int>(value: 2, label: Text('Block')),
+                segments: <ButtonSegment<int>>[
+                  ButtonSegment<int>(value: 1, label: Text(l10n.alert)),
+                  ButtonSegment<int>(value: 2, label: Text(l10n.block)),
                 ],
                 selected: <int>{onReach},
                 onSelectionChanged: (Set<int> v) => setLocal(() => onReach = v.first),
@@ -115,7 +130,7 @@ class LimitsScreen extends StatelessWidget {
             ],
           ),
           actions: <Widget>[
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.cancel)),
             FilledButton(
               onPressed: () {
                 final double gb = double.tryParse(budget.text) ?? 0;
@@ -130,7 +145,7 @@ class LimitsScreen extends StatelessWidget {
                 }
                 Navigator.pop(ctx);
               },
-              child: const Text('Save'),
+              child: Text(l10n.save),
             ),
           ],
         ),

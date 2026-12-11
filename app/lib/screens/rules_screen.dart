@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../core/models.dart';
+import '../l10n/app_localizations.dart';
 import '../format/units.dart';
 import '../theme/gexo_colors.dart';
 
@@ -14,6 +15,7 @@ class RulesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final Map<int, RuleView> byApp = <int, RuleView>{
       for (final RuleView r in state.rules) r.appId: r,
     };
@@ -21,15 +23,15 @@ class RulesScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: <Widget>[
-        Text('Network access',
+        Text(l10n.networkAccess,
             style: Theme.of(context)
                 .textTheme
                 .titleMedium
                 ?.copyWith(color: GexoColors.primaryText)),
         const SizedBox(height: 4),
-        const Text(
-          'Blocking needs administrator rights. The choice is recorded here and applied to Windows Firewall.',
-          style: TextStyle(color: GexoColors.secondaryText, fontSize: 12),
+        Text(
+          l10n.blockingNote,
+          style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12),
         ),
         const SizedBox(height: 8),
         Row(
@@ -37,7 +39,7 @@ class RulesScreen extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: () => state.revertRules(),
               icon: const Icon(Icons.layers_clear, size: 18),
-              label: const Text('Remove all GexoNet rules'),
+              label: Text(l10n.removeAllRules),
             ),
             const SizedBox(width: 12),
             if (state.lastRuleError != null)
@@ -51,9 +53,10 @@ class RulesScreen extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         if (state.apps.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Text('No programs seen yet', style: TextStyle(color: GexoColors.secondaryText)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Text(l10n.noPrograms,
+                style: const TextStyle(color: GexoColors.secondaryText)),
           )
         else
           ...state.apps.map((AppUsage app) {
@@ -66,7 +69,10 @@ class RulesScreen extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: GexoColors.primaryText)),
               subtitle: Text(
-                '${formatBytes(app.bytes)} today  -  ${blocked ? 'Blocked' : 'Allowed'}',
+                l10n.appToday(
+                  formatBytes(app.bytes).toString(),
+                  blocked ? l10n.blocked : l10n.allowed,
+                ),
                 style: const TextStyle(color: GexoColors.secondaryText),
               ),
             );

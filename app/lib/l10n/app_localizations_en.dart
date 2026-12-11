@@ -44,4 +44,107 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get limitReached => 'Limit reached';
+
+  @override
+  String todayBytes(String bytes) {
+    return 'Today $bytes';
+  }
+
+  @override
+  String monthBytes(String bytes) {
+    return 'This month $bytes';
+  }
+
+  @override
+  String get programsToday => 'Programs today';
+
+  @override
+  String get noPrograms => 'No programs seen yet';
+
+  @override
+  String get limits => 'Limits';
+
+  @override
+  String get addLimit => 'Add limit';
+
+  @override
+  String get newLimit => 'New limit';
+
+  @override
+  String get noLimits => 'No limits yet';
+
+  @override
+  String get daily => 'Daily';
+
+  @override
+  String get monthly => 'Monthly';
+
+  @override
+  String get budgetGb => 'Budget, GB';
+
+  @override
+  String get warnPercent => 'Warn, percent';
+
+  @override
+  String get alert => 'Alert';
+
+  @override
+  String get block => 'Block';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get remove => 'Remove';
+
+  @override
+  String limitSummary(String period, String bytes) {
+    return '$period $bytes';
+  }
+
+  @override
+  String limitDetail(String percent, String action) {
+    return 'Warn at $percent percent - $action';
+  }
+
+  @override
+  String get actionNone => 'no action';
+
+  @override
+  String get actionAlert => 'alert when reached';
+
+  @override
+  String get actionBlock => 'block when reached';
+
+  @override
+  String billingDay(String day) {
+    return 'billing day $day';
+  }
+
+  @override
+  String get networkAccess => 'Network access';
+
+  @override
+  String get blockingNote =>
+      'Blocking needs administrator rights. The choice is applied to Windows Firewall, outbound only, for that program alone.';
+
+  @override
+  String get removeAllRules => 'Remove all GexoNet rules';
+
+  @override
+  String appToday(String bytes, String state) {
+    return '$bytes today - $state';
+  }
+
+  @override
+  String get usage => 'Usage';
+
+  @override
+  String get access => 'Access';
+
+  @override
+  String get language => 'Language';
 }

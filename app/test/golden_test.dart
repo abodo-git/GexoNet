@@ -5,7 +5,11 @@ import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/chart/minute_buckets.dart';
 import 'package:gexonet/core/network_core.dart';
+import 'package:gexonet/app_state.dart';
+import 'package:gexonet/main.dart';
 import 'package:gexonet/widgets/traffic_card.dart';
+
+import 'support/fake_core.dart';
 
 /// Renders the rectangle to an image so the layout can be looked at, not
 /// inferred from constraints. Arabic and English, compact and normal.
@@ -76,6 +80,47 @@ void main() {
     await loadRealFonts();
     await pump(tester, rtl: false, compact: false, w: 320, h: 190);
     await expectLater(find.byType(TrafficCard), matchesGoldenFile('goldens/card_en.png'));
+  });
+
+  Future<void> pumpShell(WidgetTester tester, String locale) async {
+    await loadRealFonts();
+    tester.view.physicalSize = const Size(900, 560);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final AppState state = AppState(FakeCore(
+      apps: <Map<String, dynamic>>[
+        <String, dynamic>{'app_id': 1, 'name': 'chrome.exe', 'bytes': 3100000000},
+        <String, dynamic>{'app_id': 2, 'name': 'steam.exe', 'bytes': 1200000000},
+        <String, dynamic>{'app_id': 3, 'name': 'OneDrive.exe', 'bytes': 400000000},
+      ],
+      limits: <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 1,
+          'scope': 0,
+          'app_id': 0,
+          'period': 0,
+          'bytes': 5000000000,
+          'warn_percent': 80,
+          'on_reach': 2,
+          'anchor_day': 1,
+          'enabled': true,
+        },
+      ],
+    ));
+    await state.refresh();
+    state.localeCode = locale;
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('golden shell english', skip: !Platform.isLinux, (WidgetTester tester) async {
+    await pumpShell(tester, 'en');
+    await expectLater(find.byType(GexoNetApp), matchesGoldenFile('goldens/shell_en.png'));
+  });
+
+  testWidgets('golden shell arabic', skip: !Platform.isLinux, (WidgetTester tester) async {
+    await pumpShell(tester, 'ar');
+    await expectLater(find.byType(GexoNetApp), matchesGoldenFile('goldens/shell_ar.png'));
   });
 
   testWidgets('golden arabic compact', skip: !Platform.isLinux, (WidgetTester tester) async {

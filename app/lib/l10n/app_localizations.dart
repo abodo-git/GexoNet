@@ -166,6 +166,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Limit reached'**
   String get limitReached;
+
+  /// No description provided for @todayBytes.
+  ///
+  /// In en, this message translates to:
+  /// **'Today {bytes}'**
+  String todayBytes(String bytes);
+
+  /// No description provided for @monthBytes.
+  ///
+  /// In en, this message translates to:
+  /// **'This month {bytes}'**
+  String monthBytes(String bytes);
+
+  /// No description provided for @programsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Programs today'**
+  String get programsToday;
+
+  /// No description provided for @noPrograms.
+  ///
+  /// In en, this message translates to:
+  /// **'No programs seen yet'**
+  String get noPrograms;
+
+  /// No description provided for @limits.
+  ///
+  /// In en, this message translates to:
+  /// **'Limits'**
+  String get limits;
+
+  /// No description provided for @addLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Add limit'**
+  String get addLimit;
+
+  /// No description provided for @newLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'New limit'**
+  String get newLimit;
+
+  /// No description provided for @noLimits.
+  ///
+  /// In en, this message translates to:
+  /// **'No limits yet'**
+  String get noLimits;
+
+  /// No description provided for @daily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get daily;
+
+  /// No description provided for @monthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get monthly;
+
+  /// No description provided for @budgetGb.
+  ///
+  /// In en, this message translates to:
+  /// **'Budget, GB'**
+  String get budgetGb;
+
+  /// No description provided for @warnPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'Warn, percent'**
+  String get warnPercent;
+
+  /// No description provided for @alert.
+  ///
+  /// In en, this message translates to:
+  /// **'Alert'**
+  String get alert;
+
+  /// No description provided for @block.
+  ///
+  /// In en, this message translates to:
+  /// **'Block'**
+  String get block;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
+  /// No description provided for @remove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get remove;
+
+  /// No description provided for @limitSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{period} {bytes}'**
+  String limitSummary(String period, String bytes);
+
+  /// No description provided for @limitDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Warn at {percent} percent - {action}'**
+  String limitDetail(String percent, String action);
+
+  /// No description provided for @actionNone.
+  ///
+  /// In en, this message translates to:
+  /// **'no action'**
+  String get actionNone;
+
+  /// No description provided for @actionAlert.
+  ///
+  /// In en, this message translates to:
+  /// **'alert when reached'**
+  String get actionAlert;
+
+  /// No description provided for @actionBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'block when reached'**
+  String get actionBlock;
+
+  /// No description provided for @billingDay.
+  ///
+  /// In en, this message translates to:
+  /// **'billing day {day}'**
+  String billingDay(String day);
+
+  /// No description provided for @networkAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Network access'**
+  String get networkAccess;
+
+  /// No description provided for @blockingNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocking needs administrator rights. The choice is applied to Windows Firewall, outbound only, for that program alone.'**
+  String get blockingNote;
+
+  /// No description provided for @removeAllRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove all GexoNet rules'**
+  String get removeAllRules;
+
+  /// No description provided for @appToday.
+  ///
+  /// In en, this message translates to:
+  /// **'{bytes} today - {state}'**
+  String appToday(String bytes, String state);
+
+  /// No description provided for @usage.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage'**
+  String get usage;
+
+  /// No description provided for @access.
+  ///
+  /// In en, this message translates to:
+  /// **'Access'**
+  String get access;
+
+  /// No description provided for @language.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get language;
 }
 
 class _AppLocalizationsDelegate

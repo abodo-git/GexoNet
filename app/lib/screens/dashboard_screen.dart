@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../core/models.dart';
+import '../l10n/app_localizations.dart';
 import '../format/units.dart';
 import '../theme/gexo_colors.dart';
 
@@ -14,6 +15,7 @@ class DashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final int peak = state.apps.isEmpty
         ? 0
         : state.apps.map((AppUsage a) => a.bytes).reduce((int a, int b) => a > b ? a : b);
@@ -23,17 +25,18 @@ class DashboardScreen extends StatelessWidget {
       children: <Widget>[
         Row(
           children: <Widget>[
-            _figure(context, formatBitsPerSecond(state.snapshot.downBps), 'Down',
+            _figure(context, formatBitsPerSecond(state.snapshot.downBps), l10n.liveDown,
                 GexoColors.down),
             const SizedBox(width: 24),
-            _figure(context, formatBitsPerSecond(state.snapshot.upBps), 'Up', GexoColors.up),
+            _figure(context, formatBitsPerSecond(state.snapshot.upBps), l10n.liveUp,
+                GexoColors.up),
             const Spacer(),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: <Widget>[
-                Text('Today  ${formatBytes(state.todayBytes)}',
+                Text(l10n.todayBytes(formatBytes(state.todayBytes).toString()),
                     style: const TextStyle(color: GexoColors.primaryText)),
-                Text('This month  ${formatBytes(state.monthBytes)}',
+                Text(l10n.monthBytes(formatBytes(state.monthBytes).toString()),
                     style: const TextStyle(color: GexoColors.secondaryText)),
               ],
             ),
@@ -46,17 +49,17 @@ class DashboardScreen extends StatelessWidget {
             child: Text(state.error!,
                 style: const TextStyle(color: Color(0xFFE57373), fontSize: 12)),
           ),
-        Text('Programs today',
+        Text(l10n.programsToday,
             style: Theme.of(context)
                 .textTheme
                 .titleMedium
                 ?.copyWith(color: GexoColors.primaryText)),
         const SizedBox(height: 8),
         if (state.apps.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Text('No traffic recorded yet',
-                style: TextStyle(color: GexoColors.secondaryText)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Text(l10n.noData,
+                style: const TextStyle(color: GexoColors.secondaryText)),
           )
         else
           ...state.apps.map((AppUsage app) => _AppRow(app: app, peak: peak)),
