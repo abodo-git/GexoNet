@@ -77,6 +77,7 @@ int main(int argc, char** argv) {
   std::mutex lock;
   std::map<uint32_t, PidTotals> per_pid;
   std::map<uint32_t, gx::ProcessInfo> names;
+  std::map<uint32_t, int> name_attempts;
 
   gx::EtwConsumer etw;
   std::string etw_error;
@@ -90,7 +91,10 @@ int main(int argc, char** argv) {
         } else {
           slot.up += e.size;
         }
-        if (names.find(e.pid) == names.end()) {
+        /* A short-lived process can be gone before the first lookup, so keep
+         * trying while it is still sending. */
+        if (names.find(e.pid) == names.end() && name_attempts[e.pid] < 8) {
+          ++name_attempts[e.pid];
           gx::ProcessInfo info;
           if (gx::queryProcess(e.pid, &info)) names.emplace(e.pid, info);
         }
@@ -182,8 +186,12 @@ int main(int argc, char** argv) {
       auto name = names.find(kv.first);
       const std::string display =
           name == names.end() ? std::string() : name->second.display_name;
-      std::printf("%s\n    {\"pid\": %u, \"name\": \"%s\", \"down\": %llu, \"up\": %llu}",
+      const std::string path =
+          name == names.end() ? std::string() : name->second.image_path;
+      std::printf("%s\n    {\"pid\": %u, \"name\": \"%s\", \"path\": \"%s\", "
+                  "\"down\": %llu, \"up\": %llu}",
                   first ? "" : ",", kv.first, JsonEscape(display).c_str(),
+                  JsonEscape(path).c_str(),
                   static_cast<unsigned long long>(kv.second.down),
                   static_cast<unsigned long long>(kv.second.up));
       first = false;

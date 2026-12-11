@@ -24,7 +24,7 @@ This document is the plan. No application code exists yet. It records the decisi
 **Open items, recorded here rather than resolved:**
 
 1. **Widget look.** The reference image arrived on 11 Dec and is described in section 9, together with the formatting rules agreed with him. He may still adjust the look, so section 9 keeps every layout value in one small settings object, and the final look is confirmed with him before M6 closes.
-2. **Repository name and visibility.** `GexoNet`, private, is a proposal from the assistant. The user may rename it or make it public.
+2. **Repository name and visibility.** Settled: the name stays `GexoNet`, and he decided on 11 Dec to make the repository public so CI has free runner minutes. It was published after a scan of the working tree and every commit found no credential, key or secret to rotate.
 
 ---
 
@@ -329,7 +329,7 @@ Sizes: a compact mode (roughly 220x120 logical px) and an expanded mode, both us
 
 Implementation note: Flutter's multi-window support is still experimental, so the plan is a second `FlutterEngine` hosted in a natively created window (via `window_manager`-style plugin code or a small custom plugin), with a documented fallback of a single always-on-top compact window if the second-window path proves unstable in M6.
 
-**Pending**: the reference image (section 1). M6 does not start until the layout is confirmed against it.
+The reference image is described above and the rules derived from it are already in code (`app/lib/chart/minute_buckets.dart` and the layout settings object). What stays open is his reaction to the result, not the start of the work: he may still adjust the look, and the final look is confirmed with him as the widget lands.
 
 ---
 
@@ -413,9 +413,9 @@ This document, the README, and the repository. No code.
 Real-time ETW session, per-PID byte counters, printed to a console.
 **Tests**
 - Dump the provider manifest on Windows 10 and 11 and confirm the event IDs in section 6.1 match on both; record them in `docs/etw-ids.md`.
-- Download a known-size file (1 GB) with one program; per-program bytes within 2% of adapter delta.
-- Compare with Task Manager's per-app network column during a 10-minute mixed run.
-- Events-lost counter must stay at 0 under a 100 Mbps load for 30 minutes.
+- Download a known-size payload with one program; per-program bytes within 2% of the payload, with the adapter delta only sanity-checked as at least the attributed total. CI does this at 50 MB on every push.
+- Compare with Task Manager's per-app network column during a 10-minute mixed run, on a real machine.
+- Events-lost counter must stay at 0 under a 100 Mbps load for 30 minutes. **Where that load comes from is decided in `docs/soak.md`**: a sender on the local network or in a virtual machine drives the same ETW path, so the soak does not need the user's internet connection. A wide-area soak would move about 22.5 GB and is only run with his explicit agreement, with the volume stated first.
 - CPU under 1% at idle traffic, under 3% at 100 Mbps; working set under 30 MB for the core alone.
 **Done when**: the numbers reconcile and the IDs are documented.
 
@@ -530,7 +530,7 @@ The traffic generator is a small script (curl or a socket flooder) that produces
 | CPU, widget visible, 1 Hz updates | under 2% | M6 |
 | CPU, 100 Mbps sustained | under 4% | M1 |
 | Working set, whole app | under 150 MB (Flutter engine plus core) | M6 |
-| ETW events lost | 0 at 100 Mbps for 30 min | M1 |
+| ETW events lost | 0 at 100 Mbps for 30 min, driven from a LAN peer or a VM (see `docs/soak.md`) | M1 |
 | Dashboard query | under 50 ms | M3 |
 | Cold start to first data | under 3 s | M4 |
 
