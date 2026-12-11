@@ -1,8 +1,12 @@
-/* The C ABI. Everything here is a thin shell over the pieces in src/common
- * and src/win: parse the call, do the work, hand back a JSON string the caller
- * frees with gexonet_free_string. */
+/* The C ABI. A thin shell over the pieces in src/common, src/win and src/store:
+ * parse the call, do the work, hand back a JSON string the caller frees with
+ * gexonet_free_string. */
 
 #include "gexonet_core.h"
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #include <atomic>
 #include <chrono>
@@ -12,15 +16,20 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "common/aggregator.h"
 #include "common/rate_window.h"
+#include "store/db.h"
 #include "win/etw_consumer.h"
 
 using gx::Aggregator;
+using gx::AppTotal;
+using gx::Database;
 using gx::Direction;
 using gx::EtwConsumer;
 using gx::EtwStats;
+using gx::MinuteRow;
 using gx::NetEvent;
 using gx::RateWindow;
 
@@ -56,7 +65,56 @@ char* Dup(const std::string& s) {
   return p;
 }
 
-/* One runtime per process. The Flutter side starts it once. */
+/* Deliberately small: the ABI carries flat objects of integers. A real JSON
+ * parser belongs here once nested requests arrive. */
+int64_t JsonInt(const char* json, const char* key, int64_t fallback) {
+  if (!json) return fallback;
+  const std::string needle = std::string("\"") + key + "\"";
+  const char* at = std::strstr(json, needle.c_str());
+  if (!at) return fallback;
+  at = std::strchr(at + needle.size(), ':');
+  if (!at) return fallback;
+  ++at;
+  while (*at == ' ' || *at == '\t') ++at;
+  char* end = nullptr;
+  const long long value = std::strtoll(at, &end, 10);
+  return end == at ? fallback : static_cast<int64_t>(value);
+}
+
+std::string DefaultDbPath() {
+  const char* override = std::getenv("GEXONET_DB_PATH");
+  if (override && *override) return std::string(override);
+#ifdef _WIN32
+  const char* base = std::getenv("LOCALAPPDATA");
+  if (base && *base) return std::string(base) + "\\GexoNet\\gexonet.db";
+  return std::string("gexonet.db");
+#else
+  const char* home = std::getenv("HOME");
+  if (home && *home) return std::string(home) + "/.gexonet/gexonet.db";
+  return std::string("gexonet.db");
+#endif
+}
+
+void EnsureParentDirectory(const std::string& path) {
+  const size_t slash = path.find_last_of("/\\");
+  if (slash == std::string::npos || slash == 0) return;
+#ifdef _WIN32
+  std::string dir = path.substr(0, slash);
+  for (size_t i = 1; i <= dir.size(); ++i) {
+    if (i == dir.size() || dir[i] == '\\' || dir[i] == '/') {
+      const std::string part = dir.substr(0, i);
+      if (!part.empty()) CreateDirectoryA(part.c_str(), nullptr);
+    }
+  }
+#else
+  const std::string dir = path.substr(0, slash);
+  std::string command = "mkdir -p '" + dir + "'";
+  if (std::system(command.c_str()) != 0) {
+    /* The open below reports the real error; this is best effort. */
+  }
+#endif
+}
+
 class Runtime {
  public:
   static Runtime& instance() {
@@ -67,6 +125,8 @@ class Runtime {
   int32_t start(GxEventCallback cb, void* user, std::string* error) {
     std::lock_guard<std::mutex> lock(start_mutex_);
     if (running_.load()) return 0;
+    if (!ensureDb(error)) return 2;
+
     cb_ = cb;
     user_ = user;
     if (!etw_.start([this](int64_t ts_sec, const NetEvent& e) { onTransfer(ts_sec, e); },
@@ -83,11 +143,10 @@ class Runtime {
     if (!running_.exchange(false)) return;
     etw_.stop();
     if (ticker_.joinable()) ticker_.join();
-    std::lock_guard<std::mutex> data_lock(data_mutex_);
-    aggregator_.drainClosed(nowSeconds()); /* flush the open minute */
+    flushClosedMinutes(nowSeconds());
   }
 
-  std::string liveSnapshot() const {
+  std::string liveSnapshot() {
     std::lock_guard<std::mutex> lock(data_mutex_);
     const int64_t now = nowSeconds();
     const double down = rates_.rate(kAggregateApp, Direction::Down, now, 3);
@@ -115,8 +174,61 @@ class Runtime {
     return std::string(buf);
   }
 
+  std::string dbStats(std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    char buf[512];
+    std::snprintf(buf, sizeof(buf),
+                  "{\"schema_version\":%d,\"minute_rows\":%lld,\"day_rows\":%lld,"
+                  "\"path\":\"%s\"}",
+                  db_.schemaVersion(), static_cast<long long>(db_.rowCount("samples_minute")),
+                  static_cast<long long>(db_.rowCount("samples_day")),
+                  JsonEscape(db_path_).c_str());
+    return std::string(buf);
+  }
+
+  std::string topApps(const char* params, std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    const int64_t from = JsonInt(params, "from", 0);
+    const int64_t to = JsonInt(params, "to", nowSeconds());
+    const int64_t limit = JsonInt(params, "limit", 20);
+    std::vector<AppTotal> rows;
+    if (!db_.topApps(from, to, static_cast<int>(limit), &rows, error)) return std::string();
+    std::string out = "{\"apps\":[";
+    for (size_t i = 0; i < rows.size(); ++i) {
+      char buf[128];
+      std::snprintf(buf, sizeof(buf), "%s{\"app_id\":%u,\"bytes\":%llu}", i ? "," : "",
+                    rows[i].app_id, static_cast<unsigned long long>(rows[i].bytes));
+      out += buf;
+    }
+    out += "]}";
+    return out;
+  }
+
+  std::string series(const char* params, std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    const int64_t app_id = JsonInt(params, "app_id", 0);
+    const int64_t from = JsonInt(params, "from", 0);
+    const int64_t to = JsonInt(params, "to", nowSeconds());
+    const int64_t granularity = JsonInt(params, "granularity", 3600);
+    std::vector<MinuteRow> rows;
+    if (!db_.appSeries(static_cast<uint32_t>(app_id), from, to, granularity, &rows, error)) {
+      return std::string();
+    }
+    std::string out = "{\"points\":[";
+    for (size_t i = 0; i < rows.size(); ++i) {
+      char buf[160];
+      std::snprintf(buf, sizeof(buf), "%s{\"ts\":%lld,\"dir\":%d,\"bytes\":%llu}",
+                    i ? "," : "", static_cast<long long>(rows[i].ts_minute),
+                    static_cast<int>(rows[i].dir),
+                    static_cast<unsigned long long>(rows[i].bytes));
+      out += buf;
+    }
+    out += "]}";
+    return out;
+  }
+
  private:
-  static constexpr uint32_t kAggregateApp = 0; /* whole machine */
+  static constexpr uint32_t kAggregateApp = 0;
 
   static int64_t nowSeconds() {
     return static_cast<int64_t>(std::chrono::duration_cast<std::chrono::seconds>(
@@ -124,17 +236,48 @@ class Runtime {
                                     .count());
   }
 
+  bool ensureDb(std::string* error) {
+    std::lock_guard<std::mutex> lock(db_mutex_);
+    if (db_.isOpen()) return true;
+    db_path_ = DefaultDbPath();
+    EnsureParentDirectory(db_path_);
+    if (!db_.open(db_path_, error)) return false;
+    if (!db_.migrate(error)) return false;
+    return true;
+  }
+
   void onTransfer(int64_t ts_sec, const NetEvent& e) {
     std::lock_guard<std::mutex> lock(data_mutex_);
-    /* Provisional app identity is the pid until the app table lands with
-     * storage; every byte is also counted in the machine aggregate. */
+    /* Provisional app identity is the pid until the app table is fed from the
+     * process map; every byte is also counted in the machine aggregate. */
     aggregator_.add(ts_sec, e.pid, e.dir, e.size);
     aggregator_.add(ts_sec, kAggregateApp, e.dir, e.size);
     rates_.add(ts_sec, e.pid, e.dir, e.size);
     rates_.add(ts_sec, kAggregateApp, e.dir, e.size);
   }
 
+  void flushClosedMinutes(int64_t now) {
+    std::vector<MinuteRow> rows;
+    {
+      std::lock_guard<std::mutex> lock(data_mutex_);
+      rows = aggregator_.drainClosed(now);
+      rates_.prune(now, 300);
+    }
+    if (rows.empty()) return;
+    std::string error;
+    {
+      std::lock_guard<std::mutex> lock(db_mutex_);
+      if (!db_.isOpen()) return;
+      if (!db_.writeMinuteRows(rows, &error)) return;
+    }
+    /* Rollups cover the last two hours each flush, so a late minute is still
+     * folded in and a rebuild is always cheap. */
+    std::lock_guard<std::mutex> lock(db_mutex_);
+    if (db_.isOpen()) db_.rebuildRollups(now - 7200, now + 60, 0, &error);
+  }
+
   void tickLoop() {
+    int tick = 0;
     while (running_.load()) {
       std::this_thread::sleep_for(std::chrono::seconds(1));
       if (!running_.load()) break;
@@ -147,15 +290,19 @@ class Runtime {
         const std::string payload = liveSnapshot();
         cb_("tick", payload.c_str(), user_);
       }
+      if (++tick % 5 == 0) flushClosedMinutes(now);
     }
   }
 
   mutable std::mutex start_mutex_;
   mutable std::mutex data_mutex_;
+  mutable std::mutex db_mutex_;
   std::atomic<bool> running_{false};
   EtwConsumer etw_;
   Aggregator aggregator_;
   RateWindow rates_{60};
+  Database db_;
+  std::string db_path_;
   std::thread ticker_;
   GxEventCallback cb_ = nullptr;
   void* user_ = nullptr;
@@ -188,18 +335,27 @@ void gexonet_stop(void) { Runtime::instance().stop(); }
 char* gexonet_request(const char* method, const char* params_json) {
   (void)params_json;
   if (!method) return nullptr;
-  /* Firewall rules and limits land in M7 and M8; until then the call says so
+  /* Firewall rules and limits land in M7 and M8. Until then the call says so
    * rather than pretending to have done something. */
   return Dup(NotImplemented(method));
 }
 
 char* gexonet_query(const char* method, const char* params_json) {
-  (void)params_json;
   if (!method) return nullptr;
   const std::string m(method);
+  std::string error;
   if (m == "snapshot.live") return Dup(Runtime::instance().liveSnapshot());
   if (m == "db.stats") {
-    return Dup("{\"schema_version\":0,\"note\":\"storage lands in M3\"}");
+    const std::string json = Runtime::instance().dbStats(&error);
+    return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
+  }
+  if (m == "history.top_apps") {
+    const std::string json = Runtime::instance().topApps(params_json, &error);
+    return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
+  }
+  if (m == "history.series") {
+    const std::string json = Runtime::instance().series(params_json, &error);
+    return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
   }
   return Dup(NotImplemented(method));
 }

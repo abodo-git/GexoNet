@@ -5,8 +5,24 @@
 
 #include "test_util.h"
 
+#include <cstdlib>
 #include <cstring>
 #include <string>
+
+/* Point the runtime at a throwaway database before main() runs, so these tests
+ * never touch a real profile. */
+namespace {
+struct DbPathEnv {
+  DbPathEnv() {
+#ifdef _WIN32
+    _putenv_s("GEXONET_DB_PATH", "gexonet-abi-test.db");
+#else
+    setenv("GEXONET_DB_PATH", "/tmp/gexonet-abi-test.db", 1);
+#endif
+  }
+};
+const DbPathEnv kDbPathEnv;
+}  // namespace
 
 namespace {
 
@@ -48,4 +64,18 @@ TEST(abi_stop_is_safe_when_never_started) {
   gexonet_stop();
   gexonet_stop();
   CHECK(true);
+}
+
+TEST(abi_db_stats_opens_and_migrates) {
+  const std::string json = Take(gexonet_query("db.stats", nullptr));
+  CHECK(json.find("\"schema_version\":1") != std::string::npos);
+  CHECK(json.find("\"minute_rows\"") != std::string::npos);
+}
+
+TEST(abi_history_queries_answer_on_an_empty_database) {
+  const std::string top = Take(gexonet_query("history.top_apps", "{\"from\":0,\"to\":60}"));
+  CHECK(top.find("\"apps\":[]") != std::string::npos);
+  const std::string series =
+      Take(gexonet_query("history.series", "{\"app_id\":1,\"from\":0,\"to\":60}"));
+  CHECK(series.find("\"points\":[]") != std::string::npos);
 }

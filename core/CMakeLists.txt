@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(GexoNetCore CXX)
+project(GexoNetCore C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -21,6 +21,21 @@ else()
   target_compile_options(gx_logic PRIVATE -Wall -Wextra)
 endif()
 
+# SQLite, compiled into the core from the amalgamation as the plan says.
+add_library(gx_sqlite STATIC third_party/sqlite3.c)
+target_include_directories(gx_sqlite PUBLIC third_party)
+target_compile_definitions(gx_sqlite PRIVATE
+  SQLITE_THREADSAFE=1
+  SQLITE_DQS=0
+  SQLITE_OMIT_LOAD_EXTENSION
+  SQLITE_DEFAULT_WAL_SYNCHRONOUS=1)
+if(NOT MSVC)
+  target_compile_options(gx_sqlite PRIVATE -w)
+endif()
+
+add_library(gx_store STATIC src/store/db.cpp)
+target_link_libraries(gx_store PUBLIC gx_logic gx_sqlite)
+
 # Windows-only core: ETW consumer, adapter counters, process mapping, C ABI.
 if(WIN32)
   add_library(gx_core SHARED
@@ -29,7 +44,7 @@ if(WIN32)
     src/win/etw_consumer.cpp
     src/win/process_map.cpp
   )
-  target_link_libraries(gx_core PRIVATE gx_logic advapi32 iphlpapi ole32 oleaut32 version)
+  target_link_libraries(gx_core PRIVATE gx_logic gx_store advapi32 iphlpapi ole32 oleaut32 version)
   target_compile_definitions(gx_core PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
   if(MSVC)
     target_compile_options(gx_core PRIVATE /W4 /permissive-)
@@ -60,7 +75,7 @@ if(NOT WIN32)
     src/win/etw_consumer.cpp
     src/win/process_map.cpp
   )
-  target_link_libraries(gx_core_stub PRIVATE gx_logic)
+  target_link_libraries(gx_core_stub PRIVATE gx_logic gx_store)
 endif()
 
 enable_testing()
@@ -78,7 +93,12 @@ target_include_directories(gx_tests PRIVATE tests)
 add_test(NAME gx_tests COMMAND gx_tests)
 
 if(NOT WIN32)
-  add_executable(gx_abi_tests tests/framework.cpp tests/main.cpp tests/test_abi.cpp)
+  add_executable(gx_store_tests tests/framework.cpp tests/main.cpp tests/test_db.cpp)
+target_link_libraries(gx_store_tests PRIVATE gx_store)
+target_include_directories(gx_store_tests PRIVATE tests)
+add_test(NAME gx_store_tests COMMAND gx_store_tests)
+
+add_executable(gx_abi_tests tests/framework.cpp tests/main.cpp tests/test_abi.cpp)
   target_link_libraries(gx_abi_tests PRIVATE gx_core_stub)
   target_include_directories(gx_abi_tests PRIVATE include tests)
   add_test(NAME gx_abi_tests COMMAND gx_abi_tests)

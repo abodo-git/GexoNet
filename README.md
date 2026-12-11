@@ -21,3 +21,17 @@ Actual speed throttling. Firewall rules allow or block, they cannot slow a progr
 
 - The reference image for the widget layout has not arrived yet; the layout in the plan is derived from the description until it does.
 - The repository name and its private visibility are a proposal and can change.
+
+## Building and testing
+
+```
+cmake -S core -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+./build/gx_tests        # measurement logic
+./build/gx_store_tests  # storage
+./build/gx_abi_tests    # the C ABI the UI will call
+```
+
+On Windows use `-G "Visual Studio 17 2022" -A x64` and run the same three binaries from `build\Release`. `gx_probe.exe --seconds 60` prints per-process bytes, the adapter delta, lost events, CPU and working set, which is how the measurement gate is checked; `tools/check_gate.py` compares that report against a known payload size.
+
+CI runs the three suites on Linux and on Windows, and a Windows job produces the measurement numbers.
