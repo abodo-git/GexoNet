@@ -1,0 +1,457 @@
+#include "store/db.h"
+
+#include <sqlite3.h>
+
+#include <cstdio>
+
+namespace gx {
+
+namespace {
+
+const char* kSchema[] = {
+    "CREATE TABLE IF NOT EXISTS schema_info(version INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS apps("
+    "  id INTEGER PRIMARY KEY,"
+    "  exe_path TEXT NOT NULL UNIQUE,"
+    "  display_name TEXT,"
+    "  company TEXT,"
+    "  package_id TEXT,"
+    "  parent_app_id INTEGER,"
+    "  first_seen INTEGER NOT NULL,"
+    "  is_system INTEGER NOT NULL DEFAULT 0)",
+    "CREATE TABLE IF NOT EXISTS samples_minute("
+    "  ts_minute INTEGER NOT NULL,"
+    "  app_id INTEGER NOT NULL,"
+    "  direction INTEGER NOT NULL,"
+    "  bytes INTEGER NOT NULL,"
+    "  packets INTEGER NOT NULL,"
+    "  PRIMARY KEY(ts_minute, app_id, direction)) WITHOUT ROWID",
+    "CREATE TABLE IF NOT EXISTS samples_hour("
+    "  ts_hour INTEGER NOT NULL,"
+    "  app_id INTEGER NOT NULL,"
+    "  direction INTEGER NOT NULL,"
+    "  bytes INTEGER NOT NULL,"
+    "  PRIMARY KEY(ts_hour, app_id, direction)) WITHOUT ROWID",
+    "CREATE TABLE IF NOT EXISTS samples_day("
+    "  ts_day INTEGER NOT NULL,"
+    "  app_id INTEGER NOT NULL,"
+    "  direction INTEGER NOT NULL,"
+    "  bytes INTEGER NOT NULL,"
+    "  PRIMARY KEY(ts_day, app_id, direction)) WITHOUT ROWID",
+    "CREATE TABLE IF NOT EXISTS totals_minute("
+    "  ts_minute INTEGER NOT NULL,"
+    "  iface_id TEXT NOT NULL,"
+    "  direction INTEGER NOT NULL,"
+    "  bytes INTEGER NOT NULL,"
+    "  PRIMARY KEY(ts_minute, iface_id, direction)) WITHOUT ROWID",
+    "CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+};
+
+bool BindInt64(sqlite3_stmt* st, int index, int64_t value) {
+  return sqlite3_bind_int64(st, index, value) == SQLITE_OK;
+}
+
+bool BindText(sqlite3_stmt* st, int index, const std::string& value) {
+  return sqlite3_bind_text(st, index, value.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK;
+}
+
+std::string SqlError(sqlite3* db, const char* what) {
+  return std::string(what) + ": " + (db ? sqlite3_errmsg(db) : "no database");
+}
+
+}  // namespace
+
+Database::Database() = default;
+
+Database::~Database() { close(); }
+
+bool Database::open(const std::string& path, std::string* error) {
+  close();
+  const int rc = sqlite3_open_v2(path.c_str(), &db_,
+                                 SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE |
+                                     SQLITE_OPEN_FULLMUTEX,
+                                 nullptr);
+  if (rc != SQLITE_OK) {
+    if (error) *error = SqlError(db_, "opening the database");
+    close();
+    return false;
+  }
+  sqlite3_busy_timeout(db_, 5000);
+  if (!exec("PRAGMA journal_mode=WAL", error)) return false;
+  if (!exec("PRAGMA synchronous=NORMAL", error)) return false;
+  if (!exec("PRAGMA foreign_keys=ON", error)) return false;
+  return true;
+}
+
+void Database::close() {
+  if (db_) {
+    sqlite3_close(db_);
+    db_ = nullptr;
+  }
+}
+
+bool Database::exec(const char* sql, std::string* error) {
+  if (!db_) {
+    if (error) *error = "database is not open";
+    return false;
+  }
+  char* message = nullptr;
+  const int rc = sqlite3_exec(db_, sql, nullptr, nullptr, &message);
+  if (rc != SQLITE_OK) {
+    if (error) {
+      *error = std::string("sql failed: ") + (message ? message : sqlite3_errmsg(db_));
+    }
+    sqlite3_free(message);
+    return false;
+  }
+  return true;
+}
+
+bool Database::tableExists(const char* name) const {
+  if (!db_) return false;
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_, "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1", -1,
+                         &st, nullptr) != SQLITE_OK) {
+    return false;
+  }
+  BindText(st, 1, name);
+  const bool found = sqlite3_step(st) == SQLITE_ROW;
+  sqlite3_finalize(st);
+  return found;
+}
+
+bool Database::migrate(std::string* error) {
+  if (!db_) {
+    if (error) *error = "database is not open";
+    return false;
+  }
+  for (const char* statement : kSchema) {
+    if (!exec(statement, error)) return false;
+  }
+  if (!tableExists("schema_info")) return false;
+
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_, "SELECT version FROM schema_info", -1, &st, nullptr) != SQLITE_OK) {
+    if (error) *error = SqlError(db_, "reading the schema version");
+    return false;
+  }
+  const int current = sqlite3_step(st) == SQLITE_ROW ? sqlite3_column_int(st, 0) : 0;
+  sqlite3_finalize(st);
+
+  if (current == kSchemaVersion) return true;
+  if (current > kSchemaVersion) {
+    if (error) *error = "database was written by a newer version of GexoNet";
+    return false;
+  }
+
+  /* Version 0 is a new file. Future versions add steps here, in order. */
+  if (!exec("BEGIN IMMEDIATE", error)) return false;
+  if (!exec("DELETE FROM schema_info", error)) {
+    exec("ROLLBACK", nullptr);
+    return false;
+  }
+  char sql[128];
+  std::snprintf(sql, sizeof(sql), "INSERT INTO schema_info(version) VALUES(%d)", kSchemaVersion);
+  if (!exec(sql, error) || !exec("COMMIT", error)) {
+    exec("ROLLBACK", nullptr);
+    return false;
+  }
+  return true;
+}
+
+int Database::schemaVersion() const {
+  if (!db_ || !tableExists("schema_info")) return 0;
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_, "SELECT version FROM schema_info", -1, &st, nullptr) != SQLITE_OK) {
+    return 0;
+  }
+  const int version = sqlite3_step(st) == SQLITE_ROW ? sqlite3_column_int(st, 0) : 0;
+  sqlite3_finalize(st);
+  return version;
+}
+
+bool Database::upsertApp(AppRecord* app, std::string* error) {
+  if (!db_ || !app) {
+    if (error) *error = "database is not open";
+    return false;
+  }
+  const char* sql =
+      "INSERT INTO apps(exe_path, display_name, company, package_id, first_seen, is_system)"
+      " VALUES(?1, ?2, ?3, ?4, ?5, ?6)"
+      " ON CONFLICT(exe_path) DO UPDATE SET"
+      "  display_name = excluded.display_name,"
+      "  company = excluded.company,"
+      "  package_id = excluded.package_id"
+      " RETURNING id";
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &st, nullptr) != SQLITE_OK) {
+    if (error) *error = SqlError(db_, "preparing the app upsert");
+    return false;
+  }
+  BindText(st, 1, app->exe_path);
+  BindText(st, 2, app->display_name);
+  BindText(st, 3, app->company);
+  BindText(st, 4, app->package_id);
+  BindInt64(st, 5, app->first_seen);
+  sqlite3_bind_int(st, 6, app->is_system ? 1 : 0);
+
+  const int rc = sqlite3_step(st);
+  if (rc != SQLITE_ROW) {
+    if (error) *error = SqlError(db_, "upserting the app");
+    sqlite3_finalize(st);
+    return false;
+  }
+  app->id = sqlite3_column_int64(st, 0);
+  sqlite3_finalize(st);
+  return true;
+}
+
+bool Database::writeMinuteRows(const std::vector<MinuteRow>& rows, std::string* error) {
+  if (!db_) {
+    if (error) *error = "database is not open";
+    return false;
+  }
+  if (rows.empty()) return true;
+
+  const char* sql =
+      "INSERT INTO samples_minute(ts_minute, app_id, direction, bytes, packets)"
+      " VALUES(?1, ?2, ?3, ?4, ?5)"
+      " ON CONFLICT(ts_minute, app_id, direction) DO UPDATE SET"
+      "  bytes = bytes + excluded.bytes,"
+      "  packets = packets + excluded.packets";
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &st, nullptr) != SQLITE_OK) {
+    if (error) *error = SqlError(db_, "preparing the minute insert");
+    return false;
+  }
+  if (!exec("BEGIN IMMEDIATE", error)) {
+    sqlite3_finalize(st);
+    return false;
+  }
+  for (const auto& row : rows) {
+    sqlite3_reset(st);
+    sqlite3_clear_bindings(st);
+    BindInt64(st, 1, row.ts_minute);
+    BindInt64(st, 2, static_cast<int64_t>(row.app_id));
+    sqlite3_bind_int(st, 3, static_cast<int>(row.dir));
+    BindInt64(st, 4, static_cast<int64_t>(row.bytes));
+    BindInt64(st, 5, static_cast<int64_t>(row.packets));
+    if (sqlite3_step(st) != SQLITE_DONE) {
+      if (error) *error = SqlError(db_, "writing a minute row");
+      sqlite3_finalize(st);
+      exec("ROLLBACK", nullptr);
+      return false;
+    }
+  }
+  sqlite3_finalize(st);
+  return exec("COMMIT", error);
+}
+
+bool Database::rebuildRollups(int64_t from_ts, int64_t to_ts, int64_t day_offset_seconds,
+                              std::string* error) {
+  if (!db_) {
+    if (error) *error = "database is not open";
+    return false;
+  }
+  const char* hour_sql =
+      "INSERT INTO samples_hour(ts_hour, app_id, direction, bytes)"
+      " SELECT (ts_minute/3600)*3600, app_id, direction, SUM(bytes)"
+      " FROM samples_minute WHERE ts_minute >= ?1 AND ts_minute < ?2"
+      " GROUP BY 1, 2, 3"
+      " ON CONFLICT(ts_hour, app_id, direction) DO UPDATE SET bytes = excluded.bytes";
+  const char* day_sql =
+      "INSERT INTO samples_day(ts_day, app_id, direction, bytes)"
+      " SELECT ((ts_minute - ?3)/86400)*86400 + ?3, app_id, direction, SUM(bytes)"
+      " FROM samples_minute WHERE ts_minute >= ?1 AND ts_minute < ?2"
+      " GROUP BY 1, 2, 3"
+      " ON CONFLICT(ts_day, app_id, direction) DO UPDATE SET bytes = excluded.bytes";
+
+  const auto run = [&](const char* sql) -> bool {
+    sqlite3_stmt* st = nullptr;
+    if (sqlite3_prepare_v2(db_, sql, -1, &st, nullptr) != SQLITE_OK) {
+      if (error) *error = SqlError(db_, "preparing a rollup");
+      return false;
+    }
+    BindInt64(st, 1, from_ts);
+    BindInt64(st, 2, to_ts);
+    if (std::string(sql) == day_sql) BindInt64(st, 3, day_offset_seconds);
+    const int rc = sqlite3_step(st);
+    sqlite3_finalize(st);
+    if (rc != SQLITE_DONE) {
+      if (error) *error = SqlError(db_, "running a rollup");
+      return false;
+    }
+    return true;
+  };
+
+  if (!exec("BEGIN IMMEDIATE", error)) return false;
+  if (!run(hour_sql) || !run(day_sql)) {
+    exec("ROLLBACK", nullptr);
+    return false;
+  }
+  return exec("COMMIT", error);
+}
+
+bool Database::topApps(int64_t from_ts, int64_t to_ts, int limit, std::vector<AppTotal>* out,
+                       std::string* error) const {
+  if (!out) return false;
+  out->clear();
+  if (!db_) {
+    if (error) *error = "database is not open";
+    return false;
+  }
+  const char* sql =
+      "SELECT app_id, SUM(bytes) AS total FROM samples_minute"
+      " WHERE ts_minute >= ?1 AND ts_minute < ?2"
+      " GROUP BY app_id ORDER BY total DESC LIMIT ?3";
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &st, nullptr) != SQLITE_OK) {
+    if (error) *error = SqlError(db_, "preparing the top apps query");
+    return false;
+  }
+  BindInt64(st, 1, from_ts);
+  BindInt64(st, 2, to_ts);
+  sqlite3_bind_int(st, 3, limit);
+  while (sqlite3_step(st) == SQLITE_ROW) {
+    AppTotal t;
+    t.app_id = static_cast<uint32_t>(sqlite3_column_int64(st, 0));
+    t.bytes = static_cast<uint64_t>(sqlite3_column_int64(st, 1));
+    out->push_back(t);
+  }
+  sqlite3_finalize(st);
+  return true;
+}
+
+bool Database::appSeries(uint32_t app_id, int64_t from_ts, int64_t to_ts,
+                         int64_t granularity_seconds, std::vector<MinuteRow>* out,
+                         std::string* error) const {
+  if (!out) return false;
+  out->clear();
+  if (!db_) {
+    if (error) *error = "database is not open";
+    return false;
+  }
+  if (granularity_seconds <= 0) granularity_seconds = 60;
+
+  const char* sql =
+      "SELECT (ts_minute/?3)*?3 AS bucket, direction, SUM(bytes), SUM(packets)"
+      " FROM samples_minute WHERE app_id = ?1 AND ts_minute >= ?2 AND ts_minute < ?4"
+      " GROUP BY bucket, direction ORDER BY bucket";
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &st, nullptr) != SQLITE_OK) {
+    if (error) *error = SqlError(db_, "preparing the series query");
+    return false;
+  }
+  sqlite3_bind_int64(st, 1, static_cast<int64_t>(app_id));
+  BindInt64(st, 2, from_ts);
+  BindInt64(st, 3, granularity_seconds);
+  BindInt64(st, 4, to_ts);
+  while (sqlite3_step(st) == SQLITE_ROW) {
+    MinuteRow row;
+    row.ts_minute = sqlite3_column_int64(st, 0);
+    row.app_id = app_id;
+    row.dir = sqlite3_column_int(st, 1) == 0 ? Direction::Down : Direction::Up;
+    row.bytes = static_cast<uint64_t>(sqlite3_column_int64(st, 2));
+    row.packets = static_cast<uint64_t>(sqlite3_column_int64(st, 3));
+    out->push_back(row);
+  }
+  sqlite3_finalize(st);
+  return true;
+}
+
+uint64_t Database::totalBytes(int64_t from_ts, int64_t to_ts) const {
+  if (!db_) return 0;
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_,
+                         "SELECT COALESCE(SUM(bytes),0) FROM samples_minute"
+                         " WHERE ts_minute >= ?1 AND ts_minute < ?2",
+                         -1, &st, nullptr) != SQLITE_OK) {
+    return 0;
+  }
+  BindInt64(st, 1, from_ts);
+  BindInt64(st, 2, to_ts);
+  uint64_t total = 0;
+  if (sqlite3_step(st) == SQLITE_ROW) {
+    total = static_cast<uint64_t>(sqlite3_column_int64(st, 0));
+  }
+  sqlite3_finalize(st);
+  return total;
+}
+
+bool Database::setSetting(const std::string& key, const std::string& value, std::string* error) {
+  if (!db_) {
+    if (error) *error = "database is not open";
+    return false;
+  }
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_,
+                         "INSERT INTO settings(key, value) VALUES(?1, ?2)"
+                         " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                         -1, &st, nullptr) != SQLITE_OK) {
+    if (error) *error = SqlError(db_, "preparing the setting write");
+    return false;
+  }
+  BindText(st, 1, key);
+  BindText(st, 2, value);
+  const int rc = sqlite3_step(st);
+  sqlite3_finalize(st);
+  if (rc != SQLITE_DONE) {
+    if (error) *error = SqlError(db_, "writing the setting");
+    return false;
+  }
+  return true;
+}
+
+bool Database::getSetting(const std::string& key, std::string* value, std::string* error) const {
+  if (!db_ || !value) {
+    if (error) *error = "database is not open";
+    return false;
+  }
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_, "SELECT value FROM settings WHERE key = ?1", -1, &st, nullptr) !=
+      SQLITE_OK) {
+    if (error) *error = SqlError(db_, "preparing the setting read");
+    return false;
+  }
+  BindText(st, 1, key);
+  const bool found = sqlite3_step(st) == SQLITE_ROW;
+  if (found) {
+    const unsigned char* text = sqlite3_column_text(st, 0);
+    *value = text ? reinterpret_cast<const char*>(text) : "";
+  }
+  sqlite3_finalize(st);
+  return found;
+}
+
+bool Database::integrityCheck(std::string* error) const {
+  if (!db_) {
+    if (error) *error = "database is not open";
+    return false;
+  }
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_, "PRAGMA integrity_check", -1, &st, nullptr) != SQLITE_OK) {
+    if (error) *error = SqlError(db_, "preparing the integrity check");
+    return false;
+  }
+  bool ok = false;
+  if (sqlite3_step(st) == SQLITE_ROW) {
+    const unsigned char* text = sqlite3_column_text(st, 0);
+    ok = text && std::string(reinterpret_cast<const char*>(text)) == "ok";
+    if (!ok && error) *error = text ? reinterpret_cast<const char*>(text) : "integrity check failed";
+  }
+  sqlite3_finalize(st);
+  return ok;
+}
+
+int64_t Database::rowCount(const char* table) const {
+  if (!db_ || !table) return -1;
+  const std::string sql = std::string("SELECT COUNT(*) FROM ") + table;
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_, sql.c_str(), -1, &st, nullptr) != SQLITE_OK) return -1;
+  int64_t count = -1;
+  if (sqlite3_step(st) == SQLITE_ROW) count = sqlite3_column_int64(st, 0);
+  sqlite3_finalize(st);
+  return count;
+}
+
+}  // namespace gx
