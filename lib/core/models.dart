@@ -1,0 +1,79 @@
+/// Plain data the screens show. Parsed once, so a screen never touches raw
+/// JSON and a missing field is a zero rather than a crash.
+library;
+
+class AppUsage {
+  const AppUsage({required this.appId, required this.name, required this.bytes});
+
+  final int appId;
+  final String name;
+  final int bytes;
+
+  factory AppUsage.fromJson(Map<String, dynamic> json) => AppUsage(
+        appId: (json['app_id'] as num?)?.toInt() ?? 0,
+        name: (json['name'] as String?)?.trim().isNotEmpty == true
+            ? json['name'] as String
+            : 'Unknown',
+        bytes: (json['bytes'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class LimitView {
+  const LimitView({
+    required this.id,
+    required this.scope,
+    required this.appId,
+    required this.period,
+    required this.bytes,
+    required this.warnPercent,
+    required this.onReach,
+    required this.anchorDay,
+    required this.enabled,
+  });
+
+  final int id;
+  final int scope; // 0 total, 1 app
+  final int appId;
+  final int period; // 0 day, 1 month
+  final int bytes;
+  final int warnPercent;
+  final int onReach; // 0 none, 1 alert, 2 block
+  final int anchorDay;
+  final bool enabled;
+
+  factory LimitView.fromJson(Map<String, dynamic> json) => LimitView(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        scope: (json['scope'] as num?)?.toInt() ?? 0,
+        appId: (json['app_id'] as num?)?.toInt() ?? 0,
+        period: (json['period'] as num?)?.toInt() ?? 0,
+        bytes: (json['bytes'] as num?)?.toInt() ?? 0,
+        warnPercent: (json['warn_percent'] as num?)?.toInt() ?? 80,
+        onReach: (json['on_reach'] as num?)?.toInt() ?? 1,
+        anchorDay: (json['anchor_day'] as num?)?.toInt() ?? 1,
+        enabled: json['enabled'] as bool? ?? true,
+      );
+}
+
+class RuleView {
+  const RuleView({
+    required this.id,
+    required this.appId,
+    required this.direction,
+    required this.action,
+    required this.source,
+  });
+
+  final int id;
+  final int appId;
+  final int direction;
+  final int action; // 0 allow, 1 block
+  final String source;
+
+  factory RuleView.fromJson(Map<String, dynamic> json) => RuleView(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        appId: (json['app_id'] as num?)?.toInt() ?? 0,
+        direction: (json['direction'] as num?)?.toInt() ?? 0,
+        action: (json['action'] as num?)?.toInt() ?? 0,
+        source: json['source'] as String? ?? 'manual',
+      );
+}
