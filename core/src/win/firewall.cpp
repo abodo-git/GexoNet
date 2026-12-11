@@ -8,6 +8,8 @@
 #include <objbase.h>
 
 #include <cstdio>
+#include <cstring>
+#include <string>
 #include <vector>
 
 namespace gx {
@@ -81,6 +83,59 @@ class ComPolicy {
   INetFwRules* rules_ = nullptr;
 };
 
+std::string FirstLine(const std::string& text) {
+  const size_t end = text.find('\n');
+  std::string line = end == std::string::npos ? text : text.substr(0, end);
+  while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+  return line;
+}
+
+/* Runs netsh with these arguments and returns what it printed. netsh is used to
+ * write and delete the rule because the COM rule collection refuses Add with
+ * E_INVALIDARG on this Windows build; the read-back below still goes through the
+ * firewall API, so the app only reports a rule it can actually see. */
+bool RunNetsh(const std::wstring& arguments, std::string* output) {
+  const std::wstring command = L"netsh.exe " + arguments;
+  SECURITY_ATTRIBUTES inheritable = {sizeof(inheritable), nullptr, TRUE};
+  HANDLE read_end = nullptr;
+  HANDLE write_end = nullptr;
+  if (!CreatePipe(&read_end, &write_end, &inheritable, 0)) return false;
+  SetHandleInformation(read_end, HANDLE_FLAG_INHERIT, 0);
+
+  STARTUPINFOW startup;
+  std::memset(&startup, 0, sizeof(startup));
+  startup.cb = sizeof(startup);
+  startup.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
+  startup.wShowWindow = SW_HIDE;
+  startup.hStdOutput = write_end;
+  startup.hStdError = write_end;
+
+  PROCESS_INFORMATION process;
+  std::memset(&process, 0, sizeof(process));
+  std::vector<wchar_t> mutable_command(command.begin(), command.end());
+  mutable_command.push_back(L'\0');
+  const BOOL started = CreateProcessW(nullptr, mutable_command.data(), nullptr, nullptr, TRUE,
+                                      CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process);
+  CloseHandle(write_end);
+  if (!started) {
+    CloseHandle(read_end);
+    return false;
+  }
+
+  char chunk[512];
+  DWORD read = 0;
+  while (ReadFile(read_end, chunk, sizeof(chunk), &read, nullptr) && read > 0) {
+    if (output) output->append(chunk, read);
+  }
+  WaitForSingleObject(process.hProcess, 30000);
+  DWORD code = 1;
+  GetExitCodeProcess(process.hProcess, &code);
+  CloseHandle(process.hProcess);
+  CloseHandle(process.hThread);
+  CloseHandle(read_end);
+  return code == 0;
+}
+
 }  // namespace
 
 bool FirewallAvailable() { return true; }
@@ -90,78 +145,26 @@ bool ApplyFirewallRule(const FirewallRuleSpec& spec, std::string* error) {
     if (error) *error = "a firewall rule needs a program path";
     return false;
   }
+  const std::wstring name = RuleName(spec.app_id, spec.outbound);
+  const std::wstring program = WideFromUtf8(spec.program_path);
+
+  std::wstring arguments = L"advfirewall firewall add rule name=\"" + name + L"\" dir=";
+  arguments += spec.outbound ? L"out" : L"in";
+  arguments += L" action=";
+  arguments += spec.block ? L"block" : L"allow";
+  arguments += L" program=\"" + program + L"\" enable=yes profile=any";
+  std::string output;
+  if (!RunNetsh(arguments, &output)) {
+    if (error) *error = "netsh refused the rule: " + FirstLine(output);
+    return false;
+  }
+
+  /* Read the rule back from the firewall: the app never reports a rule it cannot see. */
   ComPolicy policy;
   if (!policy.open()) {
-    if (error) *error = "the Windows Firewall API is not reachable (administrator rights?)";
+    if (error) *error = "the rule was written but the firewall cannot be read back";
     return false;
   }
-
-  const std::wstring name = RuleName(spec.app_id, spec.outbound);
-  INetFwRule* existing = nullptr;
-  if (FAILED(policy.rules()->Item(_bstr_t(name.c_str()), &existing))) {
-    ComRule fresh;
-    if (!fresh.create()) {
-      if (error) *error = "could not create a firewall rule object";
-      return false;
-    }
-    existing = fresh.get();
-    existing->AddRef();
-  }
-
-  const std::wstring program = WideFromUtf8(spec.program_path);
-  /* Name the property that failed: a bare HRESULT in a log is not a diagnosis. */
-  const char* step = "name";
-  HRESULT hr = existing->put_Name(_bstr_t(name.c_str()));
-  if (SUCCEEDED(hr)) {
-    step = "grouping";
-    hr = existing->put_Grouping(_bstr_t(kGroup));
-  }
-  if (SUCCEEDED(hr)) {
-    step = "application";
-    hr = existing->put_ApplicationName(_bstr_t(program.c_str()));
-  }
-  if (SUCCEEDED(hr)) {
-    step = "protocol";
-    hr = existing->put_Protocol(NET_FW_IP_PROTOCOL_ANY);
-  }
-  if (SUCCEEDED(hr)) {
-    step = "direction";
-    hr = existing->put_Direction(spec.outbound ? NET_FW_RULE_DIR_OUT : NET_FW_RULE_DIR_IN);
-  }
-  if (SUCCEEDED(hr)) {
-    step = "action";
-    hr = existing->put_Action(spec.block ? NET_FW_ACTION_BLOCK : NET_FW_ACTION_ALLOW);
-  }
-  if (SUCCEEDED(hr)) {
-    step = "profiles";
-    /* Rules take a bitmask of the three real profiles. NET_FW_PROFILE2_ALL is
-     * 0x7FFFFFFF and the rule object rejects it, and an unset mask is rejected
-     * too, so the three bits are set explicitly. */
-    hr = existing->put_Profiles(NET_FW_PROFILE2_DOMAIN | NET_FW_PROFILE2_PRIVATE |
-                                NET_FW_PROFILE2_PUBLIC);
-  }
-  if (SUCCEEDED(hr)) {
-    step = "enabled";
-    hr = existing->put_Enabled(VARIANT_TRUE);
-  }
-  if (SUCCEEDED(hr)) {
-    step = "add";
-    hr = policy.rules()->Add(existing);
-  }
-  existing->Release();
-
-  if (FAILED(hr)) {
-    if (error) {
-      char buffer[192];
-      std::snprintf(buffer, sizeof(buffer),
-                    "Windows Firewall refused the rule at %s (0x%08lX)", step,
-                    static_cast<unsigned long>(hr));
-      *error = buffer;
-    }
-    return false;
-  }
-
-  /* Read the rule back: the app never reports a rule it cannot see. */
   INetFwRule* written = nullptr;
   if (FAILED(policy.rules()->Item(_bstr_t(name.c_str()), &written)) || !written) {
     if (error) *error = "the firewall accepted the rule but does not list it back";
@@ -172,19 +175,16 @@ bool ApplyFirewallRule(const FirewallRuleSpec& spec, std::string* error) {
 }
 
 bool RemoveFirewallRule(int64_t app_id, bool outbound, std::string* error) {
+  const std::wstring name = RuleName(app_id, outbound);
+  std::string output;
+  RunNetsh(L"advfirewall firewall delete rule name=\"" + name + L"\"", &output);
+
+  /* Ask the firewall whether it is really gone instead of trusting the call. */
   ComPolicy policy;
   if (!policy.open()) {
     if (error) *error = "the Windows Firewall API is not reachable";
     return false;
   }
-  const std::wstring name = RuleName(app_id, outbound);
-  const HRESULT hr = policy.rules()->Remove(_bstr_t(name.c_str()));
-  if (FAILED(hr) && hr != HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND)) {
-    if (error) *error = "Windows Firewall refused to remove the rule";
-    return false;
-  }
-
-  /* Ask the firewall whether it is really gone instead of trusting the call. */
   INetFwRule* leftover = nullptr;
   const HRESULT still_there = policy.rules()->Item(_bstr_t(name.c_str()), &leftover);
   if (SUCCEEDED(still_there) && leftover) {
@@ -244,50 +244,20 @@ std::vector<std::string> ListGexoNetRules(std::string* error) {
 }
 
 bool RemoveAllGexoNetRules(std::string* error) {
-  ComPolicy policy;
-  if (!policy.open()) {
-    if (error) *error = "the Windows Firewall API is not reachable";
+  std::string list_error;
+  const std::vector<std::string> rules = ListGexoNetRules(&list_error);
+  for (const std::string& entry : rules) {
+    /* Entries read "name -> program"; the rule name is everything before the arrow. */
+    const size_t arrow = entry.find(" -> ");
+    const std::string only_name = arrow == std::string::npos ? entry : entry.substr(0, arrow);
+    const std::wstring name = WideFromUtf8(only_name);
+    std::string output;
+    RunNetsh(L"advfirewall firewall delete rule name=\"" + name + L"\"", &output);
+  }
+  const std::vector<std::string> left = ListGexoNetRules(&list_error);
+  if (!left.empty()) {
+    if (error) *error = "GexoNet rules are still present after removal";
     return false;
-  }
-  IUnknown* unknown = nullptr;
-  if (FAILED(policy.rules()->get__NewEnum(&unknown)) || !unknown) {
-    if (error) *error = "could not enumerate the firewall rules";
-    return false;
-  }
-  IEnumVARIANT* enumerator = nullptr;
-  if (FAILED(unknown->QueryInterface(__uuidof(IEnumVARIANT), reinterpret_cast<void**>(&enumerator)))) {
-    unknown->Release();
-    if (error) *error = "could not enumerate the firewall rules";
-    return false;
-  }
-
-  std::vector<std::wstring> doomed;
-  VARIANT item;
-  VariantInit(&item);
-  ULONG fetched = 0;
-  while (enumerator->Next(1, &item, &fetched) == S_OK && fetched == 1) {
-    if (item.vt == VT_DISPATCH && item.pdispVal) {
-      INetFwRule* rule = nullptr;
-      if (SUCCEEDED(item.pdispVal->QueryInterface(__uuidof(INetFwRule),
-                                                  reinterpret_cast<void**>(&rule)))) {
-        BSTR group = nullptr;
-        BSTR name = nullptr;
-        if (SUCCEEDED(rule->get_Grouping(&group)) && group &&
-            std::wstring(group).find(kGroup) == 0) {
-          if (SUCCEEDED(rule->get_Name(&name)) && name) doomed.emplace_back(name);
-        }
-        if (group) SysFreeString(group);
-        if (name) SysFreeString(name);
-        rule->Release();
-      }
-    }
-    VariantClear(&item);
-  }
-  enumerator->Release();
-  unknown->Release();
-
-  for (const std::wstring& name : doomed) {
-    policy.rules()->Remove(_bstr_t(name.c_str()));
   }
   return true;
 }
