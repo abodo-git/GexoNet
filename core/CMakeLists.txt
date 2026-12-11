@@ -12,6 +12,7 @@ add_library(gx_logic STATIC
   src/common/etw_decode.cpp
   src/common/pid_registry.cpp
   src/common/rate_window.cpp
+  src/common/speed_meter.cpp
 )
 target_include_directories(gx_logic PUBLIC include src)
 if(MSVC)
@@ -32,6 +33,19 @@ if(WIN32)
   target_compile_definitions(gx_core PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
   if(MSVC)
     target_compile_options(gx_core PRIVATE /W4 /permissive-)
+  endif()
+
+  # Measurement probe: produces the M1 gate numbers on a real Windows machine.
+  add_executable(gx_probe
+    tools/gx_probe.cpp
+    src/win/adapter_sampler.cpp
+    src/win/etw_consumer.cpp
+    src/win/process_map.cpp
+  )
+  target_link_libraries(gx_probe PRIVATE gx_logic advapi32 iphlpapi ole32 oleaut32 version)
+  target_compile_definitions(gx_probe PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+  if(MSVC)
+    target_compile_options(gx_probe PRIVATE /W4 /permissive-)
   endif()
 endif()
 
@@ -57,6 +71,7 @@ add_executable(gx_tests
   tests/test_etw_decode.cpp
   tests/test_pid_registry.cpp
   tests/test_rate_window.cpp
+  tests/test_speed_meter.cpp
 )
 target_link_libraries(gx_tests PRIVATE gx_logic)
 target_include_directories(gx_tests PRIVATE tests)

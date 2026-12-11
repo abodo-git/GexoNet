@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  linux-tests:
+    name: Logic and ABI tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S core -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build -j
+      - name: Test
+        run: |
+          ./build/gx_tests
+          ./build/gx_abi_tests
+
+  windows-tests:
+    name: Build and tests (Windows, MSVC)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S core -B build -A x64
+      - name: Build
+        run: cmake --build build --config Release -j
+      - name: Test
+        run: |
+          .\build\Release\gx_tests.exe
+          .\build\Release\gx_abi_tests.exe
+
+  windows-gate:
+    name: M1 gate (per-process bytes against adapter delta)
+    runs-on: windows-latest
+    needs: windows-tests
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S core -B build -A x64
+      - name: Build probe
+        run: cmake --build build --config Release --target gx_probe -j
+      - name: Measure a fixed 100 MB download
+        shell: pwsh
+        run: |
+          $probe = ".\build\Release\gx_probe.exe"
+          $p = Start-Process -FilePath $probe -ArgumentList "--seconds","75" `
+               -RedirectStandardOutput "probe.json" -PassThru -NoNewWindow
+          Start-Sleep -Seconds 5
+          curl.exe -sS -o NUL "https://speed.cloudflare.com/__down?bytes=100000000"
+          $p.WaitForExit()
+          Get-Content probe.json
+      - name: Check the numbers
+        run: python tools/check_gate.py probe.json --expect-bytes 100000000 --tolerance 0.02
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gx-probe-report
+          path: probe.json
