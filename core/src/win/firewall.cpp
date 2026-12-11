@@ -181,7 +181,7 @@ bool ApplyFirewallRule(const FirewallRuleSpec& spec, std::string* error) {
   arguments += spec.outbound ? L"out" : L"in";
   arguments += L" action=";
   arguments += spec.block ? L"block" : L"allow";
-  arguments += L" program=\"" + program + L"\" enable=yes profile=any group=\"" + kGroup + L"\"";
+  arguments += L" program=\"" + program + L"\" enable=yes profile=any";
   std::string output;
   std::string why;
   if (!RunNetsh(arguments, &output, &why)) {
@@ -200,6 +200,13 @@ bool ApplyFirewallRule(const FirewallRuleSpec& spec, std::string* error) {
     if (error) *error = "the firewall accepted the rule but does not list it back";
     return false;
   }
+  /* netsh cannot set a group, so it is set here: that is what lets the app find
+   * every rule it owns in one pass. */
+  BSTR current_group = nullptr;
+  const bool grouped = SUCCEEDED(written->get_Grouping(&current_group)) && current_group &&
+                       std::wstring(current_group) == kGroup;
+  if (current_group) SysFreeString(current_group);
+  if (!grouped) written->put_Grouping(_bstr_t(kGroup));
   written->Release();
   return true;
 }
@@ -255,9 +262,11 @@ std::vector<std::string> ListGexoNetRules(std::string* error) {
         BSTR group = nullptr;
         BSTR name = nullptr;
         BSTR program = nullptr;
-        if (SUCCEEDED(rule->get_Grouping(&group)) && group &&
-            std::wstring(group).find(kGroup) == 0) {
-          rule->get_Name(&name);
+        const bool in_group = SUCCEEDED(rule->get_Grouping(&group)) && group &&
+                              std::wstring(group) == kGroup;
+        rule->get_Name(&name);
+        const bool by_name = name && std::wstring(name).find(L"GexoNet-") == 0;
+        if (in_group || by_name) {
           rule->get_ApplicationName(&program);
           out.push_back(Utf8FromWide(name) + " -> " + Utf8FromWide(program));
         }
