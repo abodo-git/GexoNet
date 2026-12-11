@@ -8,6 +8,7 @@ import 'screens/dashboard_screen.dart';
 import 'screens/limits_screen.dart';
 import 'screens/rules_screen.dart';
 import 'theme/gexo_colors.dart';
+import 'widgets/language_button.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,9 +39,12 @@ class GexoNetApp extends StatelessWidget {
           GlobalCupertinoLocalizations.delegate,
         ],
             theme: ThemeData(
-            // Arabic gets the Arabic face, so the window's type matches the
-            // rectangle's instead of falling back to a face that cannot join.
+            // Both faces are always available: the window's own face first, the
+            // other one as a fallback. Without the fallback, the one Arabic
+            // string in the English window (the language button) has no glyphs
+            // to draw and comes out as empty boxes.
             fontFamily: state.localeCode == 'ar' ? 'GexoArabic' : 'GexoLatin',
+            fontFamilyFallback: const <String>['GexoLatin', 'GexoArabic'],
             // The Arabic face sets a taller line box, which pushes the rail
             // label up into the selection pill. A fixed line height keeps the
             // label clear of it in both languages.
@@ -66,6 +70,7 @@ class GexoNetApp extends StatelessWidget {
 /// Arabic line box does not push the label into the selection pill.
 TextStyle _railLabel(String localeCode) => TextStyle(
       fontFamily: localeCode == 'ar' ? 'GexoArabic' : 'GexoLatin',
+      fontFamilyFallback: const <String>['GexoLatin', 'GexoArabic'],
       fontSize: 11,
       height: 1.0,
     );
@@ -111,10 +116,9 @@ class _HomeShellState extends State<HomeShell> {
                   alignment: Alignment.bottomCenter,
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 16),
-                    child: TextButton(
-                      onPressed: () =>
-                          widget.state.setLocale(l10n.localeName == 'ar' ? 'en' : 'ar'),
-                      child: Text(l10n.localeName == 'ar' ? 'English' : 'العربية'),
+                    child: LanguageButton(
+                      localeCode: l10n.localeName,
+                      onChanged: widget.state.setLocale,
                     ),
                   ),
                 ),

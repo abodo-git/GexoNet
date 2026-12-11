@@ -7,6 +7,7 @@ import 'package:gexonet/chart/minute_buckets.dart';
 import 'package:gexonet/core/network_core.dart';
 import 'package:gexonet/app_state.dart';
 import 'package:gexonet/main.dart';
+import 'package:gexonet/widgets/language_button.dart';
 import 'package:gexonet/widgets/traffic_card.dart';
 
 import 'support/fake_core.dart';
@@ -116,6 +117,50 @@ void main() {
   testWidgets('golden shell english', skip: !Platform.isLinux, (WidgetTester tester) async {
     await pumpShell(tester, 'en');
     await expectLater(find.byType(GexoNetApp), matchesGoldenFile('goldens/shell_en.png'));
+  });
+
+  /* The rail carries the one Arabic word in the English window, so it is
+   * captured on its own in both modes: a missing face shows up here as empty
+   * boxes and as a pixel diff, which a full-window golden is too coarse to
+   * make obvious. */
+  Future<void> pumpLanguageButton(WidgetTester tester, String locale) async {
+    await loadRealFonts();
+    tester.view.physicalSize = const Size(140, 56);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          brightness: Brightness.dark,
+          fontFamily: locale == 'ar' ? 'GexoArabic' : 'GexoLatin',
+          fontFamilyFallback: const <String>['GexoLatin', 'GexoArabic'],
+        ),
+        home: Scaffold(
+          body: Center(
+            child: LanguageButton(localeCode: locale, onChanged: (String _) {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  /* The button is labelled in the language the window is not, so in English
+   * mode it is the one Arabic word on screen. Captured alone, a missing face
+   * is a picture of five empty boxes rather than a detail inside a busy one. */
+  testWidgets('golden language button english', skip: !Platform.isLinux,
+      (WidgetTester tester) async {
+    await pumpLanguageButton(tester, 'en');
+    await expectLater(
+        find.byType(LanguageButton), matchesGoldenFile('goldens/lang_button_en.png'));
+  });
+
+  testWidgets('golden language button arabic', skip: !Platform.isLinux,
+      (WidgetTester tester) async {
+    await pumpLanguageButton(tester, 'ar');
+    await expectLater(
+        find.byType(LanguageButton), matchesGoldenFile('goldens/lang_button_ar.png'));
   });
 
   testWidgets('golden shell arabic', skip: !Platform.isLinux, (WidgetTester tester) async {

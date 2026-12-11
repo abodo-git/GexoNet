@@ -117,6 +117,26 @@ void main() {
     expect(find.text('English'), findsOneWidget);
   });
 
+  testWidgets('both faces are available in either language', (WidgetTester tester) async {
+    // The English window still draws one Arabic word, the language button. If
+    // the Arabic face is not a fallback, that word has no glyphs and renders as
+    // empty boxes, which no assertion about text content would catch.
+    await pumpShell(tester, FakeCore());
+    expect(find.text('العربية'), findsOneWidget);
+    final ThemeData theme = Theme.of(tester.element(find.text('العربية')));
+    expect(theme.textTheme.bodyMedium?.fontFamilyFallback, contains('GexoArabic'));
+    expect(theme.textTheme.bodyMedium?.fontFamilyFallback, contains('GexoLatin'));
+
+    final AppState arabic = AppState(FakeCore());
+    await arabic.refresh();
+    arabic.localeCode = 'ar';
+    await tester.pumpWidget(GexoNetApp(state: arabic));
+    await tester.pumpAndSettle();
+    expect(find.text('English'), findsOneWidget);
+    final ThemeData arabicTheme = Theme.of(tester.element(find.text('English')));
+    expect(arabicTheme.textTheme.bodyMedium?.fontFamilyFallback, contains('GexoLatin'));
+  });
+
   testWidgets('the language choice is saved and survives a restart',
       (WidgetTester tester) async {
     final FakeCore core = FakeCore();
