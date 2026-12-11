@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -22,6 +23,7 @@
 #include "common/rate_window.h"
 #include "store/db.h"
 #include "win/etw_consumer.h"
+#include "win/process_map.h"
 
 using gx::Aggregator;
 using gx::AppTotal;
@@ -31,6 +33,7 @@ using gx::EtwConsumer;
 using gx::EtwStats;
 using gx::MinuteRow;
 using gx::NetEvent;
+using gx::ProcessInfo;
 using gx::RateWindow;
 
 namespace {
@@ -157,13 +160,16 @@ class Runtime {
     const bool has_top = rates_.topApp(now, &top_app, &top_bytes, 10);
     const EtwStats stats = etw_.stats();
 
-    char buf[512];
+    const std::string top_name = has_top && apps_.count(top_app) ? apps_.at(top_app).display_name
+                                                                  : std::string();
+    char buf[768];
     std::snprintf(buf, sizeof(buf),
                   "{\"down_bps\":%.0f,\"up_bps\":%.0f,\"top_app_id\":%u,"
+                  "\"top_app_name\":\"%s\","
                   "\"top_app_bps\":%.0f,\"events\":%llu,\"bytes\":%llu,"
                   "\"lost_events\":%llu,\"decode_failures\":%llu,"
                   "\"late_events\":%llu,\"late_bytes\":%llu}",
-                  down, up, has_top ? top_app : 0u,
+                  down, up, has_top ? top_app : 0u, JsonEscape(top_name).c_str(),
                   has_top ? static_cast<double>(top_bytes) / 10.0 : 0.0,
                   static_cast<unsigned long long>(stats.events),
                   static_cast<unsigned long long>(stats.bytes),
@@ -248,6 +254,12 @@ class Runtime {
 
   void onTransfer(int64_t ts_sec, const NetEvent& e) {
     std::lock_guard<std::mutex> lock(data_mutex_);
+    /* A process can be gone before the first lookup, so retry while it sends. */
+    if (apps_.find(e.pid) == apps_.end() && name_attempts_[e.pid] < 8) {
+      ++name_attempts_[e.pid];
+      ProcessInfo info;
+      if (gx::queryProcess(e.pid, &info)) apps_.emplace(e.pid, info);
+    }
     /* Provisional app identity is the pid until the app table is fed from the
      * process map; every byte is also counted in the machine aggregate. */
     aggregator_.add(ts_sec, e.pid, e.dir, e.size);
@@ -303,6 +315,8 @@ class Runtime {
   RateWindow rates_{60};
   Database db_;
   std::string db_path_;
+  std::map<uint32_t, ProcessInfo> apps_;
+  std::map<uint32_t, int> name_attempts_;
   std::thread ticker_;
   GxEventCallback cb_ = nullptr;
   void* user_ = nullptr;

@@ -55,7 +55,12 @@ def main():
     print(f"cpu: {data.get('cpu_ms')} ms, working set {data.get('working_set_kb')} KB")
 
     processes = data.get("processes", [])
-    hinted = [p for p in processes if args.process_hint.lower() in (p.get("name") or "").lower()]
+    hint = args.process_hint.lower()
+
+    def matches(p):
+        return hint in (p.get("name") or "").lower() or hint in (p.get("path") or "").lower()
+
+    hinted = [p for p in processes if matches(p)]
     if hinted:
         target = max(hinted, key=lambda p: p.get("down", 0))
     elif processes:
