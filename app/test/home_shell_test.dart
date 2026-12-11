@@ -149,4 +149,16 @@ void main() {
     await again.loadLocale();
     expect(again.localeCode, 'ar');
   });
+
+  testWidgets('a window without the rights says so instead of counting nothing',
+      (WidgetTester tester) async {
+    await pumpShell(tester, FakeCore(elevated: false));
+    expect(find.textContaining('without the rights'), findsOneWidget);
+    expect(find.textContaining('nothing is being counted'), findsOneWidget);
+    expect(find.text('Start it with the rights it needs'), findsOneWidget);
+
+    // And a window that has them says nothing about it.
+    await pumpShell(tester, FakeCore(elevated: true));
+    expect(find.textContaining('without the rights'), findsNothing);
+  });
 }

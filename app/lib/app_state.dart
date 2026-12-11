@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show exit;
 
 import 'package:flutter/foundation.dart';
 
@@ -21,6 +22,10 @@ class AppState extends ChangeNotifier {
   /// Interface language: "en" or "ar". Stored in settings so it survives a
   /// restart, and the whole window flips direction with it.
   String localeCode = 'en';
+
+  /// False when Windows did not give this process the rights the measurement
+  /// needs. The window says so instead of showing a meter that counts nothing.
+  bool elevated = true;
 
   StreamSubscription<LiveSnapshot>? _ticks;
 
@@ -52,6 +57,18 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       // A missing or unreadable setting keeps the default language.
     }
+  }
+
+  /// Asks the logon task to start an elevated copy, then closes this one.
+  Future<void> relaunchElevated() async {
+    try {
+      await core.request('app.relaunch_elevated');
+    } catch (e) {
+      error = e.toString();
+      notifyListeners();
+      return;
+    }
+    exit(0);
   }
 
   Future<void> setLocale(String code) async {
@@ -104,6 +121,9 @@ class AppState extends ChangeNotifier {
       limits = ((limitJson['limits'] as List<dynamic>?) ?? <dynamic>[])
           .map((dynamic e) => LimitView.fromJson(e as Map<String, dynamic>))
           .toList(growable: false);
+
+      final Map<String, dynamic> status = await core.query('app.status');
+      elevated = status['elevated'] as bool? ?? true;
 
       final Map<String, dynamic> ruleJson = await core.query('rules.list');
       rules = ((ruleJson['rules'] as List<dynamic>?) ?? <dynamic>[])

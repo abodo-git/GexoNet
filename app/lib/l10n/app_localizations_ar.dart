@@ -147,4 +147,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get language => 'اللغة';
+
+  @override
+  String get notElevated => 'GexoNet يعمل بدون الصلاحيات التي يحتاجها';
+
+  @override
+  String get notElevatedBody =>
+      'لا يسمح Windows إلا للمدير ببدء قياس الاستهلاك، لذلك لا يجري عدّ أي بيانات الآن. ابدأه بالطريقة الصحيحة وسيُغلق هذه النافذة.';
+
+  @override
+  String get relaunchElevated => 'ابدأه بالصلاحيات التي يحتاجها';
 }

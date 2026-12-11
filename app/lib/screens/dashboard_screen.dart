@@ -43,6 +43,33 @@ class DashboardScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
+        if (!state.elevated) ...<Widget>[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0x33E57373),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(l10n.notElevated,
+                    style: const TextStyle(
+                        color: Color(0xFFFFB4A9), fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                Text(l10n.notElevatedBody,
+                    style: const TextStyle(
+                        color: GexoColors.secondaryText, fontSize: 12)),
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: () => state.relaunchElevated(),
+                  child: Text(l10n.relaunchElevated),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         if (state.error != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),

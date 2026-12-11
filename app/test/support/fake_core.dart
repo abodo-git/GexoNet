@@ -9,11 +9,13 @@ class FakeCore implements NetworkCore {
     this.apps = const <Map<String, dynamic>>[],
     this.limits = const <Map<String, dynamic>>[],
     this.rules = const <Map<String, dynamic>>[],
+    this.elevated = true,
   });
 
   final List<Map<String, dynamic>> apps;
   final List<Map<String, dynamic>> limits;
   final List<Map<String, dynamic>> rules;
+  bool elevated;
   final List<String> requests = <String>[];
   final Map<String, String> settings = <String, String>{};
   final StreamController<LiveSnapshot> _ticks = StreamController<LiveSnapshot>.broadcast();
@@ -51,6 +53,8 @@ class FakeCore implements NetworkCore {
         return <String, dynamic>{'limits': limits};
       case 'rules.list':
         return <String, dynamic>{'rules': rules};
+      case 'app.status':
+        return <String, dynamic>{'elevated': elevated};
       case 'settings.get':
         return <String, dynamic>{'value': settings[params['key'] as String? ?? '']};
       case 'snapshot.live':
