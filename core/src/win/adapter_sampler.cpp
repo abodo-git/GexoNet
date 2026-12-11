@@ -10,14 +10,25 @@
 #ifndef _WIN32_WINNT
 #define _WIN32_WINNT 0x0601
 #endif
+/* iphlpapi.h only pulls in netioapi.h, where MIB_IF_ROW2 and GetIfTable2 live,
+ * when the SDK target is Vista or later. Pin it so the include cannot silently
+ * come up empty on a toolchain that defaults lower. */
+#ifndef NTDDI_VERSION
+#define NTDDI_VERSION 0x06010000 /* NTDDI_VISTA */
+#endif
 
 #include <winsock2.h>
+#include <ws2ipdef.h>
 #include <windows.h>
 #include <objbase.h>
 #include <iphlpapi.h>
 #include <netioapi.h>
 
 #include <cstdio>
+
+#if !defined(NTDDI_VISTA)
+#error "This file needs the Vista-level SDK target for GetIfTable2"
+#endif
 
 namespace gx {
 
