@@ -1,0 +1,15 @@
+{
+  "@@locale": "en",
+  "appTitle": "GexoNet",
+  "liveDown": "Down",
+  "liveUp": "Up",
+  "topProgram": "Top program right now",
+  "today": "Today",
+  "thisMonth": "This month",
+  "peak": "Peak",
+  "noData": "No traffic recorded yet",
+  "degraded": "Some traffic could not be attributed",
+  "blocked": "Blocked",
+  "allowed": "Allowed",
+  "limitReached": "Limit reached"
+}

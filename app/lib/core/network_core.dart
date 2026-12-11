@@ -1,0 +1,92 @@
+/// The interface the UI talks to. Nothing above this line knows about Windows,
+/// ETW or FFI, which is what keeps a phone build possible later.
+library;
+
+/// One live reading: current speeds, the top program right now, and the health
+/// counters the diagnostics screen shows.
+class LiveSnapshot {
+  const LiveSnapshot({
+    required this.downBps,
+    required this.upBps,
+    required this.topAppId,
+    required this.topAppBps,
+    required this.events,
+    required this.bytes,
+    required this.lostEvents,
+    required this.decodeFailures,
+    required this.lateEvents,
+    required this.lateBytes,
+  });
+
+  final double downBps;
+  final double upBps;
+  final int topAppId;
+  final double topAppBps;
+  final int events;
+  final int bytes;
+  final int lostEvents;
+  final int decodeFailures;
+  final int lateEvents;
+  final int lateBytes;
+
+  /// True when the core reports anything that could make a number wrong. The
+  /// UI shows this instead of quietly presenting a low total as the truth.
+  bool get isDegraded => lostEvents > 0 || decodeFailures > 0 || lateEvents > 0;
+
+  static double _num(Object? value) {
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value) ?? 0;
+    return 0;
+  }
+
+  static int _int(Object? value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value) ?? 0;
+    return 0;
+  }
+
+  factory LiveSnapshot.fromJson(Map<String, dynamic> json) => LiveSnapshot(
+        downBps: _num(json['down_bps']),
+        upBps: _num(json['up_bps']),
+        topAppId: _int(json['top_app_id']),
+        topAppBps: _num(json['top_app_bps']),
+        events: _int(json['events']),
+        bytes: _int(json['bytes']),
+        lostEvents: _int(json['lost_events']),
+        decodeFailures: _int(json['decode_failures']),
+        lateEvents: _int(json['late_events']),
+        lateBytes: _int(json['late_bytes']),
+      );
+
+  static const LiveSnapshot empty = LiveSnapshot(
+    downBps: 0,
+    upBps: 0,
+    topAppId: 0,
+    topAppBps: 0,
+    events: 0,
+    bytes: 0,
+    lostEvents: 0,
+    decodeFailures: 0,
+    lateEvents: 0,
+    lateBytes: 0,
+  );
+}
+
+/// A read-only question for the core, answered with JSON.
+abstract class NetworkCore {
+  Future<void> start();
+  Future<void> stop();
+
+  /// One reading, asked for rather than waited for.
+  Future<LiveSnapshot> snapshot();
+
+  /// One reading per second while the core is running.
+  Stream<LiveSnapshot> get ticks;
+
+  /// Queries such as `db.stats`, `history.top_apps`, `history.series`.
+  Future<Map<String, dynamic>> query(String method, [Map<String, Object?> params = const {}]);
+
+  /// Mutations such as `rules.set`. Refused on a platform that cannot do them.
+  Future<Map<String, dynamic>> request(String method, [Map<String, Object?> params = const {}]);
+}
