@@ -179,4 +179,7 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get waitingForTraffic =>
       'القياس يعمل. لم يُسجَّل أي استهلاك بعد، لذلك ستبقى هذه الأرقام صفرًا حتى يستخدم شيء الشبكة.';
+
+  @override
+  String get lastHalfHour => 'آخر ٣٠ دقيقة';
 }

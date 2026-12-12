@@ -4,6 +4,7 @@ import 'dart:io' as io show File, FileMode, Platform, exit;
 
 import 'package:flutter/foundation.dart';
 
+import 'chart/minute_buckets.dart';
 import 'core/models.dart';
 import 'core/network_core.dart';
 
@@ -17,6 +18,10 @@ class AppState extends ChangeNotifier {
   List<AppUsage> apps = const <AppUsage>[];
   List<LimitView> limits = const <LimitView>[];
   List<RuleView> rules = const <RuleView>[];
+
+  /// The last half hour, one column per minute, so the dashboard shows how the
+  /// traffic moved instead of only where it ended up.
+  List<TrafficBucket> buckets = const <TrafficBucket>[];
   /// Why the meter could not start, as a key the window translates. The raw
   /// text from the core never reaches the screen; it goes to the log.
   String? errorKey;
@@ -201,6 +206,10 @@ class AppState extends ChangeNotifier {
           ? 0
           : (monthRows.first as Map<String, dynamic>)['bytes'] as int? ?? 0;
       todayBytes = apps.fold<int>(0, (int sum, AppUsage a) => sum + a.bytes);
+
+      final Map<String, dynamic> series = await core.query('history.series',
+          <String, Object?>{'from': now - 1800, 'to': now + 60, 'granularity': 60});
+      buckets = bucketsFromSeries(series, nowSecond: now);
 
       final Map<String, dynamic> limitJson = await core.query('limits.list');
       limits = ((limitJson['limits'] as List<dynamic>?) ?? <dynamic>[])

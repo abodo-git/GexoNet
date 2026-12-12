@@ -4,6 +4,7 @@ import '../app_state.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
 import '../format/units.dart';
+import '../widgets/traffic_columns.dart';
 import '../theme/gexo_colors.dart';
 
 /// Per-program consumption today, the month's total, and the live figures the
@@ -43,7 +44,18 @@ class DashboardScreen extends StatelessWidget {
               ),
             ],
           ),
-        if (state.elevated) const SizedBox(height: 16),
+        if (state.elevated) ...<Widget>[
+          const SizedBox(height: 12),
+          Text(l10n.lastHalfHour,
+              style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
+          const SizedBox(height: 4),
+          SizedBox(
+            height: 64,
+            width: double.infinity,
+            child: TrafficColumns(buckets: state.buckets, rtl: l10n.localeName == 'ar'),
+          ),
+          const SizedBox(height: 16),
+        ],
         if (!state.elevated) ...<Widget>[
           Container(
             padding: const EdgeInsets.all(12),

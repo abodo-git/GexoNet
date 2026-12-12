@@ -5,6 +5,7 @@ import '../chart/minute_buckets.dart';
 import '../core/network_core.dart';
 import '../format/units.dart';
 import '../theme/gexo_colors.dart';
+import 'traffic_columns.dart';
 
 /// The small rectangle: columns over the last minutes, the live figures, and
 /// the top program right now.
@@ -134,7 +135,7 @@ class TrafficCard extends StatelessWidget {
             SizedBox(
               height: chartHeight,
               child: CustomPaint(
-                painter: _ColumnPainter(buckets: ordered, maxTotal: peak),
+                painter: TrafficColumnPainter(buckets: ordered, maxTotal: peak),
                 size: Size.infinite,
               ),
             ),
@@ -214,36 +215,4 @@ class TrafficCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _ColumnPainter extends CustomPainter {
-  const _ColumnPainter({required this.buckets, required this.maxTotal});
-
-  final List<TrafficBucket> buckets;
-  final int maxTotal;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (buckets.isEmpty) return;
-    final double gap = buckets.length > 40 ? 1 : 2;
-    final double width = (size.width - gap * (buckets.length - 1)) / buckets.length;
-    final Paint down = Paint()..color = GexoColors.down;
-    final Paint up = Paint()..color = GexoColors.up;
-    final double scale = maxTotal <= 0 ? 0 : size.height / maxTotal;
-
-    for (int i = 0; i < buckets.length; ++i) {
-      final TrafficBucket b = buckets[i];
-      final double x = i * (width + gap);
-      final double totalHeight = b.total * scale;
-      final double downHeight = b.down * scale;
-      final double upHeight = totalHeight - downHeight;
-      if (totalHeight <= 0) continue;
-      canvas.drawRect(Rect.fromLTWH(x, size.height - totalHeight, width, upHeight), up);
-      canvas.drawRect(Rect.fromLTWH(x, size.height - downHeight, width, downHeight), down);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _ColumnPainter old) =>
-      old.maxTotal != maxTotal || old.buckets.length != buckets.length;
 }

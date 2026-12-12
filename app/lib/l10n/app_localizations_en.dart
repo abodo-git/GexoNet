@@ -179,4 +179,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get waitingForTraffic =>
       'Measuring. No traffic has been recorded yet, so these figures will stay at zero until something uses the network.';
+
+  @override
+  String get lastHalfHour => 'Last 30 minutes';
 }
