@@ -96,9 +96,9 @@ void main() {
     addTearDown(tester.view.reset);
     // One fixed clock for the app and the fixture: a golden that changes with
     // the time of day is a test that fails for a reason nobody can see.
-    final DateTime fixed = DateTime.fromMillisecondsSinceEpoch(1700000000 * 1000);
+    final DateTime fixed = DateTime(2026, 12, 11, 14, 30);
     final AppState state = AppState(FakeCore(
-      nowSeconds: 1700000000,
+      nowSeconds: DateTime(2026, 12, 11, 14, 30).millisecondsSinceEpoch ~/ 1000,
       elevated: elevated,
       taskExists: taskExists,
       apps: <Map<String, dynamic>>[
