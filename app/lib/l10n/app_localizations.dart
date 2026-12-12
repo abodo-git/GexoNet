@@ -538,6 +538,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Yesterday, {date}: {bytes}'**
   String totalYesterdayOn(String date, String bytes);
+
+  /// No description provided for @agoMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} min ago'**
+  String agoMinutes(int n);
+
+  /// No description provided for @agoHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} h ago'**
+  String agoHours(int n);
+
+  /// No description provided for @agoDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} d ago'**
+  String agoDays(int n);
 }
 
 class _AppLocalizationsDelegate

@@ -260,4 +260,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String totalYesterdayOn(String date, String bytes) {
     return 'Yesterday, $date: $bytes';
   }
+
+  @override
+  String agoMinutes(int n) {
+    return '$n min ago';
+  }
+
+  @override
+  String agoHours(int n) {
+    return '$n h ago';
+  }
+
+  @override
+  String agoDays(int n) {
+    return '$n d ago';
+  }
 }
