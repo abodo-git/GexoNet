@@ -13,6 +13,12 @@ struct DesktopSettings {
   bool on_desktop = false;
   bool click_through = false;
   bool hide_on_fullscreen = true;
+  /* Whether the two keys could be registered. Not preferences: they are the
+   * answer to "did the escape route exist", written by the process that tried
+   * and read by the screen that mentions the keys. Default true so a machine
+   * that has never written them does not claim a key is taken. */
+  bool hotkey_mouse_back = true;
+  bool hotkey_dashboard = true;
 };
 
 /* Reads them from HKCU\Software\GexoNet, where the rectangle's geometry also

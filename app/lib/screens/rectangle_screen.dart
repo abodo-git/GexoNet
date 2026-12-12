@@ -40,10 +40,21 @@ class RectangleScreen extends StatelessWidget {
         const SizedBox(height: 8),
         switchRow('always_on_top', l10n.alwaysOnTop, l10n.alwaysOnTopBody),
         switchRow('on_desktop', l10n.onDesktop, l10n.onDesktopBody),
-        switchRow('click_through', l10n.clickThrough, l10n.clickThroughBody),
+        switchRow(
+          'click_through',
+          l10n.clickThrough,
+          // The switch's own description names the key that undoes it, unless
+          // the key was already taken, in which case it says that instead.
+          settings['hotkey_mouse_back'] == false
+              ? l10n.clickThroughTaken
+              : l10n.clickThroughBody,
+        ),
         switchRow('hide_on_fullscreen', l10n.hideInFullscreen, l10n.hideInFullscreenBody),
         const SizedBox(height: 12),
-        Text(l10n.rectangleHotkeys,
+        Text(
+            settings['hotkey_dashboard'] == false
+                ? l10n.rectangleHotkeysTaken
+                : l10n.rectangleHotkeys,
             style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
       ],
     );

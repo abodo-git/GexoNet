@@ -514,6 +514,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ctrl+Alt+L gives the rectangle its mouse back. Ctrl+Alt+G brings this window back after you close it.'**
   String get rectangleHotkeys;
+
+  /// No description provided for @clickThroughTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Ctrl+Alt+L is already taken by another program, so use this switch to give the rectangle its mouse back.'**
+  String get clickThroughTaken;
+
+  /// No description provided for @rectangleHotkeysTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Ctrl+Alt+G is already taken by another program; open GexoNet from the Start menu to bring this window back.'**
+  String get rectangleHotkeysTaken;
 }
 
 class _AppLocalizationsDelegate

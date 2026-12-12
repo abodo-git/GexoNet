@@ -88,6 +88,8 @@ class FakeCore implements NetworkCore {
           'on_desktop': settings['on_desktop'] ?? false,
           'click_through': settings['click_through'] ?? false,
           'hide_on_fullscreen': settings['hide_on_fullscreen'] ?? true,
+          'hotkey_mouse_back': settings['hotkey_mouse_back'] ?? true,
+          'hotkey_dashboard': settings['hotkey_dashboard'] ?? true,
         };
       case 'app.status':
         return <String, dynamic>{'elevated': elevated, 'task': taskExists};

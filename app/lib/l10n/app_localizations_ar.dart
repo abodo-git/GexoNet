@@ -243,4 +243,12 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get rectangleHotkeys =>
       'Ctrl+Alt+L يعيد الفأرة إلى المستطيل، وCtrl+Alt+G يعيد هذه النافذة بعد إغلاقها.';
+
+  @override
+  String get clickThroughTaken =>
+      'المفتاح Ctrl+Alt+L مستخدم من برنامج آخر، استخدم هذا الخيار لتعيد الفأرة إلى المستطيل.';
+
+  @override
+  String get rectangleHotkeysTaken =>
+      'المفتاح Ctrl+Alt+G مستخدم من برنامج آخر، افتح GexoNet من قائمة ابدأ لإعادة هذه النافذة.';
 }

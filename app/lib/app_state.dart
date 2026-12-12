@@ -40,6 +40,8 @@ class AppState extends ChangeNotifier {
     'on_desktop': false,
     'click_through': false,
     'hide_on_fullscreen': true,
+    'hotkey_mouse_back': true,
+    'hotkey_dashboard': true,
   };
 
   /// The last twenty-four hours, one column per hour, and the last week, one
@@ -132,6 +134,10 @@ class AppState extends ChangeNotifier {
           'on_desktop': rectangle['on_desktop'] as bool? ?? false,
           'click_through': rectangle['click_through'] as bool? ?? false,
           'hide_on_fullscreen': rectangle['hide_on_fullscreen'] as bool? ?? true,
+          // Not preferences: whether the two keys were free to register. The
+          // screen only mentions it when it is false.
+          'hotkey_mouse_back': rectangle['hotkey_mouse_back'] as bool? ?? true,
+          'hotkey_dashboard': rectangle['hotkey_dashboard'] as bool? ?? true,
         };
       }
 

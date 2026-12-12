@@ -244,4 +244,12 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get rectangleHotkeys =>
       'Ctrl+Alt+L gives the rectangle its mouse back. Ctrl+Alt+G brings this window back after you close it.';
+
+  @override
+  String get clickThroughTaken =>
+      'Ctrl+Alt+L is already taken by another program, so use this switch to give the rectangle its mouse back.';
+
+  @override
+  String get rectangleHotkeysTaken =>
+      'Ctrl+Alt+G is already taken by another program; open GexoNet from the Start menu to bring this window back.';
 }

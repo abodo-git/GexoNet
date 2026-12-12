@@ -135,10 +135,27 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
    * window is only reachable by launching the app again. */
   const int kHotkeyMouseBack = 2;
   const int kHotkeyDashboard = 3;
-  if (widget_mode) {
-    ::RegisterHotKey(window.GetHandle(), kHotkeyMouseBack, MOD_CONTROL | MOD_ALT, 'L');
-  } else {
-    ::RegisterHotKey(window.GetHandle(), kHotkeyDashboard, MOD_CONTROL | MOD_ALT, 'G');
+  /* Both keys are registered by the dashboard, not one each: the rectangle's
+   * process dies with the dashboard (job object), so the dashboard is always
+   * alive when a key is needed, and one owner means one place that knows
+   * whether the key was actually ours. */
+  bool hotkey_mouse_back_ok = false;
+  bool hotkey_dashboard_ok = false;
+  if (!widget_mode) {
+    hotkey_mouse_back_ok =
+        ::RegisterHotKey(window.GetHandle(), kHotkeyMouseBack, MOD_CONTROL | MOD_ALT, 'L') != FALSE;
+    hotkey_dashboard_ok =
+        ::RegisterHotKey(window.GetHandle(), kHotkeyDashboard, MOD_CONTROL | MOD_ALT, 'G') != FALSE;
+    /* Written down so the Rectangle screen can say "another program has this
+     * key" at the moment it is true, instead of carrying a permanent warning
+     * nobody reads. */
+    gx::DesktopSettings hotkey_settings;
+    std::string hotkey_error;
+    if (gx::LoadDesktopSettings(&hotkey_settings, &hotkey_error)) {
+      hotkey_settings.hotkey_mouse_back = hotkey_mouse_back_ok;
+      hotkey_settings.hotkey_dashboard = hotkey_dashboard_ok;
+      gx::SaveDesktopSettings(hotkey_settings, &hotkey_error);
+    }
   }
 
   bool hidden_for_fullscreen = false;
@@ -155,17 +172,18 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     /* Closing the dashboard hides it; the app keeps measuring and the rectangle
      * stays where it is. */
     if (msg.message == WM_HOTKEY) {
-      if (msg.wParam == kHotkeyMouseBack && widget_mode) {
+      if (msg.wParam == kHotkeyMouseBack && !widget_mode) {
         gx::DesktopSettings settings;
         std::string settings_error;
         if (gx::LoadDesktopSettings(&settings, &settings_error)) {
           settings.click_through = false;
-          /* Written back so the dashboard's switch agrees with the rectangle. */
+          /* Written back so the dashboard's switch and the rectangle both
+           * agree; the rectangle reads this once a second. */
           gx::SaveDesktopSettings(settings, &settings_error);
-          applied_click_through = false;
-          overlay::SetClickThrough(window.GetHandle(), false);
-          /* Bring it forward: he pressed the key to grab it. */
-          ::SetForegroundWindow(window.GetHandle());
+          /* Bring the rectangle forward: he pressed the key to grab it. */
+          if (HWND rectangle = ::FindWindowW(nullptr, L"gexonet-rectangle")) {
+            ::SetForegroundWindow(rectangle);
+          }
         }
       } else if (msg.wParam == kHotkeyDashboard && !widget_mode) {
         ::ShowWindow(window.GetHandle(), SW_SHOW);
