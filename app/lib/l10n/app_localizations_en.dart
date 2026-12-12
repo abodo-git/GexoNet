@@ -193,4 +193,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get limitBlockFailed =>
       'The budget was reached, but Windows did not accept the block. Blocking needs administrator rights.';
+
+  @override
+  String get history => 'History';
+
+  @override
+  String get last24Hours => 'Last 24 hours';
+
+  @override
+  String get last7Days => 'Last 7 days';
+
+  @override
+  String get yesterday => 'Yesterday';
+
+  @override
+  String totalYesterday(String bytes) {
+    return 'Yesterday $bytes';
+  }
 }

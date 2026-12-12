@@ -133,3 +133,39 @@ List<TrafficBucket> bucketsFromSeries(
       .toList(growable: false);
   return bucketize(traffic, nowSecond: nowSecond, spec: spec);
 }
+
+/// Buckets of a fixed size covering a fixed window, for ranges where the core
+/// already returns one row per hour or per day. Points outside the window are
+/// ignored rather than clamped to an edge, the same rule the minute buckets use.
+List<TrafficBucket> bucketsFromRows(
+  Map<String, dynamic> reply, {
+  required int startSecond,
+  required int bucketSeconds,
+  required int count,
+}) {
+  final List<int> down = List<int>.filled(count, 0);
+  final List<int> up = List<int>.filled(count, 0);
+  final List<dynamic> points = (reply['points'] as List<dynamic>?) ?? <dynamic>[];
+  for (final dynamic raw in points) {
+    final Map<String, dynamic> point = raw as Map<String, dynamic>;
+    final int ts = (point['ts'] as num?)?.toInt() ?? 0;
+    final int dir = (point['dir'] as num?)?.toInt() ?? 0;
+    final int bytes = (point['bytes'] as num?)?.toInt() ?? 0;
+    final int index = (ts - startSecond) ~/ bucketSeconds;
+    if (index < 0 || index >= count) continue;
+    if (dir == 1) {
+      up[index] += bytes;
+    } else {
+      down[index] += bytes;
+    }
+  }
+  return List<TrafficBucket>.generate(
+    count,
+    (int i) => TrafficBucket(
+      startSecond: startSecond + i * bucketSeconds,
+      down: down[i],
+      up: up[i],
+    ),
+    growable: false,
+  );
+}

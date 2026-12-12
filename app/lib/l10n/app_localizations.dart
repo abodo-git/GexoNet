@@ -424,6 +424,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The budget was reached, but Windows did not accept the block. Blocking needs administrator rights.'**
   String get limitBlockFailed;
+
+  /// No description provided for @history.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get history;
+
+  /// No description provided for @last24Hours.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 24 hours'**
+  String get last24Hours;
+
+  /// No description provided for @last7Days.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days'**
+  String get last7Days;
+
+  /// No description provided for @yesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get yesterday;
+
+  /// No description provided for @totalYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday {bytes}'**
+  String totalYesterday(String bytes);
 }
 
 class _AppLocalizationsDelegate

@@ -195,6 +195,13 @@ void main() {
     await expectLater(find.byType(WidgetCard), matchesGoldenFile('goldens/rectangle.png'));
   });
 
+  testWidgets('golden history', skip: !Platform.isLinux, (WidgetTester tester) async {
+    await pumpShell(tester, 'en');
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(GexoNetApp), matchesGoldenFile('goldens/history.png'));
+  });
+
   testWidgets('golden shell unelevated', skip: !Platform.isLinux,
       (WidgetTester tester) async {
     await pumpShell(tester, 'en', elevated: false);
