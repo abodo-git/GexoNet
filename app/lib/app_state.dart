@@ -19,6 +19,17 @@ class AppState extends ChangeNotifier {
   final DateTime Function() _clock;
 
   LiveSnapshot snapshot = LiveSnapshot.empty;
+
+  /// When the last live tick arrived. A figure with no tick behind it is the
+  /// last thing the meter said, not the current speed, and the window has to be
+  /// able to tell the difference.
+  DateTime? _lastTickAt;
+
+  /// True when the live figures are no longer being updated. Null until the
+  /// first tick: before that there is no figure to call stale.
+  bool get liveIsStale =>
+      _lastTickAt != null &&
+      _clock().difference(_lastTickAt!) > const Duration(seconds: 5);
   List<AppUsage> apps = const <AppUsage>[];
   List<LimitView> limits = const <LimitView>[];
   List<RuleView> rules = const <RuleView>[];
@@ -90,6 +101,7 @@ class AppState extends ChangeNotifier {
       started = true;
       _ticks = core.ticks.listen((LiveSnapshot s) {
         snapshot = s;
+        _lastTickAt = _clock();
         notifyListeners();
       });
       await refresh();
