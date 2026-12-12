@@ -53,6 +53,8 @@ class AppState extends ChangeNotifier {
   /// boundaries as [last24Hours] so the two can be read against each other.
   List<AppHourUsage> appHours = const <AppHourUsage>[];
   int yesterdayBytes = 0;
+  /// Midnight of the day the headline is about, so the screen can name it.
+  int yesterdayStartSecond = 0;
   List<AppUsage> yesterdayApps = const <AppUsage>[];
   /// Why the meter could not start, as a key the window translates. The raw
   /// text from the core never reaches the screen; it goes to the log.
@@ -330,6 +332,9 @@ class AppState extends ChangeNotifier {
        * adapter counted that no program claimed, and a headline that disagrees
        * with the chart underneath it is a screen nobody can trust. */
       yesterdayBytes = last7Days.length >= 2 ? last7Days[last7Days.length - 2].total : 0;
+      yesterdayStartSecond = last7Days.length >= 2
+          ? last7Days[last7Days.length - 2].startSecond
+          : dayStartSeconds;
 
       final Map<String, dynamic> limitJson = await core.query('limits.list');
       limits = ((limitJson['limits'] as List<dynamic>?) ?? <dynamic>[])

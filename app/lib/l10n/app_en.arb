@@ -133,5 +133,16 @@
   },
   "clickThroughTaken": "Ctrl+Alt+L is already taken by another program, so use this switch to give the rectangle its mouse back.",
   "rectangleHotkeysTaken": "Ctrl+Alt+G is already taken by another program; open GexoNet from the Start menu to bring this window back.",
-  "perProgramByHour": "Programs, hour by hour (last 24 hours)"
+  "perProgramByHour": "Programs, hour by hour (last 24 hours)",
+  "totalYesterdayOn": "Yesterday, {date}: {bytes}",
+  "@totalYesterdayOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "bytes": {
+        "type": "String"
+      }
+    }
+  }
 }

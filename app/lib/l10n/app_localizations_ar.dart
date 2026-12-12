@@ -254,4 +254,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get perProgramByHour => 'البرامج ساعة بساعة (آخر 24 ساعة)';
+
+  @override
+  String totalYesterdayOn(String date, String bytes) {
+    return 'أمس، $date: $bytes';
+  }
 }

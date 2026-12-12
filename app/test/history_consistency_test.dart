@@ -37,6 +37,24 @@ void main() {
       expect(app.hours.length, 24);
     }
 
+    // The headline and the list under it are the same day: if they disagree,
+    // the screen is calling one of them a lie.
+    final int listed = state.yesterdayApps
+        .fold<int>(0, (int sum, AppUsage a) => sum + a.bytes);
+    expect(listed, state.yesterdayBytes,
+        reason: 'the yesterday headline and the programs under it disagree');
+
+    // And the two windows on the screen have to be the same order of magnitude.
+    // They are different windows - a calendar day against a rolling twenty-four
+    // hours - but a screen that says 4.4 MB one place and 1.2 GB another is
+    // wrong whichever way it is explained. This is the check that would have
+    // caught it: the fixture is periodic by the hour, so one full day of hours
+    // is one full day of hours whichever window it is read through.
+    final int window = state.last24Hours
+        .fold<int>(0, (int sum, TrafficBucket b) => sum + b.total);
+    expect(state.yesterdayBytes, window,
+        reason: 'yesterday and the last 24 hours are not the same traffic');
+
     // Hour by hour, what the programs show is what the machine used. The
     // fixture splits each hour by subtraction, so this is exact.
     for (int hour = 0; hour < 24; ++hour) {

@@ -255,4 +255,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get perProgramByHour => 'Programs, hour by hour (last 24 hours)';
+
+  @override
+  String totalYesterdayOn(String date, String bytes) {
+    return 'Yesterday, $date: $bytes';
+  }
 }

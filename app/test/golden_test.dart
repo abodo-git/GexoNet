@@ -229,7 +229,7 @@ void main() {
     await tester.pumpAndSettle();
     // Tall enough to show the per-program list under the charts: a render that
     // cuts it off is not evidence that it is there.
-    tester.view.physicalSize = const Size(900, 1240);
+    tester.view.physicalSize = const Size(900, 1400);
     await tester.pumpAndSettle();
     // The per-program hours are the last section; if the render does not show
     // them, the picture is not evidence that they are drawn.
