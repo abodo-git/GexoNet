@@ -64,6 +64,11 @@ jobs:
           $used = ""
           foreach ($u in $candidates) {
             $b = & curl.exe -sS -L --max-time 60 -o NUL -w "%{size_download}" $u
+            # A slow runner can hit the 60 s cap mid-download, and then curl
+            # exits 28 with the bytes it did get. That is a usable measurement of
+            # what it got, and the gate below compares against exactly those
+            # bytes, so the exit code is recorded and not treated as failure.
+            Write-Host "curl exit code: $LASTEXITCODE"
             $n = 0
             [int64]::TryParse("$b", [ref]$n) | Out-Null
             Write-Host "candidate $u delivered $n bytes"
@@ -78,6 +83,10 @@ jobs:
           }
           $p.WaitForExit()
           Get-Content probe.json
+          # The verdict belongs to the next step, which reads these numbers. This
+          # step's job is to produce them, and a truncated download is not a
+          # reason to throw the measurement away.
+          exit 0
       - name: Check the numbers
         shell: pwsh
         run: |

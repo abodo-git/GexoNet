@@ -50,3 +50,17 @@ Open defect from this run: the download process was reported with an empty name.
 `curl.exe` carries no version resource, and the process had already exited by
 the time the name was looked up. The fix is a fallback to the image file name
 plus a lookup retry, both already in the plan's process-mapping section.
+
+## The M1 gate measures a download that may be cut short
+
+`curl` gets 60 seconds per candidate host. On a busy runner the 50 MB payload
+does not arrive in that time, and curl exits 28 with the bytes it did get. That
+is still a measurement: `tools/check_gate.py` compares the downloader's
+attributed bytes against the bytes curl reported, so a short download is checked
+just as strictly as a full one. The measurement step therefore records curl's
+exit code and ends with `exit 0`; the verdict comes from the check step, which
+fails when the numbers are wrong.
+
+The first run to hit this (c3146bd, 12 Dec 2026) went red on a step that had
+produced a complete report: 43,067,649 bytes downloaded, 43,192,492 attributed,
+0 lost, 0 decode failures. The gate never ran.
