@@ -27,6 +27,13 @@ class AppState extends ChangeNotifier {
   /// refused. The window says it, because a budget that fires silently is a
   /// budget the user cannot trust.
   Map<String, dynamic>? lastLimitEvent;
+
+  /// The last twenty-four hours, one column per hour, and the last week, one
+  /// column per day. He asked to track consumption; these are the two questions
+  /// he will actually ask it.
+  List<TrafficBucket> last24Hours = const <TrafficBucket>[];
+  List<TrafficBucket> last7Days = const <TrafficBucket>[];
+  int yesterdayBytes = 0;
   /// Why the meter could not start, as a key the window translates. The raw
   /// text from the core never reaches the screen; it goes to the log.
   String? errorKey;
@@ -215,6 +222,26 @@ class AppState extends ChangeNotifier {
       final Map<String, dynamic> series = await core.query('history.series',
           <String, Object?>{'from': now - 1800, 'to': now + 60, 'granularity': 60});
       buckets = bucketsFromSeries(series, nowSecond: now);
+
+      final int hourStart = (now ~/ 3600) * 3600 - 23 * 3600;
+      final Map<String, dynamic> hourly = await core.query('history.series',
+          <String, Object?>{'from': hourStart, 'to': now + 60, 'granularity': 3600});
+      last24Hours = bucketsFromRows(hourly,
+          startSecond: hourStart, bucketSeconds: 3600, count: 24);
+
+      final DateTime midnight = DateTime(today.year, today.month, today.day);
+      final int dayStartSeconds = midnight.millisecondsSinceEpoch ~/ 1000;
+      final int weekStart = dayStartSeconds - 6 * 86400;
+      final Map<String, dynamic> daily = await core.query('history.series',
+          <String, Object?>{'from': weekStart, 'to': now + 60, 'granularity': 86400});
+      last7Days = bucketsFromRows(daily, startSecond: weekStart, bucketSeconds: 86400, count: 7);
+
+      final Map<String, dynamic> yesterday = await core.query('history.top_apps',
+          <String, Object?>{'from': dayStartSeconds - 86400, 'to': dayStartSeconds, 'limit': 100});
+      final List<dynamic> yesterdayRows =
+          (yesterday['apps'] as List<dynamic>?) ?? <dynamic>[];
+      yesterdayBytes = yesterdayRows.fold<int>(0,
+          (int sum, dynamic e) => sum + ((e as Map<String, dynamic>)['bytes'] as int? ?? 0));
 
       final Map<String, dynamic> limitJson = await core.query('limits.list');
       limits = ((limitJson['limits'] as List<dynamic>?) ?? <dynamic>[])

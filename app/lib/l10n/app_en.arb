@@ -105,5 +105,17 @@
   "lastHalfHour": "Last 30 minutes",
   "limitWarn": "You are close to a budget you set.",
   "limitBlocked": "Windows Firewall is blocking that program because its budget was reached.",
-  "limitBlockFailed": "The budget was reached, but Windows did not accept the block. Blocking needs administrator rights."
+  "limitBlockFailed": "The budget was reached, but Windows did not accept the block. Blocking needs administrator rights.",
+  "history": "History",
+  "last24Hours": "Last 24 hours",
+  "last7Days": "Last 7 days",
+  "yesterday": "Yesterday",
+  "totalYesterday": "Yesterday {bytes}",
+  "@totalYesterday": {
+    "placeholders": {
+      "bytes": {
+        "type": "String"
+      }
+    }
+  }
 }

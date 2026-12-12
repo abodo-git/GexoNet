@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/app_state.dart';
 import 'package:gexonet/main.dart';
+import 'package:gexonet/widgets/traffic_columns.dart';
 
 import 'support/fake_core.dart';
 
@@ -226,5 +227,17 @@ void main() {
       ]),
     );
     expect(find.textContaining('is blocking that program'), findsOneWidget);
+  });
+
+  testWidgets('history answers what he used yesterday and over the week',
+      (WidgetTester tester) async {
+    await pumpShell(tester, FakeCore());
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Yesterday'), findsOneWidget);
+    expect(find.text('Last 24 hours'), findsOneWidget);
+    expect(find.text('Last 7 days'), findsOneWidget);
+    // The two charts are drawn, not just labelled.
+    expect(find.byType(TrafficColumns), findsNWidgets(2));
   });
 }

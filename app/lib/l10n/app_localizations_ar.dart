@@ -193,4 +193,21 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get limitBlockFailed =>
       'تم بلوغ الحد، لكن Windows لم يقبل الحجب. الحجب يحتاج صلاحيات المدير.';
+
+  @override
+  String get history => 'السجل';
+
+  @override
+  String get last24Hours => 'آخر ٢٤ ساعة';
+
+  @override
+  String get last7Days => 'آخر ٧ أيام';
+
+  @override
+  String get yesterday => 'أمس';
+
+  @override
+  String totalYesterday(String bytes) {
+    return 'أمس $bytes';
+  }
 }

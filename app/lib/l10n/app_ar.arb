@@ -54,5 +54,10 @@
   "lastHalfHour": "آخر ٣٠ دقيقة",
   "limitWarn": "أنت قريب من حدٍّ حددته.",
   "limitBlocked": "جدار حماية Windows يحجب ذلك البرنامج لأن حده قد بلغ.",
-  "limitBlockFailed": "تم بلوغ الحد، لكن Windows لم يقبل الحجب. الحجب يحتاج صلاحيات المدير."
+  "limitBlockFailed": "تم بلوغ الحد، لكن Windows لم يقبل الحجب. الحجب يحتاج صلاحيات المدير.",
+  "history": "السجل",
+  "last24Hours": "آخر ٢٤ ساعة",
+  "last7Days": "آخر ٧ أيام",
+  "yesterday": "أمس",
+  "totalYesterday": "أمس {bytes}"
 }

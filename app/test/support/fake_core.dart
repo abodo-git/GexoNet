@@ -79,6 +79,27 @@ class FakeCore implements NetworkCore {
         };
       case 'history.series':
         final int now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        final int granularity = (params['granularity'] as int?) ?? 60;
+        if (granularity >= 86400) {
+          return <String, dynamic>{
+            'points': <Map<String, dynamic>>[
+              for (int d = 0; d < 7; ++d) ...<Map<String, dynamic>>[
+                <String, dynamic>{'ts': now - d * 86400, 'dir': 0, 'bytes': 900000000 + d * 10000000},
+                <String, dynamic>{'ts': now - d * 86400, 'dir': 1, 'bytes': 80000000},
+              ],
+            ],
+          };
+        }
+        if (granularity >= 3600) {
+          return <String, dynamic>{
+            'points': <Map<String, dynamic>>[
+              for (int h = 0; h < 24; ++h) ...<Map<String, dynamic>>[
+                <String, dynamic>{'ts': now - h * 3600, 'dir': 0, 'bytes': 40000000 + h * 1000000},
+                <String, dynamic>{'ts': now - h * 3600, 'dir': 1, 'bytes': 3000000},
+              ],
+            ],
+          };
+        }
         return <String, dynamic>{
           'points': <Map<String, dynamic>>[
             for (int i = 0; i < 20; ++i) ...<Map<String, dynamic>>[
