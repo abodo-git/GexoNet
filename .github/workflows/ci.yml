@@ -141,6 +141,8 @@ jobs:
       - name: The rectangle is on screen, and the check fails without it
         shell: pwsh
         run: |
+          # The plant is supposed to exit non-zero.
+          $PSNativeCommandUseErrorActionPreference = $false
           $probe = ".\\corebuild\\Release\\gx_window_probe.exe"
           $app = (Get-ChildItem -Path ".\\app\\build\\windows" -Recurse -Filter "gexonet.exe" | Select-Object -First 1).FullName
           Write-Host "app path: $app"
@@ -255,6 +257,9 @@ jobs:
       - name: Create it, query it, run it, check elevation, delete it
         shell: pwsh
         run: |
+          # A non-zero exit from a native command is the answer here, not a
+          # failure: the probe exits 1 when the task is gone, which is the point.
+          $PSNativeCommandUseErrorActionPreference = $false
           # Task Scheduler starts the task with the system directory as its
           # working directory, so the task's action needs a full path.
           $probe = (Resolve-Path ".\\build\\Release\\gx_task_probe.exe").Path
