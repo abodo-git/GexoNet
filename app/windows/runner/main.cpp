@@ -139,6 +139,22 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       last_fullscreen_check = ::GetTickCount64();
       hidden_for_fullscreen = overlay::UpdateFullscreenVisibility(
           window.GetHandle(), hide_on_fullscreen, hidden_for_fullscreen);
+      /* Remember the rectangle's place as it changes. Saving only at exit was
+       * never enough: the widget is closed by the dashboard's job object, which
+       * kills it without letting it run any last code, so a resized rectangle
+       * forgot its size every time. */
+      RECT now_rect = {};
+      if (::GetWindowRect(window.GetHandle(), &now_rect)) {
+        if (now_rect.left != placement.x || now_rect.top != placement.y ||
+            now_rect.right - now_rect.left != placement.width ||
+            now_rect.bottom - now_rect.top != placement.height) {
+          placement.x = now_rect.left;
+          placement.y = now_rect.top;
+          placement.width = now_rect.right - now_rect.left;
+          placement.height = now_rect.bottom - now_rect.top;
+          overlay::SavePlacement(placement);
+        }
+      }
     }
     ::TranslateMessage(&msg);
     ::DispatchMessage(&msg);
