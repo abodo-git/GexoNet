@@ -271,7 +271,9 @@ class Runtime {
                   "\"top_app_name\":\"%s\","
                   "\"top_app_bps\":%.0f,\"events\":%llu,\"bytes\":%llu,"
                   "\"lost_events\":%llu,\"decode_failures\":%llu,"
-                  "\"late_events\":%llu,\"late_bytes\":%llu,\"etw_ended\":%s,"
+                  "\"late_events\":%llu,\"late_bytes\":%llu,"
+                  "\"persist_failures\":%llu,\"unsaved_bytes\":%llu,"
+                  "\"discarded_bytes\":%llu,\"etw_ended\":%s,"
                   "\"last_app_name\":\"%s\",\"last_app_bps\":%.0f}",
                   down, up, has_top ? top_app : 0u, JsonEscape(top_name).c_str(),
                   has_top ? static_cast<double>(top_bytes) / 10.0 : 0.0,
@@ -281,6 +283,9 @@ class Runtime {
                   static_cast<unsigned long long>(stats.decode_failures),
                   static_cast<unsigned long long>(aggregator_.lateEvents()),
                   static_cast<unsigned long long>(aggregator_.lateBytes()),
+                  static_cast<unsigned long long>(persist_failures_),
+                  static_cast<unsigned long long>(aggregator_.unsavedBytes()),
+                  static_cast<unsigned long long>(aggregator_.discardedBytes()),
                   stats.ended ? "true" : "false",
                   JsonEscape(last_app_name).c_str(), last_app_bps);
     return std::string(buf);
@@ -646,10 +651,25 @@ class Runtime {
     }
     if (rows.empty()) return;
     std::string error;
+    bool saved = false;
     {
       std::lock_guard<std::mutex> lock(db_mutex_);
-      if (!db_.isOpen()) return;
-      if (!db_.writeMinuteRows(rows, &error)) return;
+      saved = db_.isOpen() && db_.writeMinuteRows(rows, &error);
+    }
+    if (!saved) {
+      /* The rows were taken out of live state before the write, so a failed
+       * write used to end them: a full disk, a locked file or a database that
+       * never opened lost the traffic silently while the live figures kept
+       * counting. They go back now, the next flush retries, and the count is
+       * published so the window can say the record is behind. */
+      std::lock_guard<std::mutex> lock(data_mutex_);
+      aggregator_.restore(rows, now);
+      ++persist_failures_;
+      return;
+    }
+    {
+      std::lock_guard<std::mutex> lock(data_mutex_);
+      aggregator_.clearUnsaved();
     }
     /* Rollups cover the last two hours each flush, so a late minute is still
      * folded in and a rebuild is always cheap. */
@@ -783,6 +803,7 @@ class Runtime {
   std::map<uint32_t, ProcessInfo> apps_;
   std::map<uint32_t, int> name_attempts_;
   std::map<int64_t, gx::LimitState> limit_states_;
+  uint64_t persist_failures_ = 0;
   std::thread ticker_;
   GxEventCallback cb_ = nullptr;
   void* user_ = nullptr;

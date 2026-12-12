@@ -41,6 +41,20 @@ class Aggregator {
   /* Bytes for one app and direction in the minute containing now_sec. */
   uint64_t bytesIn(uint32_t app_id, Direction dir, int64_t now_sec) const;
 
+  /* Puts drained rows back after a write failed. A flush that could not be
+   * saved is retried on the next tick instead of vanishing: a total that is
+   * low because the disk refused the write must not look like a quiet
+   * network. Minutes older than keep_seconds are given up on and counted, so a
+   * database that never opens cannot grow the meter without bound. */
+  void restore(const std::vector<MinuteRow>& rows, int64_t now_sec,
+               int64_t keep_seconds = 7200);
+
+  /* Bytes currently held in memory because their write failed, and bytes given
+   * up on as too old to retry. */
+  uint64_t unsavedBytes() const { return unsaved_bytes_; }
+  uint64_t discardedBytes() const { return discarded_bytes_; }
+  void clearUnsaved() { unsaved_bytes_ = 0; }
+
   uint64_t lateBytes() const { return late_bytes_; }
   uint64_t lateEvents() const { return late_events_; }
   size_t liveRowCount() const { return rows_.size(); }
@@ -64,6 +78,8 @@ class Aggregator {
   int64_t drained_before_ = 0; /* minutes below this were already emitted */
   uint64_t late_bytes_ = 0;
   uint64_t late_events_ = 0;
+  uint64_t unsaved_bytes_ = 0;
+  uint64_t discarded_bytes_ = 0;
 };
 
 }  // namespace gx

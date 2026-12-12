@@ -62,4 +62,26 @@ uint64_t Aggregator::bytesIn(uint32_t app_id, Direction dir, int64_t now_sec) co
   return it == rows_.end() ? 0 : it->second.bytes;
 }
 
+void Aggregator::restore(const std::vector<MinuteRow>& rows, int64_t now_sec,
+                         int64_t keep_seconds) {
+  const int64_t oldest = floorMinute(now_sec) - (keep_seconds > 0 ? keep_seconds : 7200);
+  for (const MinuteRow& row : rows) {
+    if (row.ts_minute < oldest) {
+      /* Too old to be worth another try. Counted rather than forgotten, so the
+       * window can say that some counted traffic never reached the record. */
+      discarded_bytes_ += row.bytes;
+      continue;
+    }
+    Key k{row.ts_minute, row.app_id, row.dir};
+    auto it = rows_.find(k);
+    if (it == rows_.end()) {
+      rows_.emplace(k, row);
+    } else {
+      it->second.bytes += row.bytes;
+      it->second.packets += row.packets;
+    }
+    unsaved_bytes_ += row.bytes;
+  }
+}
+
 }  // namespace gx

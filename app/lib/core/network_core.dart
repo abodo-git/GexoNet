@@ -16,6 +16,9 @@ class LiveSnapshot {
     required this.decodeFailures,
     required this.lateEvents,
     required this.lateBytes,
+    this.persistFailures = 0,
+    this.unsavedBytes = 0,
+    this.discardedBytes = 0,
     this.etwEnded = false,
     this.lastAppName = '',
     this.lastAppBps = 0,
@@ -32,6 +35,16 @@ class LiveSnapshot {
   final int lateEvents;
   final int lateBytes;
 
+  /// Flushes whose write failed, and the bytes they hold in memory waiting for
+  /// a retry. The live figures keep counting while the record is behind, so
+  /// without this a saved total that is low looks like a quiet network.
+  final int persistFailures;
+  final int unsavedBytes;
+
+  /// Bytes given up on because the write kept failing for hours. They never
+  /// reached the record and never will.
+  final int discardedBytes;
+
   /// True when Windows ended the ETW session without being asked to. The rates
   /// then decay to zero and an idle machine looks exactly the same.
   final bool etwEnded;
@@ -43,7 +56,12 @@ class LiveSnapshot {
 
   /// True when the core reports anything that could make a number wrong. The
   /// UI shows this instead of quietly presenting a low total as the truth.
-  bool get isDegraded => lostEvents > 0 || decodeFailures > 0 || lateEvents > 0;
+  bool get isDegraded =>
+      lostEvents > 0 ||
+      decodeFailures > 0 ||
+      lateEvents > 0 ||
+      persistFailures > 0 ||
+      discardedBytes > 0;
 
   static double _num(Object? value) {
     if (value is num) return value.toDouble();
@@ -69,6 +87,9 @@ class LiveSnapshot {
         decodeFailures: _int(json['decode_failures']),
         lateEvents: _int(json['late_events']),
         lateBytes: _int(json['late_bytes']),
+        persistFailures: _int(json['persist_failures']),
+        unsavedBytes: _int(json['unsaved_bytes']),
+        discardedBytes: _int(json['discarded_bytes']),
         etwEnded: json['etw_ended'] == true,
         lastAppName: (json['last_app_name'] as String?) ?? '',
         lastAppBps: _num(json['last_app_bps']),

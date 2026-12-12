@@ -193,5 +193,6 @@
   "showRectangle": "Show the rectangle",
   "showRectangleBody": "Off hides it. The meter keeps counting either way, and this switch brings it back.",
   "hideRectangle": "Hide the rectangle",
-  "quitStopsMeter": "Quit stops measuring and closes the rectangle, whatever the Exit setting says."
+  "quitStopsMeter": "Quit stops measuring and closes the rectangle, whatever the Exit setting says.",
+  "notSaved": "GexoNet could not save what it counted: {bytes} is waiting to be written. It keeps trying; the record is behind until the write succeeds."
 }

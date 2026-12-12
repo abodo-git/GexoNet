@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/app_state.dart';
+import 'package:gexonet/core/network_core.dart';
 import 'package:gexonet/main.dart';
 import 'package:gexonet/chart/minute_buckets.dart';
 import 'package:gexonet/format/units.dart';
@@ -347,6 +348,38 @@ void main() {
                 find.widgetWithText(SwitchListTile, 'Show the rectangle'))
             .value,
         isFalse);
+    state.dispose();
+  });
+
+  testWidgets('a write that failed says so instead of a quietly low total',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.start();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    // The live figures arrive as a tick, which is what carries the counters.
+    core.emitTick(const LiveSnapshot(
+      downBps: 1000000,
+      upBps: 100000,
+      topAppId: 1,
+      topAppBps: 500000,
+      events: 10,
+      bytes: 1000,
+      lostEvents: 0,
+      decodeFailures: 0,
+      lateEvents: 0,
+      lateBytes: 0,
+      persistFailures: 1,
+      unsavedBytes: 2048,
+    ));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // The live figures keep counting while the record is behind, so the screen
+    // has to say which of the two it is showing.
+    expect(find.textContaining('could not save what it counted'), findsOneWidget);
+    expect(find.textContaining('KB'), findsWidgets);
     state.dispose();
   });
 

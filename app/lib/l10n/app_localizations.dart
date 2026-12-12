@@ -628,6 +628,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Quit stops measuring and closes the rectangle, whatever the Exit setting says.'**
   String get quitStopsMeter;
+
+  /// No description provided for @notSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'GexoNet could not save what it counted: {bytes} is waiting to be written. It keeps trying; the record is behind until the write succeeds.'**
+  String notSaved(Object bytes);
 }
 
 class _AppLocalizationsDelegate

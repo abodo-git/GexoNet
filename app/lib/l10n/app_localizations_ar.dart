@@ -343,4 +343,9 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get quitStopsMeter =>
       '«إنهاء» يوقف القياس ويُغلق المستطيل، مهما كان إعداد «إنهاء» في شريط المهام.';
+
+  @override
+  String notSaved(Object bytes) {
+    return 'لم يستطع GexoNet حفظ ما عَدّه: $bytes في انتظار الحفظ. سيظل يحاول، والسجل متأخر حتى تنجح الكتابة.';
+  }
 }

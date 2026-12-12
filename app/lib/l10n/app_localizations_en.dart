@@ -338,4 +338,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get quitStopsMeter =>
       'Quit stops measuring and closes the rectangle, whatever the Exit setting says.';
+
+  @override
+  String notSaved(Object bytes) {
+    return 'GexoNet could not save what it counted: $bytes is waiting to be written. It keeps trying; the record is behind until the write succeeds.';
+  }
 }

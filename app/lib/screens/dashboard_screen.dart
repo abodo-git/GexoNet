@@ -106,6 +106,17 @@ class DashboardScreen extends StatelessWidget {
         // The core counts what it could not read. Until now nothing showed it,
         // so a total that was low because events were dropped looked exactly
         // like a total that was low because the traffic was low.
+        // The write failed and the bytes are still in memory. The live figures
+        // keep counting, so without this line the saved total would be low
+        // while the screen looked healthy.
+        if (state.snapshot.persistFailures > 0) ...<Widget>[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+                l10n.notSaved(formatBytes(state.snapshot.unsavedBytes)),
+                style: const TextStyle(color: Color(0xFFFFD180), fontSize: 12)),
+          ),
+        ],
         if (state.snapshot.isDegraded) ...<Widget>[
           Padding(
             padding: const EdgeInsets.only(bottom: 12),

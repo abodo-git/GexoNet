@@ -61,8 +61,13 @@ class FakeCore implements NetworkCore {
   /// when they stop.
   void emitTick(LiveSnapshot snapshot) => _ticks.add(snapshot);
 
+  /// Set to make the fake report a failed save, the way a full disk does.
+  int persistFailures = 0;
+  int unsavedBytes = 0;
+  int discardedBytes = 0;
+
   @override
-  Future<LiveSnapshot> snapshot() async => const LiveSnapshot(
+  Future<LiveSnapshot> snapshot() async => LiveSnapshot(
         downBps: 1000000,
         upBps: 200000,
         topAppId: 1,
@@ -73,6 +78,9 @@ class FakeCore implements NetworkCore {
         decodeFailures: 0,
         lateEvents: 0,
         lateBytes: 0,
+        persistFailures: persistFailures,
+        unsavedBytes: unsavedBytes,
+        discardedBytes: discardedBytes,
       );
 
   @override
@@ -202,6 +210,9 @@ class FakeCore implements NetworkCore {
           'decode_failures': 0,
           'late_events': 0,
           'late_bytes': 0,
+          'persist_failures': s.persistFailures,
+          'unsaved_bytes': s.unsavedBytes,
+          'discarded_bytes': s.discardedBytes,
         };
     }
     return <String, dynamic>{};

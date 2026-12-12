@@ -95,3 +95,43 @@ TEST(aggregator_rolls_over_many_minutes_without_growing) {
   }
   CHECK_EQ(a.liveRowCount(), static_cast<size_t>(1)); /* only the open minute */
 }
+
+TEST(aggregator_restore_keeps_a_failed_flush_and_retries_it) {
+  Aggregator a(60);
+  const int64_t minute = 1765450000 - (1765450000 % 60);
+  a.add(minute + 10, 1, Direction::Down, 500);
+  const std::vector<MinuteRow> drained = a.drainClosed(minute + 60);
+  CHECK_EQ(drained.size(), static_cast<size_t>(1));
+
+  /* The write failed. Put them back: nothing is lost, and the next drain hands
+   * them over again, which is what the retry needs. */
+  a.restore(drained, minute + 60);
+  CHECK_EQ(a.unsavedBytes(), static_cast<uint64_t>(500));
+  const std::vector<MinuteRow> again = a.drainClosed(minute + 120);
+  CHECK_EQ(again.size(), static_cast<size_t>(1));
+  if (!again.empty()) CHECK_EQ(again[0].bytes, static_cast<uint64_t>(500));
+
+  /* A successful write clears the backlog. */
+  a.restore(again, minute + 120);
+  a.clearUnsaved();
+  CHECK_EQ(a.unsavedBytes(), static_cast<uint64_t>(0));
+}
+
+TEST(aggregator_gives_up_on_minutes_too_old_to_retry_and_counts_them) {
+  Aggregator a(60);
+  const int64_t minute = 1765450000 - (1765450000 % 60);
+  MinuteRow old;
+  old.ts_minute = minute;
+  old.app_id = 2;
+  old.dir = Direction::Up;
+  old.bytes = 900;
+  old.packets = 1;
+
+  /* Three hours later the database still has not opened: retrying this minute
+   * is pointless, but the meter must not grow without bound and must not
+   * pretend nothing was lost. */
+  a.restore(std::vector<MinuteRow>{old}, minute + 3 * 3600, 7200);
+  CHECK_EQ(a.unsavedBytes(), static_cast<uint64_t>(0));
+  CHECK_EQ(a.discardedBytes(), static_cast<uint64_t>(900));
+  CHECK_EQ(a.liveRowCount(), static_cast<size_t>(0));
+}
