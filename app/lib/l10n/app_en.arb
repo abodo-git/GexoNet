@@ -11,7 +11,7 @@
   "degraded": "Some traffic could not be attributed",
   "blocked": "Blocked",
   "allowed": "Allowed",
-  "limitReached": "Limit reached",
+  "limitReached": "A budget you set has been reached.",
   "todayBytes": "Today {bytes}",
   "@todayBytes": {
     "placeholders": {
@@ -102,5 +102,8 @@
   "relaunchFailed": "Windows did not start it with the rights it needs. Right-click the GexoNet shortcut and choose Run as administrator.",
   "quit": "Quit",
   "waitingForTraffic": "Measuring. No traffic has been recorded yet, so these figures will stay at zero until something uses the network.",
-  "lastHalfHour": "Last 30 minutes"
+  "lastHalfHour": "Last 30 minutes",
+  "limitWarn": "You are close to a budget you set.",
+  "limitBlocked": "Windows Firewall is blocking that program because its budget was reached.",
+  "limitBlockFailed": "The budget was reached, but Windows did not accept the block. Blocking needs administrator rights."
 }

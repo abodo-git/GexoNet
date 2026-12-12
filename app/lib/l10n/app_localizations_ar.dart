@@ -43,7 +43,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get allowed => 'مسموح';
 
   @override
-  String get limitReached => 'تم بلوغ الحد';
+  String get limitReached => 'تم بلوغ حدٍّ حددته.';
 
   @override
   String todayBytes(String bytes) {
@@ -182,4 +182,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get lastHalfHour => 'آخر ٣٠ دقيقة';
+
+  @override
+  String get limitWarn => 'أنت قريب من حدٍّ حددته.';
+
+  @override
+  String get limitBlocked =>
+      'جدار حماية Windows يحجب ذلك البرنامج لأن حده قد بلغ.';
+
+  @override
+  String get limitBlockFailed =>
+      'تم بلوغ الحد، لكن Windows لم يقبل الحجب. الحجب يحتاج صلاحيات المدير.';
 }

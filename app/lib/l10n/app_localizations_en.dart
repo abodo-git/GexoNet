@@ -43,7 +43,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get allowed => 'Allowed';
 
   @override
-  String get limitReached => 'Limit reached';
+  String get limitReached => 'A budget you set has been reached.';
 
   @override
   String todayBytes(String bytes) {
@@ -182,4 +182,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lastHalfHour => 'Last 30 minutes';
+
+  @override
+  String get limitWarn => 'You are close to a budget you set.';
+
+  @override
+  String get limitBlocked =>
+      'Windows Firewall is blocking that program because its budget was reached.';
+
+  @override
+  String get limitBlockFailed =>
+      'The budget was reached, but Windows did not accept the block. Blocking needs administrator rights.';
 }

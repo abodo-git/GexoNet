@@ -8,6 +8,7 @@
 using gx::AppRecord;
 using gx::AppTotal;
 using gx::Database;
+using gx::LimitEventRow;
 using gx::LimitRecord;
 using gx::RuleRecord;
 
@@ -136,4 +137,27 @@ TEST(store_migrates_a_version_one_file_to_two) {
     LimitRecord limit;
     CHECK(db.upsertLimit(&limit, &error)); /* the new table exists */
   }
+}
+
+TEST(store_limit_events_are_kept_newest_first) {
+  Database db;
+  std::string error;
+  CHECK(db.open(TempDb("limit-events"), &error));
+  CHECK(db.migrate(&error));
+
+  LimitRecord limit;
+  limit.bytes = 1000;
+  CHECK(db.upsertLimit(&limit, &error));
+
+  CHECK(db.insertLimitEvent(limit.id, 100, 800, "warn", 1000, &error));
+  CHECK(db.insertLimitEvent(limit.id, 100, 1000, "reached", 1100, &error));
+
+  std::vector<LimitEventRow> events;
+  CHECK(db.recentLimitEvents(10, &events, &error));
+  CHECK_EQ(events.size(), static_cast<size_t>(2));
+  /* Newest first: the window shows the last thing that happened, not the first. */
+  CHECK_EQ(events[0].kind, std::string("reached"));
+  CHECK_EQ(events[0].bytes_used, static_cast<uint64_t>(1000));
+  CHECK_EQ(events[0].limit_id, limit.id);
+  CHECK_EQ(events[1].kind, std::string("warn"));
 }

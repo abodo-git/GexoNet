@@ -12,6 +12,7 @@ class FakeCore implements NetworkCore {
     this.elevated = true,
     this.taskExists = true,
     this.startError,
+    this.limitEvents = const <Map<String, dynamic>>[],
   });
 
   final List<Map<String, dynamic>> apps;
@@ -20,6 +21,7 @@ class FakeCore implements NetworkCore {
   bool elevated;
   bool taskExists;
   final String? startError;
+  final List<Map<String, dynamic>> limitEvents;
   final List<String> requests = <String>[];
   final Map<String, String> settings = <String, String>{};
   final StreamController<LiveSnapshot> _ticks = StreamController<LiveSnapshot>.broadcast();
@@ -61,6 +63,20 @@ class FakeCore implements NetworkCore {
         return <String, dynamic>{'rules': rules};
       case 'app.status':
         return <String, dynamic>{'elevated': elevated, 'task': taskExists};
+      case 'limits.events':
+        return <String, dynamic>{
+          'events': <Map<String, dynamic>>[
+            for (final Map<String, dynamic> e in limitEvents)
+              <String, dynamic>{
+                'id': 1,
+                'limit_id': 1,
+                'period_start': 0,
+                'bytes_used': 5000000000,
+                'kind': e['kind'],
+                'fired_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+              },
+          ],
+        };
       case 'history.series':
         final int now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
         return <String, dynamic>{

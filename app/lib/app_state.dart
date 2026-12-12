@@ -22,6 +22,11 @@ class AppState extends ChangeNotifier {
   /// The last half hour, one column per minute, so the dashboard shows how the
   /// traffic moved instead of only where it ended up.
   List<TrafficBucket> buckets = const <TrafficBucket>[];
+
+  /// The last thing a budget did: warn, reached, blocked or a block Windows
+  /// refused. The window says it, because a budget that fires silently is a
+  /// budget the user cannot trust.
+  Map<String, dynamic>? lastLimitEvent;
   /// Why the meter could not start, as a key the window translates. The raw
   /// text from the core never reaches the screen; it goes to the log.
   String? errorKey;
@@ -215,6 +220,16 @@ class AppState extends ChangeNotifier {
       limits = ((limitJson['limits'] as List<dynamic>?) ?? <dynamic>[])
           .map((dynamic e) => LimitView.fromJson(e as Map<String, dynamic>))
           .toList(growable: false);
+
+      final Map<String, dynamic> events = await core.query('limits.events',
+          <String, Object?>{'limit': 5});
+      final List<dynamic> rows = (events['events'] as List<dynamic>?) ?? <dynamic>[];
+      final int dayAgo = now - 86400;
+      lastLimitEvent = rows
+          .cast<Map<String, dynamic>>()
+          .where((Map<String, dynamic> e) => ((e['fired_at'] as num?)?.toInt() ?? 0) >= dayAgo)
+          .fold<Map<String, dynamic>?>(null, (Map<String, dynamic>? best, Map<String, dynamic> e) =>
+              best ?? e);
 
       final Map<String, dynamic> ruleJson = await core.query('rules.list');
       rules = ((ruleJson['rules'] as List<dynamic>?) ?? <dynamic>[])
