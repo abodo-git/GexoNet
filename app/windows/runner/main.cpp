@@ -69,6 +69,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
   }
 
+  /* --widget was consumed above to shape the window, and then it was gone: the
+   * Dart side never saw it, so the rectangle's process drew the whole dashboard -
+   * rail, tabs and all - inside the small window. The flag goes to Dart as well
+   * now, because it is the only thing that says which of the two views to build. */
+  if (widget_mode) command_line_arguments.push_back("--widget");
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   /* One dashboard at a time: a second launch brings the existing window forward

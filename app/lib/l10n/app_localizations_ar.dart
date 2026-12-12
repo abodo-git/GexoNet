@@ -315,4 +315,7 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get measurementStopped =>
       'توقف القياس: أغلق Windows الجلسة التي يقرأ منها GexoNet. أعد تشغيل GexoNet للقياس مرة أخرى.';
+
+  @override
+  String get showAll => 'عرض الكل';
 }

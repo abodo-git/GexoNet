@@ -310,4 +310,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get measurementStopped =>
       'Measurement stopped: Windows closed the session GexoNet reads. Restart GexoNet to measure again.';
+
+  @override
+  String get showAll => 'Show all';
 }

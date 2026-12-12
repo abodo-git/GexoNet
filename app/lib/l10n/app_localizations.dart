@@ -580,6 +580,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Measurement stopped: Windows closed the session GexoNet reads. Restart GexoNet to measure again.'**
   String get measurementStopped;
+
+  /// No description provided for @showAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get showAll;
 }
 
 class _AppLocalizationsDelegate

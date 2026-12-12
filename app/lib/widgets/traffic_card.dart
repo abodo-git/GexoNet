@@ -27,6 +27,8 @@ class TrafficCard extends StatelessWidget {
     this.downLabel = '',
     this.upLabel = '',
     this.stale = false,
+    this.onShowAll,
+    this.showAllLabel = '',
   });
 
   final List<TrafficBucket> buckets;
@@ -50,6 +52,11 @@ class TrafficCard extends StatelessWidget {
   /// the last numbers behind; showing them as the current speed is the one
   /// thing this card must not do. A dash says "no figure", which is true.
   final bool stale;
+
+  /// Tapping the program line opens the window. He asked for one program in the
+  /// rectangle and a way from it into the app, so the line is the way in.
+  final VoidCallback? onShowAll;
+  final String showAllLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -149,31 +156,47 @@ class TrafficCard extends StatelessWidget {
               ),
             ),
             SizedBox(height: compact ? 6 : 8),
-            Row(
-              children: <Widget>[
-                Flexible(
-                  child: Text(
-                    topProgramName.isEmpty ? '—' : topProgramName,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: GexoColors.primaryText,
-                      fontSize: compact ? 11 : 13,
+            // One program, not a list: the last one to use the connection, what
+            // it is doing, and a way into the window. A list of programs inside
+            // the rectangle needs a scrollbar and the card has no room for one.
+            InkWell(
+              onTap: onShowAll,
+              child: Row(
+                children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      topProgramName.isEmpty ? '—' : topProgramName,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: GexoColors.primaryText,
+                        fontSize: compact ? 11 : 13,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    formatBitsPerSecond(snapshot.topAppBps).toString(),
-                    textDirection: TextDirection.ltr,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: GexoColors.secondaryText,
-                      fontSize: compact ? 11 : 13,
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      formatBitsPerSecond(snapshot.topAppBps).toString(),
+                      textDirection: TextDirection.ltr,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: GexoColors.secondaryText,
+                        fontSize: compact ? 11 : 13,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                  if (showAllLabel.isNotEmpty) ...<Widget>[
+                    const SizedBox(width: 8),
+                    Text(
+                      showAllLabel,
+                      style: TextStyle(
+                        color: GexoColors.down,
+                        fontSize: compact ? 10 : 11,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ],
           );
