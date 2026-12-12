@@ -19,6 +19,10 @@ struct DesktopSettings {
    * that has never written them does not claim a key is taken. */
   bool hotkey_mouse_back = true;
   bool hotkey_dashboard = true;
+  /* What closing the window does. Off (the default) means closing stops the
+   * meter and the rectangle; on means they keep running and Exit is the way to
+   * stop them. */
+  bool stay_after_exit = false;
 };
 
 /* Reads them from HKCU\Software\GexoNet, where the rectangle's geometry also

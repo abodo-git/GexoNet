@@ -55,6 +55,8 @@ bool LoadDesktopSettings(DesktopSettings* out, std::string* error) {
   out->hotkey_mouse_back = value != 0;
   ReadInt(key, L"hotkey_dashboard", out->hotkey_dashboard ? 1 : 0, &value);
   out->hotkey_dashboard = value != 0;
+  ReadInt(key, L"stay_after_exit", out->stay_after_exit ? 1 : 0, &value);
+  out->stay_after_exit = value != 0;
   RegCloseKey(key);
   return true;
 }
@@ -72,6 +74,7 @@ bool SaveDesktopSettings(const DesktopSettings& settings, std::string* error) {
   WriteInt(key, L"hide_on_fullscreen", settings.hide_on_fullscreen ? 1 : 0);
   WriteInt(key, L"hotkey_mouse_back", settings.hotkey_mouse_back ? 1 : 0);
   WriteInt(key, L"hotkey_dashboard", settings.hotkey_dashboard ? 1 : 0);
+  WriteInt(key, L"stay_after_exit", settings.stay_after_exit ? 1 : 0);
   RegCloseKey(key);
   return true;
 }

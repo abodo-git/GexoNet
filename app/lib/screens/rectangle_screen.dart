@@ -50,11 +50,19 @@ class RectangleScreen extends StatelessWidget {
               : l10n.clickThroughBody,
         ),
         switchRow('hide_on_fullscreen', l10n.hideInFullscreen, l10n.hideInFullscreenBody),
+        // What closing the window does. Off by default: closing the window
+        // closes the app, and nothing of ours keeps running behind his back.
+        switchRow('stay_after_exit', l10n.stayAfterExit, l10n.stayAfterExitBody),
         const SizedBox(height: 12),
         Text(
-            settings['hotkey_dashboard'] == false
-                ? l10n.rectangleHotkeysTaken
-                : l10n.rectangleHotkeys,
+            // Ctrl+Alt+G is only a way back when the window can be closed and
+            // the app kept running; with the default it cannot, so promising it
+            // would be a key that does nothing.
+            settings['stay_after_exit'] == true
+                ? (settings['hotkey_dashboard'] == false
+                    ? l10n.rectangleHotkeysTaken
+                    : l10n.rectangleHotkeys)
+                : l10n.rectangleHotkeysNoStay,
             style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
       ],
     );

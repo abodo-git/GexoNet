@@ -318,4 +318,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get showAll => 'عرض الكل';
+
+  @override
+  String get stayAfterExit => 'استمرار المراقبة بعد إغلاق النافذة';
+
+  @override
+  String get stayAfterExitBody =>
+      'مغلق: إغلاق النافذة يوقف القياس ويُغلق المستطيل. مفتوح: يظل الاثنان يعملان بعد الإغلاق، و«إنهاء» هو ما يوقفهما.';
+
+  @override
+  String get rectangleHotkeysNoStay =>
+      'Ctrl+Alt+L يعيد الفأرة إلى المستطيل. و«إنهاء» يوقف القياس ويُغلق المستطيل.';
 }
