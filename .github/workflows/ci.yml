@@ -253,7 +253,10 @@ jobs:
       - name: Create it, query it, run it, check elevation, delete it
         shell: pwsh
         run: |
-          $probe = ".\\build\\Release\\gx_task_probe.exe"
+          # Task Scheduler starts the task with the system directory as its
+          # working directory, so the task's action needs a full path.
+          $probe = (Resolve-Path ".\\build\\Release\\gx_task_probe.exe").Path
+          Write-Host "probe path: $probe"
           $report = Join-Path $env:TEMP 'gexonet-task-report.json'
           Remove-Item $report -ErrorAction SilentlyContinue
           Write-Host "first, the probe writing a report directly, so a broken probe cannot look like a broken task"
