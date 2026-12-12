@@ -75,9 +75,15 @@ class AppState extends ChangeNotifier {
     try {
       await core.request('settings.update', <String, Object?>{
         'key': 'live',
-        'value': '{"down_bps":${snapshot.downBps},"up_bps":${snapshot.upBps},'
-            '"top_app_bps":${snapshot.topAppBps},"events":${snapshot.events},'
-            '"bytes":$todayBytes,"ts":${DateTime.now().millisecondsSinceEpoch ~/ 1000}}',
+        'value': jsonEncode(<String, Object?>{
+          'down_bps': snapshot.downBps,
+          'up_bps': snapshot.upBps,
+          'top_app_bps': snapshot.topAppBps,
+          'events': snapshot.events,
+          'bytes': todayBytes,
+          'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+          'top_name': apps.isEmpty ? '' : apps.first.name,
+        }),
       });
     } catch (e) {
       _log(e);
