@@ -8,7 +8,7 @@
   "thisMonth": "This month",
   "peak": "Peak",
   "noData": "No traffic recorded yet",
-  "degraded": "Some traffic could not be attributed",
+  "degraded": "Some traffic could not be counted: {lost} events lost, {failed} could not be read, {late} arrived too late.",
   "blocked": "Blocked",
   "allowed": "Allowed",
   "limitReached": "A budget you set has been reached.",
@@ -170,5 +170,18 @@
     }
   },
   "historyFailed": "The numbers could not be read just now. What you see is the last reading that worked.",
-  "settingsFailed": "That setting could not be saved."
+  "settingsFailed": "That setting could not be saved.",
+  "@degraded": {
+    "placeholders": {
+      "lost": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      },
+      "late": {
+        "type": "int"
+      }
+    }
+  }
 }

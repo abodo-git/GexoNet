@@ -34,7 +34,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noData => 'No traffic recorded yet';
 
   @override
-  String get degraded => 'Some traffic could not be attributed';
+  String degraded(int lost, int failed, int late) {
+    return 'Some traffic could not be counted: $lost events lost, $failed could not be read, $late arrived too late.';
+  }
 
   @override
   String get blocked => 'Blocked';

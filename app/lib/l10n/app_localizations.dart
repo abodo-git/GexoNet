@@ -146,8 +146,8 @@ abstract class AppLocalizations {
   /// No description provided for @degraded.
   ///
   /// In en, this message translates to:
-  /// **'Some traffic could not be attributed'**
-  String get degraded;
+  /// **'Some traffic could not be counted: {lost} events lost, {failed} could not be read, {late} arrived too late.'**
+  String degraded(int lost, int failed, int late);
 
   /// No description provided for @blocked.
   ///

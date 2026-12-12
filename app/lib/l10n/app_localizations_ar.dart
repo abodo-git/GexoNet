@@ -34,7 +34,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get noData => 'لا يوجد استهلاك مسجّل بعد';
 
   @override
-  String get degraded => 'تعذّر نسب جزء من الاستهلاك إلى برنامج';
+  String degraded(int lost, int failed, int late) {
+    return 'تعذّر عدّ بعض البيانات: $lost حدثًا مفقودًا، و$failed تعذّرت قراءته، و$late وصل متأخرًا.';
+  }
 
   @override
   String get blocked => 'محجوب';
