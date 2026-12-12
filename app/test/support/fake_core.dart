@@ -56,7 +56,22 @@ class FakeCore implements NetworkCore {
       [Map<String, Object?> params = const <String, Object?>{}]) async {
     switch (method) {
       case 'history.top_apps':
-        return <String, dynamic>{'apps': apps};
+        /* The per-program rows are a split of the same total the charts draw,
+         * so the fixture cannot show 4.7 GB of programs under a 908 MB day. */
+        final int from = (params['from'] as int?) ?? 0;
+        final int to = (params['to'] as int?) ?? 0;
+        final int total = _totalBetween(from, to);
+        const List<double> weights = <double>[0.6, 0.25, 0.15];
+        return <String, dynamic>{
+          'apps': <Map<String, dynamic>>[
+            for (int i = 0; i < apps.length && i < weights.length; ++i)
+              <String, dynamic>{
+                'app_id': apps[i]['app_id'],
+                'name': apps[i]['name'],
+                'bytes': (total * weights[i]).round(),
+              },
+          ],
+        };
       case 'limits.list':
         return <String, dynamic>{'limits': limits};
       case 'rules.list':
@@ -80,12 +95,34 @@ class FakeCore implements NetworkCore {
       case 'history.series':
         final int now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
         final int granularity = (params['granularity'] as int?) ?? 60;
+        final int from = (params['from'] as int?) ?? (now - 1800);
         if (granularity >= 86400) {
+          // Day totals are the sums of the same hours the 24-hour chart draws,
+          // so the headline and the charts cannot disagree.
+          final int todayStart = _dayStart(now);
+          final List<int> perDay = List<int>.filled(7, 0);
+          for (final Map<String, dynamic> point in _hourly(now)) {
+            final int dayIndex = (todayStart - _dayStart(point['ts'] as int)) ~/ 86400;
+            if (dayIndex < 0 || dayIndex > 6) continue;
+            perDay[dayIndex] += point['bytes'] as int;
+          }
+          const List<int> earlier = <int>[1200000000, 400000000, 900000000, 250000000, 700000000];
+          for (int d = 2; d < 7; ++d) {
+            perDay[d] = earlier[d - 2];
+          }
           return <String, dynamic>{
             'points': <Map<String, dynamic>>[
               for (int d = 0; d < 7; ++d) ...<Map<String, dynamic>>[
-                <String, dynamic>{'ts': now - d * 86400, 'dir': 0, 'bytes': 900000000 + d * 10000000},
-                <String, dynamic>{'ts': now - d * 86400, 'dir': 1, 'bytes': 80000000},
+                <String, dynamic>{
+                  'ts': todayStart - d * 86400,
+                  'dir': 0,
+                  'bytes': perDay[d] * 9 ~/ 10,
+                },
+                <String, dynamic>{
+                  'ts': todayStart - d * 86400,
+                  'dir': 1,
+                  'bytes': perDay[d] - perDay[d] * 9 ~/ 10,
+                },
               ],
             ],
           };
@@ -93,26 +130,16 @@ class FakeCore implements NetworkCore {
         if (granularity >= 3600) {
           return <String, dynamic>{
             'points': <Map<String, dynamic>>[
-              for (int h = 0; h < 24; ++h) ...<Map<String, dynamic>>[
-                <String, dynamic>{'ts': now - h * 3600, 'dir': 0, 'bytes': 40000000 + h * 1000000},
-                <String, dynamic>{'ts': now - h * 3600, 'dir': 1, 'bytes': 3000000},
-              ],
+              for (final Map<String, dynamic> point in _hourly(now))
+                if ((point['ts'] as int) >= from) point,
             ],
           };
         }
         return <String, dynamic>{
           'points': <Map<String, dynamic>>[
             for (int i = 0; i < 20; ++i) ...<Map<String, dynamic>>[
-              <String, dynamic>{
-                'ts': now - i * 60,
-                'dir': 0,
-                'bytes': 40000000 + i * 3000000,
-              },
-              <String, dynamic>{
-                'ts': now - i * 60,
-                'dir': 1,
-                'bytes': 3000000 + i * 400000,
-              },
+              <String, dynamic>{'ts': now - i * 60, 'dir': 0, 'bytes': 40000000 + i * 3000000},
+              <String, dynamic>{'ts': now - i * 60, 'dir': 1, 'bytes': 3000000 + i * 400000},
             ],
           ],
         };
@@ -145,5 +172,44 @@ class FakeCore implements NetworkCore {
       return <String, dynamic>{'saved': true};
     }
     return <String, dynamic>{'ok': true};
+  }
+
+  static int _dayStart(int second) {
+    final DateTime t = DateTime.fromMillisecondsSinceEpoch(second * 1000);
+    return DateTime(t.year, t.month, t.day).millisecondsSinceEpoch ~/ 1000;
+  }
+
+  /// Twenty-four hours with a shape: a busy hour every sixth, a quiet stretch
+  /// between, so the columns can be read instead of a flat line.
+  static List<Map<String, dynamic>> _hourly(int now) {
+    final int hourStart = (now ~/ 3600) * 3600;
+    final List<Map<String, dynamic>> points = <Map<String, dynamic>>[];
+    for (int h = 0; h < 24; ++h) {
+      final int ts = hourStart - h * 3600;
+      final bool busy = h % 6 == 0;
+      final bool quiet = h % 6 >= 3;
+      final int down = busy ? 180000000 : (quiet ? 4000000 : 45000000);
+      final int up = busy ? 12000000 : (quiet ? 400000 : 3000000);
+      points.add(<String, dynamic>{'ts': ts, 'dir': 0, 'bytes': down});
+      points.add(<String, dynamic>{'ts': ts, 'dir': 1, 'bytes': up});
+    }
+    return points;
+  }
+
+  /// The total the charts would report for this window, from the same hours.
+  static int _totalBetween(int from, int to) {
+    final int now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final int span = to - from;
+    if (span > 26 * 3600) {
+      // A month-scale range: a steady figure, split by the same weights.
+      return 40000000000;
+    }
+    int total = 0;
+    for (final Map<String, dynamic> point in _hourly(now)) {
+      final int ts = point['ts'] as int;
+      if (ts < from || ts >= to) continue;
+      total += point['bytes'] as int;
+    }
+    return total;
   }
 }

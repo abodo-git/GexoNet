@@ -245,8 +245,11 @@ class AppState extends ChangeNotifier {
           .map((dynamic e) => AppUsage.fromJson(e as Map<String, dynamic>))
           .where((AppUsage a) => a.bytes > 0)
           .toList(growable: false);
-      yesterdayBytes =
-          yesterdayApps.fold<int>(0, (int sum, AppUsage a) => sum + a.bytes);
+      /* Yesterday's total comes from the same daily series the chart draws, not
+       * from the sum of the per-program rows: the two differ by whatever the
+       * adapter counted that no program claimed, and a headline that disagrees
+       * with the chart underneath it is a screen nobody can trust. */
+      yesterdayBytes = last7Days.length >= 2 ? last7Days[last7Days.length - 2].total : 0;
 
       final Map<String, dynamic> limitJson = await core.query('limits.list');
       limits = ((limitJson['limits'] as List<dynamic>?) ?? <dynamic>[])
