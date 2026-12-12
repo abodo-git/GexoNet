@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:gexonet/core/network_core.dart';
+import 'package:gexonet/l10n/app_localizations.dart';
 import 'package:gexonet/main.dart';
 import 'package:gexonet/widgets/traffic_chart.dart';
 import 'package:gexonet/app_state.dart';
@@ -14,6 +15,7 @@ import 'support/fake_core.dart';
 /// by program. If they disagree, one of them is lying, and the screen has no way
 /// to tell him which.
 void main() {
+  arabicCountsTests();
   measurementStoppedTests();
   ruleRefusalTests();
   degradedTests();
@@ -325,5 +327,21 @@ void measurementStoppedTests() {
     expect(find.textContaining('Measurement stopped'), findsOneWidget,
         reason: 'a stopped meter showing zero reads as an idle machine');
     state.dispose();
+  });
+}
+
+/// Arabic counts in three forms, and the notice keeps the time inside the
+/// sentence. "3 ساعة" is wrong Arabic; "3 ساعات" is what a person says.
+void arabicCountsTests() {
+  test('the Arabic time phrase agrees with its number', () async {
+    final AppLocalizations ar = await AppLocalizations.delegate.load(const Locale('ar'));
+    expect(ar.agoHours(1), contains('ساعة'));
+    expect(ar.agoHours(2), contains('ساعتين'));
+    expect(ar.agoHours(3), contains('ساعات'));
+    expect(ar.agoHours(10), contains('ساعات'));
+    expect(ar.agoHours(11), contains('ساعة'));
+    expect(ar.agoHours(3), isNot(contains('3 ساعة')));
+    expect(ar.agoDays(2), contains('يومين'));
+    expect(ar.agoMinutes(5), contains('دقائق'));
   });
 }

@@ -35,7 +35,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String degraded(int lost, int failed, int late) {
-    return 'تعذّر عدّ بعض البيانات: $lost حدثًا مفقودًا، و$failed تعذّرت قراءته، و$late وصل متأخرًا.';
+    return 'تعذّر عدّ بعض البيانات: $lost حدثًا مفقودًا، و$failed غير مقروءة، و$late متأخرة.';
   }
 
   @override
@@ -264,17 +264,41 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String agoMinutes(int n) {
-    return 'قبل $n دقيقة';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'قبل $n دقيقة',
+      few: 'قبل $n دقائق',
+      two: 'قبل دقيقتين',
+      one: 'قبل دقيقة',
+    );
+    return '$_temp0';
   }
 
   @override
   String agoHours(int n) {
-    return 'قبل $n ساعة';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'قبل $n ساعة',
+      few: 'قبل $n ساعات',
+      two: 'قبل ساعتين',
+      one: 'قبل ساعة',
+    );
+    return '$_temp0';
   }
 
   @override
   String agoDays(int n) {
-    return 'قبل $n يوم';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'قبل $n يوم',
+      few: 'قبل $n أيام',
+      two: 'قبل يومين',
+      one: 'قبل يوم',
+    );
+    return '$_temp0';
   }
 
   @override

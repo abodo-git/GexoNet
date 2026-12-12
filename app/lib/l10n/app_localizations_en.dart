@@ -265,17 +265,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String agoMinutes(int n) {
-    return '$n min ago';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n min ago',
+      one: '1 min ago',
+    );
+    return '$_temp0';
   }
 
   @override
   String agoHours(int n) {
-    return '$n h ago';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n h ago',
+      one: '1 h ago',
+    );
+    return '$_temp0';
   }
 
   @override
   String agoDays(int n) {
-    return '$n d ago';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n d ago',
+      one: '1 d ago',
+    );
+    return '$_temp0';
   }
 
   @override
