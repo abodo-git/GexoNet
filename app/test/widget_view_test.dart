@@ -36,6 +36,9 @@ void main() {
 
     expect(find.textContaining('42.5'), findsWidgets);
     expect(find.textContaining('chrome.exe'), findsWidgets);
+    // Colour alone cannot say which number is down and which is up.
+    expect(find.text('Down'), findsOneWidget);
+    expect(find.text('Up'), findsOneWidget);
     // The chart is the reason the rectangle exists: it must draw columns, not
     // just numbers.
     final CustomPaint chart = tester.widgetList<CustomPaint>(find.byType(CustomPaint))
