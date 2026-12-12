@@ -356,4 +356,23 @@ void main() {
     expect(find.textContaining('Ctrl+Alt+L'), findsWidgets);
     expect(find.textContaining('Ctrl+Alt+G'), findsWidgets);
   });
+
+  testWidgets('a key another program already owns is said at the moment it is true',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    // The dashboard could not register Ctrl+Alt+L: something else has it.
+    core.settings['hotkey_mouse_back'] = false;
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.refresh();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rectangle'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('already taken'), findsOneWidget);
+    // And the sentence naming a key that does not work is gone, not left
+    // beside it: two contradictory lines are worse than none.
+    expect(find.textContaining('press Ctrl+Alt+L to give'), findsNothing);
+  });
 }
