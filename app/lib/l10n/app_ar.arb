@@ -72,5 +72,6 @@
   "rectangleHotkeys": "Ctrl+Alt+L يعيد الفأرة إلى المستطيل، وCtrl+Alt+G يعيد هذه النافذة بعد إغلاقها.",
   "clickThroughTaken": "المفتاح Ctrl+Alt+L مستخدم من برنامج آخر، استخدم هذا الخيار لتعيد الفأرة إلى المستطيل.",
   "rectangleHotkeysTaken": "المفتاح Ctrl+Alt+G مستخدم من برنامج آخر، افتح GexoNet من قائمة ابدأ لإعادة هذه النافذة.",
-  "perProgramByHour": "البرامج ساعة بساعة (آخر 24 ساعة)"
+  "perProgramByHour": "البرامج ساعة بساعة (آخر 24 ساعة)",
+  "totalYesterdayOn": "أمس، {date}: {bytes}"
 }

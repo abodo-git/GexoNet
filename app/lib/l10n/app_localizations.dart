@@ -532,6 +532,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Programs, hour by hour (last 24 hours)'**
   String get perProgramByHour;
+
+  /// No description provided for @totalYesterdayOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday, {date}: {bytes}'**
+  String totalYesterdayOn(String date, String bytes);
 }
 
 class _AppLocalizationsDelegate

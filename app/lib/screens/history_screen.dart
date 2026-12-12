@@ -54,7 +54,16 @@ class HistoryScreen extends StatelessWidget {
                 .titleMedium
                 ?.copyWith(color: GexoColors.primaryText)),
         const SizedBox(height: 8),
-        Text(l10n.totalYesterday(formatBytes(state.yesterdayBytes).toString()),
+        // The date is on the headline on purpose: "yesterday" is a calendar day
+        // and the chart below is a rolling twenty-four hours, so the two are
+        // different windows. Saying which day it is stops the two numbers
+        // reading as a contradiction.
+        Text(
+            l10n.totalYesterdayOn(
+                DateFormat.MMMEd(locale).format(
+                    DateTime.fromMillisecondsSinceEpoch(
+                        state.yesterdayStartSecond * 1000)),
+                formatBytes(state.yesterdayBytes).toString()),
             style: const TextStyle(color: GexoColors.primaryText, fontSize: 18)),
         const SizedBox(height: 16),
         Text(l10n.last24Hours,
@@ -117,6 +126,7 @@ class HistoryScreen extends StatelessWidget {
             apps: state.appHours,
             tickLabels: _hourTicks(state.appHours.first.hours, locale),
             rtl: rtl,
+            rowHeight: 44,
           ),
       ],
     );
