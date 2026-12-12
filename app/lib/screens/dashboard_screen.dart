@@ -27,10 +27,10 @@ class DashboardScreen extends StatelessWidget {
         if (state.elevated)
           Row(
             children: <Widget>[
-              _figure(context, formatBitsPerSecond(state.snapshot.downBps), l10n.liveDown,
+              _figure(context, state.liveIsStale ? const Formatted('—', '') : formatBitsPerSecond(state.snapshot.downBps), l10n.liveDown,
                   GexoColors.down),
               const SizedBox(width: 24),
-              _figure(context, formatBitsPerSecond(state.snapshot.upBps), l10n.liveUp,
+              _figure(context, state.liveIsStale ? const Formatted('—', '') : formatBitsPerSecond(state.snapshot.upBps), l10n.liveUp,
                   GexoColors.up),
               const Spacer(),
               Column(

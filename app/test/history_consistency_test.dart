@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
+import 'package:gexonet/core/network_core.dart';
 import 'package:gexonet/main.dart';
 import 'package:gexonet/widgets/traffic_chart.dart';
 import 'package:gexonet/app_state.dart';
@@ -12,6 +13,7 @@ import 'support/fake_core.dart';
 /// by program. If they disagree, one of them is lying, and the screen has no way
 /// to tell him which.
 void main() {
+  liveStalenessTests();
   test('the programs add up to the hours they were taken from', () async {
     // One clock for the app and the fixture, the same instant, or the fixture's
     // hours land outside the window the app asked for and the two charts
@@ -128,5 +130,40 @@ void main() {
         midnight.subtract(const Duration(days: 1)).millisecondsSinceEpoch);
     expect(yesterday.weekday, DateTime.thursday,
         reason: '10 Dec 2026 is a Thursday; a label saying otherwise is wrong');
+  });
+}
+
+/// The dashboard reads the live figures from a tick stream. When the ticks stop,
+/// the numbers on screen are the last thing the meter said.
+void liveStalenessTests() {
+  test('a figure with no tick behind it is not presented as current', () async {
+    DateTime now = DateTime(2026, 12, 11, 14, 30);
+    final FakeCore core = FakeCore(nowSeconds: now.millisecondsSinceEpoch ~/ 1000);
+    final AppState state = AppState(core, clock: () => now);
+    await state.loadStatus();
+    await state.start();
+    // Before any tick there is nothing to call stale.
+    expect(state.liveIsStale, isFalse);
+
+    core.emitTick(const LiveSnapshot(
+      downBps: 42500000,
+      upBps: 3100000,
+      topAppId: 1,
+      topAppBps: 0,
+      events: 0,
+      bytes: 0,
+      lostEvents: 0,
+      decodeFailures: 0,
+      lateEvents: 0,
+      lateBytes: 0,
+    ));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(state.liveIsStale, isFalse);
+
+    // Ten seconds later, with no further tick, the figure is history.
+    now = now.add(const Duration(seconds: 10));
+    expect(state.liveIsStale, isTrue,
+        reason: 'a figure with no tick behind it is not the current speed');
+    state.dispose();
   });
 }

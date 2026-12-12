@@ -48,6 +48,10 @@ class FakeCore implements NetworkCore {
   @override
   Stream<LiveSnapshot> get ticks => _ticks.stream;
 
+  /// Pushes one live tick, so a test can control when the figures arrive and
+  /// when they stop.
+  void emitTick(LiveSnapshot snapshot) => _ticks.add(snapshot);
+
   @override
   Future<LiveSnapshot> snapshot() async => const LiveSnapshot(
         downBps: 1000000,
