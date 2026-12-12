@@ -211,9 +211,14 @@ class FakeCore implements NetworkCore {
   static int _hourBytes(int hourStartSecond) {
     final DateTime t = DateTime.fromMillisecondsSinceEpoch(hourStartSecond * 1000);
     final int slot = t.hour % 6;
-    if (slot == 4) return 192000000; // a busy hour, four times a day
-    if (slot == 0 || slot == 1) return 48000000;
-    return 4400000; // a quiet hour
+    final int base = slot == 4
+        ? 192000000 // a busy hour, four times a day
+        : (slot == 0 || slot == 1 ? 48000000 : 4400000);
+    /* And one day is not another. Seven identical days would make the week
+     * chart the same picture whatever maximum it was drawn against, so the
+     * fixture would stop being able to show a scaling bug at all. */
+    const List<int> dayPercent = <int>[100, 45, 110, 90, 105, 40, 130]; // Mon..Sun
+    return base * dayPercent[t.weekday - 1] ~/ 100;
   }
 
   /// Every whole hour that starts inside [from, to), which is how the app asks:

@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
+import 'package:gexonet/main.dart';
+import 'package:gexonet/widgets/traffic_chart.dart';
 import 'package:gexonet/app_state.dart';
 import 'package:gexonet/chart/minute_buckets.dart';
 import 'package:gexonet/core/models.dart';
@@ -13,7 +16,7 @@ void main() {
     // One clock for the app and the fixture, the same instant, or the fixture's
     // hours land outside the window the app asked for and the two charts
     // disagree for a reason nobody can see.
-    final DateTime fixed = DateTime(2023, 11, 15, 14, 30);
+    final DateTime fixed = DateTime(2026, 12, 11, 14, 30);
     final FakeCore core = FakeCore(
       nowSeconds: fixed.millisecondsSinceEpoch ~/ 1000,
       apps: <Map<String, dynamic>>[
@@ -52,8 +55,25 @@ void main() {
     // is one full day of hours whichever window it is read through.
     final int window = state.last24Hours
         .fold<int>(0, (int sum, TrafficBucket b) => sum + b.total);
-    expect(state.yesterdayBytes, window,
+    // Different windows, so not the same number: a calendar day against a
+    // rolling twenty-four hours that straddles two of them. Within a factor of
+    // two is two windows; 270x is a lie.
+    expect(state.yesterdayBytes, greaterThan(window ~/ 2),
         reason: 'yesterday and the last 24 hours are not the same traffic');
+    expect(state.yesterdayBytes, lessThan(window * 2),
+        reason: 'yesterday and the last 24 hours are not the same traffic');
+
+    // The week has to contain more than one shape, or the week chart would look
+    // the same whatever maximum it was drawn against.
+    final List<int> week = <int>[
+      for (final TrafficBucket b in state.last7Days) b.total,
+    ];
+    final int heaviest = week.reduce((int a, int b) => a > b ? a : b);
+    final int lightest = week.reduce((int a, int b) => a < b ? a : b);
+    expect(heaviest, greaterThanOrEqualTo(lightest * 2),
+        reason: 'seven identical days cannot show a scaling bug');
+    expect(axisMaximumFor(heaviest), greaterThanOrEqualTo(heaviest),
+        reason: 'the week axis is below its own tallest bar');
 
     // Hour by hour, what the programs show is what the machine used. The
     // fixture splits each hour by subtraction, so this is exact.
@@ -63,5 +83,41 @@ void main() {
       expect(fromApps, state.last24Hours[hour].total,
           reason: 'hour $hour: programs and machine disagree');
     }
+  });
+
+  testWidgets('the weekday beside a date is that date\'s own weekday',
+      (WidgetTester tester) async {
+    final DateTime fixed = DateTime(2026, 12, 11, 14, 30);
+    final FakeCore core = FakeCore(
+      nowSeconds: fixed.millisecondsSinceEpoch ~/ 1000,
+      apps: <Map<String, dynamic>>[
+        <String, dynamic>{'app_id': 1, 'name': 'chrome.exe', 'bytes': 3100000000},
+      ],
+    );
+    final AppState state = AppState(core, clock: () => fixed);
+    await state.loadStatus();
+    await state.refresh();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+
+    final DateTime yesterday =
+        DateTime.fromMillisecondsSinceEpoch(state.yesterdayStartSecond * 1000);
+    // What the label has to say: the date's own weekday, computed here from the
+    // date rather than trusted from the string on the screen.
+    final String expected = DateFormat.MMMEd('en').format(yesterday);
+    expect(find.textContaining(expected), findsOneWidget,
+        reason: 'the headline does not name the day it is about');
+
+    // And the date it names is yesterday, not some other day: a plausible
+    // weekday beside the wrong date is the failure that reads as fine.
+    final DateTime now = DateTime.fromMillisecondsSinceEpoch(
+        fixed.millisecondsSinceEpoch ~/ 1000 * 1000);
+    final DateTime midnight = DateTime(now.year, now.month, now.day);
+    expect(yesterday.millisecondsSinceEpoch,
+        midnight.subtract(const Duration(days: 1)).millisecondsSinceEpoch);
+    expect(yesterday.weekday, DateTime.thursday,
+        reason: '10 Dec 2026 is a Thursday; a label saying otherwise is wrong');
   });
 }
