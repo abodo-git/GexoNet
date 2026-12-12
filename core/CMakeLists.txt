@@ -45,6 +45,7 @@ if(WIN32)
     src/win/adapter_sampler.cpp
     src/win/etw_consumer.cpp
     src/win/firewall.cpp
+    src/win/notify.cpp
     src/win/process_map.cpp
   )
   target_link_libraries(gx_core PRIVATE gx_logic gx_store advapi32 iphlpapi ole32 oleaut32 version)
@@ -94,6 +95,7 @@ if(NOT WIN32)
     src/win/adapter_sampler.cpp
     src/win/etw_consumer.cpp
     src/win/firewall.cpp
+    src/win/notify.cpp
     src/win/process_map.cpp
   )
   target_link_libraries(gx_core_stub PRIVATE gx_logic gx_store)
