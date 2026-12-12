@@ -127,6 +127,10 @@ class HistoryScreen extends StatelessWidget {
             tickLabels: _hourTicks(state.appHours.first.hours, locale),
             rtl: rtl,
             rowHeight: 44,
+            // The same maximum as the 24-hour chart above, so a column is the
+            // same number of bytes in both pictures.
+            axisMax: axisMaximumFor(state.last24Hours
+                .fold<int>(0, (int m, TrafficBucket b) => b.total > m ? b.total : m)),
           ),
       ],
     );

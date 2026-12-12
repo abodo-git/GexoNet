@@ -63,6 +63,15 @@ void main() {
     expect(state.yesterdayBytes, lessThan(window * 2),
         reason: 'yesterday and the last 24 hours are not the same traffic');
 
+    // No program can use more than the machine in the same hour, or the shared
+    // axis the two charts are drawn against would be a lie in one of them.
+    for (int hour = 0; hour < 24; ++hour) {
+      for (final AppHourUsage app in state.appHours) {
+        expect(app.hours[hour].total, lessThanOrEqualTo(state.last24Hours[hour].total),
+            reason: '${app.name} claims more than the machine used in hour $hour');
+      }
+    }
+
     // The week has to contain more than one shape, or the week chart would look
     // the same whatever maximum it was drawn against.
     final List<int> week = <int>[
