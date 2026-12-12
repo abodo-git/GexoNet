@@ -125,21 +125,6 @@ class TrafficCard extends StatelessWidget {
                     child: _live(up, GexoColors.up, compact, upLabel),
                   ),
                 ),
-                if (onClose != null) ...<Widget>[
-                  const SizedBox(width: 4),
-                  Tooltip(
-                    message: closeLabel,
-                    child: InkWell(
-                      onTap: onClose,
-                      child: Padding(
-                        padding: const EdgeInsets.all(2),
-                        child: Icon(Icons.close,
-                            size: compact ? 12 : 14,
-                            color: GexoColors.secondaryText),
-                      ),
-                    ),
-                  ),
-                ],
                 SizedBox(width: compact ? 6 : 10),
                 Flexible(
                   child: FittedBox(
@@ -173,6 +158,23 @@ class TrafficCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                // Last in the row, so it lands in the card's top corner: the
+                // top right in English, the top left in Arabic.
+                if (onClose != null) ...<Widget>[
+                  SizedBox(width: compact ? 4 : 6),
+                  Tooltip(
+                    message: closeLabel,
+                    child: InkWell(
+                      onTap: onClose,
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: Icon(Icons.close,
+                            size: compact ? 11 : 13,
+                            color: GexoColors.secondaryText),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
             SizedBox(height: compact ? 6 : 10),
