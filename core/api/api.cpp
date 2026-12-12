@@ -1,0 +1,968 @@
+/* The C ABI. A thin shell over the pieces in src/common, src/win and src/store:
+ * parse the call, do the work, hand back a JSON string the caller frees with
+ * gexonet_free_string. */
+
+#include "gexonet_core.h"
+
+#ifdef _WIN32
+#include <windows.h>
+#include <shellapi.h>
+#endif
+
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <map>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+#include "common/aggregator.h"
+#include "common/rate_window.h"
+#include "store/db.h"
+#include "common/limits.h"
+#include "win/etw_consumer.h"
+#include "win/desktop_settings.h"
+#include "win/firewall.h"
+#include "win/notify.h"
+#include "win/process_map.h"
+
+
+#ifdef _WIN32
+/* True when this process already holds administrator rights. An unelevated
+ * process cannot open the kernel traffic session, and a meter that reports zero
+ * because it lacks permission is worse than one that says so. */
+bool ProcessIsElevated() {
+  HANDLE token = nullptr;
+  if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return false;
+  TOKEN_ELEVATION elevation;
+  DWORD size = sizeof(elevation);
+  const BOOL ok = GetTokenInformation(token, TokenElevation, &elevation, size, &size);
+  CloseHandle(token);
+  return ok && elevation.TokenIsElevated != 0;
+}
+#endif
+
+#ifdef _WIN32
+/* Runs a program with these arguments, hidden, and returns its exit code (-1 if
+ * it could not start). Used for the logon task, which is the elevated entry
+ * point, so the app can tell "the task is missing" apart from "the task
+ * refused". */
+int RunHiddenAndWait(const std::wstring& exe, const std::wstring& arguments) {
+  std::wstring command = L"\"" + exe + L"\" " + arguments;
+  STARTUPINFOW startup;
+  std::memset(&startup, 0, sizeof(startup));
+  startup.cb = sizeof(startup);
+  startup.dwFlags = STARTF_USESHOWWINDOW;
+  startup.wShowWindow = SW_HIDE;
+  PROCESS_INFORMATION process;
+  std::memset(&process, 0, sizeof(process));
+  std::vector<wchar_t> mutable_command(command.begin(), command.end());
+  mutable_command.push_back(L'\0');
+  if (!CreateProcessW(nullptr, mutable_command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
+                      nullptr, nullptr, &startup, &process)) {
+    return -1;
+  }
+  WaitForSingleObject(process.hProcess, 20000);
+  DWORD code = 1;
+  GetExitCodeProcess(process.hProcess, &code);
+  CloseHandle(process.hProcess);
+  CloseHandle(process.hThread);
+  return static_cast<int>(code);
+}
+
+std::wstring SystemProgram(const wchar_t* name) {
+  wchar_t directory[MAX_PATH] = {0};
+  const UINT length = GetSystemDirectoryW(directory, MAX_PATH);
+  if (length == 0) return std::wstring(name);
+  return std::wstring(directory, length) + L"\\" + name;
+}
+
+constexpr wchar_t kTaskName[] = L"GexoNet measurement service";
+
+bool LogonTaskExists() {
+  return RunHiddenAndWait(SystemProgram(L"schtasks.exe"),
+                          L"/Query /TN \"" + std::wstring(kTaskName) + L"\"") == 0;
+}
+#endif
+
+using gx::Aggregator;
+using gx::AppTotal;
+using gx::Database;
+using gx::Direction;
+using gx::EtwConsumer;
+using gx::EtwStats;
+using gx::MinuteRow;
+using gx::NetEvent;
+using gx::ProcessInfo;
+using gx::RateWindow;
+
+namespace {
+
+std::string JsonEscape(const std::string& in) {
+  std::string out;
+  out.reserve(in.size() + 8);
+  for (unsigned char c : in) {
+    switch (c) {
+      case '"': out += "\\\""; break;
+      case '\\': out += "\\\\"; break;
+      case '\n': out += "\\n"; break;
+      case '\r': out += "\\r"; break;
+      case '\t': out += "\\t"; break;
+      default:
+        if (c < 0x20) {
+          char buf[8];
+          std::snprintf(buf, sizeof(buf), "\\u%04x", c);
+          out += buf;
+        } else {
+          out += static_cast<char>(c);
+        }
+    }
+  }
+  return out;
+}
+
+char* Dup(const std::string& s) {
+  char* p = static_cast<char*>(std::malloc(s.size() + 1));
+  if (!p) return nullptr;
+  std::memcpy(p, s.c_str(), s.size() + 1);
+  return p;
+}
+
+/* Deliberately small: the ABI carries flat objects of integers. A real JSON
+ * parser belongs here once nested requests arrive. */
+int64_t JsonInt(const char* json, const char* key, int64_t fallback) {
+  if (!json) return fallback;
+  const std::string needle = std::string("\"") + key + "\"";
+  const char* at = std::strstr(json, needle.c_str());
+  if (!at) return fallback;
+  at = std::strchr(at + needle.size(), ':');
+  if (!at) return fallback;
+  ++at;
+  while (*at == ' ' || *at == '\t') ++at;
+  char* end = nullptr;
+  const long long value = std::strtoll(at, &end, 10);
+  return end == at ? fallback : static_cast<int64_t>(value);
+}
+
+/* Pulls a string field out of a flat request object. */
+std::string JsonStr(const char* json, const char* key, const std::string& fallback) {
+  if (!json) return fallback;
+  const std::string needle = std::string("\"") + key + "\"";
+  const char* at = std::strstr(json, needle.c_str());
+  if (!at) return fallback;
+  at = std::strchr(at + needle.size(), ':');
+  if (!at) return fallback;
+  ++at;
+  while (*at == ' ' || *at == '\t') ++at;
+  if (*at != '"') return fallback;
+  ++at;
+  std::string out;
+  while (*at && *at != '"') {
+    if (*at == '\\' && at[1]) {
+      ++at;
+      if (*at == 'n') {
+        out += '\n';
+      } else if (*at == 't') {
+        out += '\t';
+      } else {
+        out += *at;
+      }
+    } else {
+      out += *at;
+    }
+    ++at;
+  }
+  return out;
+}
+
+std::string DefaultDbPath() {
+  const char* override = std::getenv("GEXONET_DB_PATH");
+  if (override && *override) return std::string(override);
+#ifdef _WIN32
+  const char* base = std::getenv("LOCALAPPDATA");
+  if (base && *base) return std::string(base) + "\\GexoNet\\gexonet.db";
+  return std::string("gexonet.db");
+#else
+  const char* home = std::getenv("HOME");
+  if (home && *home) return std::string(home) + "/.gexonet/gexonet.db";
+  return std::string("gexonet.db");
+#endif
+}
+
+void EnsureParentDirectory(const std::string& path) {
+  const size_t slash = path.find_last_of("/\\");
+  if (slash == std::string::npos || slash == 0) return;
+#ifdef _WIN32
+  std::string dir = path.substr(0, slash);
+  for (size_t i = 1; i <= dir.size(); ++i) {
+    if (i == dir.size() || dir[i] == '\\' || dir[i] == '/') {
+      const std::string part = dir.substr(0, i);
+      if (!part.empty()) CreateDirectoryA(part.c_str(), nullptr);
+    }
+  }
+#else
+  const std::string dir = path.substr(0, slash);
+  std::string command = "mkdir -p '" + dir + "'";
+  if (std::system(command.c_str()) != 0) {
+    /* The open below reports the real error; this is best effort. */
+  }
+#endif
+}
+
+class Runtime {
+ public:
+  static Runtime& instance() {
+    static Runtime r;
+    return r;
+  }
+
+  int32_t start(GxEventCallback cb, void* user, std::string* error) {
+    std::lock_guard<std::mutex> lock(start_mutex_);
+    if (running_.load()) return 0;
+    if (!ensureDb(error)) return 2;
+
+    cb_ = cb;
+    user_ = user;
+    if (!etw_.start([this](int64_t ts_sec, const NetEvent& e) { onTransfer(ts_sec, e); },
+                    error)) {
+      return 1;
+    }
+    running_.store(true);
+    ticker_ = std::thread([this] { tickLoop(); });
+    return 0;
+  }
+
+  void stop() {
+    std::lock_guard<std::mutex> lock(start_mutex_);
+    if (!running_.exchange(false)) return;
+    etw_.stop();
+    if (ticker_.joinable()) ticker_.join();
+    flushClosedMinutes(nowSeconds());
+  }
+
+  std::string liveSnapshot() {
+    std::lock_guard<std::mutex> lock(data_mutex_);
+    const int64_t now = nowSeconds();
+    const double down = rates_.rate(kAggregateApp, Direction::Down, now, 3);
+    const double up = rates_.rate(kAggregateApp, Direction::Up, now, 3);
+
+    uint32_t top_app = 0;
+    uint64_t top_bytes = 0;
+    const bool has_top = rates_.topApp(now, &top_app, &top_bytes, 10);
+    const EtwStats stats = etw_.stats();
+
+    const std::string top_name =
+        has_top && app_names_.count(top_app) ? app_names_.at(top_app) : std::string();
+    /* The most recent program, and what it is doing right now. */
+    const std::string last_app_name =
+        last_app_id_ != 0 && app_names_.count(last_app_id_) ? app_names_.at(last_app_id_)
+                                                            : std::string();
+    const double last_app_bps =
+        last_app_id_ != 0 ? rates_.rate(last_app_id_, Direction::Down, now, 3) : 0.0;
+    char buf[768];
+    std::snprintf(buf, sizeof(buf),
+                  "{\"down_bps\":%.0f,\"up_bps\":%.0f,\"top_app_id\":%u,"
+                  "\"top_app_name\":\"%s\","
+                  "\"top_app_bps\":%.0f,\"events\":%llu,\"bytes\":%llu,"
+                  "\"lost_events\":%llu,\"decode_failures\":%llu,"
+                  "\"late_events\":%llu,\"late_bytes\":%llu,\"etw_ended\":%s,"
+                  "\"last_app_name\":\"%s\",\"last_app_bps\":%.0f}",
+                  down, up, has_top ? top_app : 0u, JsonEscape(top_name).c_str(),
+                  has_top ? static_cast<double>(top_bytes) / 10.0 : 0.0,
+                  static_cast<unsigned long long>(stats.events),
+                  static_cast<unsigned long long>(stats.bytes),
+                  static_cast<unsigned long long>(stats.lost),
+                  static_cast<unsigned long long>(stats.decode_failures),
+                  static_cast<unsigned long long>(aggregator_.lateEvents()),
+                  static_cast<unsigned long long>(aggregator_.lateBytes()),
+                  stats.ended ? "true" : "false",
+                  JsonEscape(last_app_name).c_str(), last_app_bps);
+    return std::string(buf);
+  }
+
+  std::string dbStats(std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    char buf[512];
+    std::snprintf(buf, sizeof(buf),
+                  "{\"schema_version\":%d,\"minute_rows\":%lld,\"day_rows\":%lld,"
+                  "\"path\":\"%s\"}",
+                  db_.schemaVersion(), static_cast<long long>(db_.rowCount("samples_minute")),
+                  static_cast<long long>(db_.rowCount("samples_day")),
+                  JsonEscape(db_path_).c_str());
+    return std::string(buf);
+  }
+
+  void clearRules(std::string* error) {
+    if (!ensureDb(error)) return;
+    db_.clearRules(error);
+  }
+
+  std::string limitEvents(const char* params, std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    const int64_t limit = JsonInt(params, "limit", 20);
+    std::vector<gx::LimitEventRow> rows;
+    {
+      std::lock_guard<std::mutex> lock(db_mutex_);
+      if (!db_.recentLimitEvents(static_cast<int>(limit), &rows, error)) return std::string();
+    }
+    std::string out = "{\"events\":[";
+    for (size_t i = 0; i < rows.size(); ++i) {
+      char buf[320];
+      std::snprintf(buf, sizeof(buf),
+                    "%s{\"id\":%lld,\"limit_id\":%lld,\"period_start\":%lld,"
+                    "\"bytes_used\":%llu,\"kind\":\"%s\",\"fired_at\":%lld}",
+                    i ? "," : "", static_cast<long long>(rows[i].id),
+                    static_cast<long long>(rows[i].limit_id),
+                    static_cast<long long>(rows[i].period_start),
+                    static_cast<unsigned long long>(rows[i].bytes_used), rows[i].kind.c_str(),
+                    static_cast<long long>(rows[i].fired_at));
+      out += buf;
+    }
+    out += "]}";
+    return out;
+  }
+
+  std::string limitsList(std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    std::vector<gx::LimitRecord> rows;
+    if (!db_.listLimits(&rows, error)) return std::string();
+    std::string out = "{\"limits\":[";
+    for (size_t i = 0; i < rows.size(); ++i) {
+      char buf[320];
+      std::snprintf(buf, sizeof(buf),
+                    "%s{\"id\":%lld,\"scope\":%d,\"app_id\":%lld,\"period\":%d,"
+                    "\"bytes\":%lld,\"warn_percent\":%d,\"on_reach\":%d,"
+                    "\"anchor_day\":%d,\"enabled\":%s}",
+                    i ? "," : "", static_cast<long long>(rows[i].id), rows[i].scope,
+                    static_cast<long long>(rows[i].app_id), rows[i].period,
+                    static_cast<long long>(rows[i].bytes), rows[i].warn_percent,
+                    rows[i].on_reach, rows[i].anchor_day, rows[i].enabled ? "true" : "false");
+      out += buf;
+    }
+    out += "]}";
+    return out;
+  }
+
+  std::string limitsUpsert(const char* params, std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    gx::LimitRecord limit;
+    limit.id = JsonInt(params, "id", 0);
+    limit.scope = static_cast<int>(JsonInt(params, "scope", 0));
+    limit.app_id = JsonInt(params, "app_id", 0);
+    limit.period = static_cast<int>(JsonInt(params, "period", 0));
+    limit.bytes = JsonInt(params, "bytes", 0);
+    limit.warn_percent = static_cast<int>(JsonInt(params, "warn_percent", 80));
+    limit.on_reach = static_cast<int>(JsonInt(params, "on_reach", 1));
+    limit.anchor_day = static_cast<int>(JsonInt(params, "anchor_day", 1));
+    limit.enabled = JsonInt(params, "enabled", 1) != 0;
+    if (limit.bytes <= 0) return std::string("{\"error\":\"a limit needs a byte budget\"}");
+    if (!db_.upsertLimit(&limit, error)) return std::string();
+    char buf[96];
+    std::snprintf(buf, sizeof(buf), "{\"id\":%lld}", static_cast<long long>(limit.id));
+    return std::string(buf);
+  }
+
+  std::string limitsDelete(const char* params, std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    if (!db_.deleteLimit(JsonInt(params, "id", 0), error)) return std::string();
+    return std::string("{\"deleted\":true}");
+  }
+
+  std::string rulesList(std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    std::vector<gx::RuleRecord> rows;
+    if (!db_.listRules(&rows, error)) return std::string();
+    std::string out = "{\"rules\":[";
+    for (size_t i = 0; i < rows.size(); ++i) {
+      char buf[224];
+      std::snprintf(buf, sizeof(buf),
+                    "%s{\"id\":%lld,\"app_id\":%lld,\"direction\":%d,\"action\":%d,"
+                    "\"source\":\"%s\"}",
+                    i ? "," : "", static_cast<long long>(rows[i].id),
+                    static_cast<long long>(rows[i].app_id), rows[i].direction, rows[i].action,
+                    JsonEscape(rows[i].source).c_str());
+      out += buf;
+    }
+    out += "]}";
+    return out;
+  }
+
+  /* Records the intent. Applying it to Windows Firewall happens on the Windows
+   * side in M7; recording first means a revert can always find it again. */
+  std::string rulesSet(const char* params, std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    gx::RuleRecord rule;
+    rule.app_id = JsonInt(params, "app_id", 0);
+    rule.direction = static_cast<int>(JsonInt(params, "direction", 0));
+    rule.action = static_cast<int>(JsonInt(params, "action", 1));
+    rule.source = JsonStr(params, "source", "manual");
+    rule.created_at = nowSeconds();
+    if (rule.app_id <= 0) return std::string("{\"error\":\"a rule needs a program\"}");
+
+    /* Ask Windows first. A switch that says blocked while the program still
+     * talks is worse than a switch that says it could not. */
+    std::string firewall_error;
+    bool applied = false;
+    const std::string program_path = appPath(rule.app_id);
+    if (program_path.empty()) {
+      firewall_error = "the program has no known path";
+    } else {
+      gx::FirewallRuleSpec spec;
+      spec.app_id = rule.app_id;
+      spec.program_path = program_path;
+      spec.outbound = rule.direction == 0;
+      spec.block = rule.action == 1;
+      if (spec.block) {
+        applied = gx::ApplyFirewallRule(spec, &firewall_error);
+      } else {
+        applied = gx::RemoveFirewallRule(rule.app_id, spec.outbound, &firewall_error);
+        if (!applied && !gx::FirewallAvailable()) applied = false;
+      }
+    }
+
+    /* Nothing is recorded unless Windows took it. Recording a refused rule puts
+     * the switch in the blocked position while the program keeps talking, which
+     * is the one thing this screen must never do; and there is nothing to revert
+     * later, because nothing was applied. */
+    if (!applied) {
+      char refused[512];
+      std::snprintf(refused, sizeof(refused), "{\"id\":0,\"applied\":false,\"error\":\"%s\"}",
+                    JsonEscape(firewall_error).c_str());
+      return std::string(refused);
+    }
+    if (!db_.upsertRule(&rule, error)) return std::string();
+    char buf[512];
+    std::snprintf(buf, sizeof(buf), "{\"id\":%lld,\"applied\":true,\"error\":\"\"}",
+                  static_cast<long long>(rule.id));
+    return std::string(buf);
+  }
+
+  /* The path of a program we have already seen. */
+  std::string appPath(int64_t app_id) {
+    if (!db_.isOpen()) return std::string();
+    return db_.appPath(app_id);
+  }
+
+  std::string settingsUpdate(const char* params, std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    const std::string key = JsonStr(params, "key", "");
+    const std::string value = JsonStr(params, "value", "");
+    if (key.empty()) return std::string("{\"error\":\"a setting needs a key\"}");
+    if (!db_.setSetting(key, value, error)) return std::string();
+    return std::string("{\"saved\":true}");
+  }
+
+  std::string settingsGet(const char* params, std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    const std::string key = JsonStr(params, "key", "");
+    std::string value;
+    if (!db_.getSetting(key, &value, error)) return std::string("{\"value\":null}");
+    return "{\"value\":\"" + JsonEscape(value) + "\"}";
+  }
+
+  std::string topApps(const char* params, std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    const int64_t from = JsonInt(params, "from", 0);
+    const int64_t to = JsonInt(params, "to", nowSeconds());
+    const int64_t limit = JsonInt(params, "limit", 20);
+    std::vector<AppTotal> rows;
+    if (!db_.topApps(from, to, static_cast<int>(limit), &rows, error)) return std::string();
+    db_.appNames(&rows, error);
+    std::string out = "{\"apps\":[";
+    for (size_t i = 0; i < rows.size(); ++i) {
+      char buf[256];
+      std::snprintf(buf, sizeof(buf), "%s{\"app_id\":%u,\"bytes\":%llu,\"name\":\"%s\"}",
+                    i ? "," : "", rows[i].app_id,
+                    static_cast<unsigned long long>(rows[i].bytes),
+                    JsonEscape(rows[i].name).c_str());
+      out += buf;
+    }
+    out += "]}";
+    return out;
+  }
+
+  std::string series(const char* params, std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    const int64_t app_id = JsonInt(params, "app_id", 0);
+    const int64_t from = JsonInt(params, "from", 0);
+    const int64_t to = JsonInt(params, "to", nowSeconds());
+    const int64_t granularity = JsonInt(params, "granularity", 3600);
+    std::vector<MinuteRow> rows;
+    if (!db_.appSeries(static_cast<uint32_t>(app_id), from, to, granularity, &rows, error)) {
+      return std::string();
+    }
+    std::string out = "{\"points\":[";
+    for (size_t i = 0; i < rows.size(); ++i) {
+      char buf[160];
+      std::snprintf(buf, sizeof(buf), "%s{\"ts\":%lld,\"dir\":%d,\"bytes\":%llu}",
+                    i ? "," : "", static_cast<long long>(rows[i].ts_minute),
+                    static_cast<int>(rows[i].dir),
+                    static_cast<unsigned long long>(rows[i].bytes));
+      out += buf;
+    }
+    out += "]}";
+    return out;
+  }
+
+  /* Which program spent the bytes, hour by hour. The ranking is asked first,
+   * because the answer is the top few programs, not every program ever seen,
+   * and then one series per program at the same hour boundaries the 24-hour
+   * chart uses, so the two can be read against each other. */
+  std::string appHours(const char* params, std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    const int64_t from = JsonInt(params, "from", 0);
+    const int64_t to = JsonInt(params, "to", nowSeconds());
+    const int64_t limit = JsonInt(params, "limit", 5);
+    const int64_t granularity = JsonInt(params, "granularity", 3600);
+    std::vector<AppTotal> tops;
+    if (!db_.topApps(from, to, static_cast<int>(limit), &tops, error)) return std::string();
+    db_.appNames(&tops, error);
+    std::string out = "{\"apps\":[";
+    for (size_t i = 0; i < tops.size(); ++i) {
+      std::vector<MinuteRow> rows;
+      if (!db_.appSeries(tops[i].app_id, from, to, granularity, &rows, error)) {
+        return std::string();
+      }
+      /* Sent and received are one number here: he asks what a program used. */
+      std::vector<std::pair<int64_t, uint64_t> > buckets;
+      for (size_t r = 0; r < rows.size(); ++r) {
+        if (!buckets.empty() && buckets.back().first == rows[r].ts_minute) {
+          buckets.back().second += rows[r].bytes;
+        } else {
+          buckets.push_back(std::make_pair(rows[r].ts_minute, rows[r].bytes));
+        }
+      }
+      char head[320];
+      std::snprintf(head, sizeof(head),
+                    "%s{\"app_id\":%u,\"name\":\"%s\",\"bytes\":%llu,\"points\":[",
+                    i ? "," : "", tops[i].app_id, JsonEscape(tops[i].name).c_str(),
+                    static_cast<unsigned long long>(tops[i].bytes));
+      out += head;
+      for (size_t b = 0; b < buckets.size(); ++b) {
+        char buf[128];
+        std::snprintf(buf, sizeof(buf), "%s{\"ts\":%lld,\"bytes\":%llu}", b ? "," : "",
+                      static_cast<long long>(buckets[b].first),
+                      static_cast<unsigned long long>(buckets[b].second));
+        out += buf;
+      }
+      out += "]}";
+    }
+    out += "]}";
+    return out;
+  }
+
+ private:
+  static constexpr uint32_t kAggregateApp = 0;
+
+  /* Seconds to add to UTC to get local time, so a daily budget resets at the
+   * user's midnight rather than at UTC midnight. */
+  static int64_t localOffsetSeconds() {
+    const std::time_t now = std::time(nullptr);
+    std::tm local{};
+    std::tm utc{};
+#ifdef _WIN32
+    localtime_s(&local, &now);
+    gmtime_s(&utc, &now);
+#else
+    localtime_r(&now, &local);
+    gmtime_r(&now, &utc);
+#endif
+    return static_cast<int64_t>(std::mktime(&local) - std::mktime(&utc));
+  }
+
+  static int64_t nowSeconds() {
+    return static_cast<int64_t>(std::chrono::duration_cast<std::chrono::seconds>(
+                                    std::chrono::system_clock::now().time_since_epoch())
+                                    .count());
+  }
+
+  bool ensureDb(std::string* error) {
+    std::lock_guard<std::mutex> lock(db_mutex_);
+    if (db_.isOpen()) return true;
+    db_path_ = DefaultDbPath();
+    EnsureParentDirectory(db_path_);
+    if (!db_.open(db_path_, error)) return false;
+    if (!db_.migrate(error)) return false;
+    return true;
+  }
+
+  void onTransfer(int64_t ts_sec, const NetEvent& e) {
+    std::lock_guard<std::mutex> lock(data_mutex_);
+    /* A process can be gone before the first lookup, so retry while it sends. */
+    if (apps_.find(e.pid) == apps_.end() && name_attempts_[e.pid] < 8) {
+      ++name_attempts_[e.pid];
+      ProcessInfo info;
+      if (gx::queryProcess(e.pid, &info)) {
+        apps_.emplace(e.pid, info);
+        /* One row per program, so history survives the process exiting. */
+        gx::AppRecord record;
+        record.exe_path = info.image_path;
+        record.display_name = info.display_name;
+        record.company = info.company;
+        record.package_id = info.package_id;
+        record.first_seen = ts_sec;
+        std::lock_guard<std::mutex> db_lock(db_mutex_);
+        if (db_.isOpen() && db_.upsertApp(&record, nullptr)) {
+          pid_app_[e.pid] = static_cast<uint32_t>(record.id);
+          app_names_[static_cast<uint32_t>(record.id)] = info.display_name;
+        }
+      }
+    }
+    const uint32_t app_id = pid_app_.count(e.pid) ? pid_app_[e.pid] : 0;
+    /* The last program to move bytes, which is what the rectangle shows: he
+     * asked for the most recent one, not the biggest of the day. */
+    if (app_id != 0) {
+      last_app_id_ = app_id;
+      last_app_ts_ = ts_sec;
+    }
+    /* Provisional app identity is the pid until the app table is fed from the
+     * process map; every byte is also counted in the machine aggregate. */
+    aggregator_.add(ts_sec, app_id, e.dir, e.size);
+    aggregator_.add(ts_sec, kAggregateApp, e.dir, e.size);
+    rates_.add(ts_sec, app_id, e.dir, e.size);
+    rates_.add(ts_sec, kAggregateApp, e.dir, e.size);
+  }
+
+  void flushClosedMinutes(int64_t now) {
+    std::vector<MinuteRow> rows;
+    {
+      std::lock_guard<std::mutex> lock(data_mutex_);
+      rows = aggregator_.drainClosed(now);
+      rates_.prune(now, 300);
+    }
+    if (rows.empty()) return;
+    std::string error;
+    {
+      std::lock_guard<std::mutex> lock(db_mutex_);
+      if (!db_.isOpen()) return;
+      if (!db_.writeMinuteRows(rows, &error)) return;
+    }
+    /* Rollups cover the last two hours each flush, so a late minute is still
+     * folded in and a rebuild is always cheap. */
+    std::lock_guard<std::mutex> lock(db_mutex_);
+    if (db_.isOpen()) db_.rebuildRollups(now - 7200, now + 60, 0, &error);
+  }
+
+  /* Runs every enabled budget against the period's bytes. A warn fires once per
+   * period and so does a reached, which is why the state is kept here. A limit
+   * set to block applies the firewall rule for that one program when it is
+   * reached, and records whether Windows accepted it. */
+  void evaluateLimits(int64_t now) {
+    std::vector<gx::LimitRecord> limits;
+    std::string error;
+    {
+      std::lock_guard<std::mutex> lock(db_mutex_);
+      if (!db_.isOpen()) return;
+      if (!db_.listLimits(&limits, &error)) return;
+    }
+    const int64_t now_local = now + localOffsetSeconds();
+    for (const gx::LimitRecord& record : limits) {
+      if (!record.enabled) continue;
+      gx::LimitRule rule;
+      rule.id = record.id;
+      rule.scope = record.scope == 1 ? gx::LimitScope::App : gx::LimitScope::Total;
+      rule.app_id = static_cast<uint32_t>(record.app_id);
+      rule.period = record.period == 1 ? gx::LimitPeriod::Month : gx::LimitPeriod::Day;
+      rule.bytes = static_cast<uint64_t>(record.bytes);
+      rule.warn_percent = record.warn_percent;
+      rule.on_reach = record.on_reach == 2   ? gx::LimitAction::Block
+                      : record.on_reach == 1 ? gx::LimitAction::Alert
+                                             : gx::LimitAction::None;
+      rule.anchor_day = record.anchor_day;
+      rule.enabled = record.enabled;
+
+      const int64_t period_start =
+          gx::LimitEvaluator::periodStart(rule.period, now_local, rule.anchor_day);
+      const int64_t from = period_start - localOffsetSeconds();
+      uint64_t used = 0;
+      {
+        std::lock_guard<std::mutex> lock(db_mutex_);
+        if (!db_.isOpen()) return;
+        if (rule.scope == gx::LimitScope::App) {
+          std::vector<gx::MinuteRow> rows;
+          if (db_.appSeries(rule.app_id, from, now + 60, now - from + 60, &rows, &error)) {
+            for (const gx::MinuteRow& row : rows) used += row.bytes;
+          }
+        } else {
+          used = db_.totalBytes(from, now + 60);
+        }
+      }
+
+      gx::LimitState& state = limit_states_[rule.id];
+      if (state.period_start != period_start) {
+        state = gx::LimitState();
+        state.period_start = period_start;
+      }
+      const gx::LimitVerdict verdict = gx::LimitEvaluator::evaluate(rule, used, &state, now_local);
+      if (verdict == gx::LimitVerdict::Ok) continue;
+
+      const char* kind = verdict == gx::LimitVerdict::Warn ? "warn" : "reached";
+      {
+        std::lock_guard<std::mutex> lock(db_mutex_);
+        if (!db_.isOpen()) return;
+        db_.insertLimitEvent(rule.id, period_start, used, kind, now, &error);
+      }
+      if (verdict != gx::LimitVerdict::Reached || rule.on_reach != gx::LimitAction::Block) continue;
+
+      /* Blocking is the promise the budget makes, so it is applied here and the
+       * result is written down: "blocked" only when Windows took the rule. */
+      std::string app_path;
+      {
+        std::lock_guard<std::mutex> lock(db_mutex_);
+        if (db_.isOpen()) app_path = db_.appPath(static_cast<int64_t>(rule.app_id));
+      }
+      bool applied = false;
+      std::string block_error = "no program path for this limit";
+      if (!app_path.empty()) {
+        gx::FirewallRuleSpec spec;
+        spec.app_id = rule.app_id;
+        spec.program_path = app_path;
+        spec.outbound = true;
+        spec.block = true;
+        applied = gx::ApplyFirewallRule(spec, &block_error);
+      }
+      std::lock_guard<std::mutex> lock(db_mutex_);
+      if (!db_.isOpen()) return;
+      db_.insertLimitEvent(rule.id, period_start, used, applied ? "blocked" : "block_failed",
+                           now, &error);
+    }
+  }
+
+  void tickLoop() {
+    int tick = 0;
+    while (running_.load()) {
+      std::this_thread::sleep_for(std::chrono::seconds(1));
+      if (!running_.load()) break;
+      const int64_t now = nowSeconds();
+      {
+        std::lock_guard<std::mutex> lock(data_mutex_);
+        rates_.prune(now, 300);
+      }
+      if (cb_) {
+        const std::string payload = liveSnapshot();
+        cb_("tick", payload.c_str(), user_);
+      }
+      if (++tick % 5 == 0) {
+        flushClosedMinutes(now);
+        /* Budgets are checked on the same cadence as the flush, against what
+         * has actually been written, so a warn or a block follows real bytes
+         * rather than an in-memory guess. */
+        evaluateLimits(now);
+      }
+    }
+  }
+
+  mutable std::mutex start_mutex_;
+  mutable std::mutex data_mutex_;
+  mutable std::mutex db_mutex_;
+  std::atomic<bool> running_{false};
+  EtwConsumer etw_;
+  Aggregator aggregator_;
+  RateWindow rates_{60};
+  Database db_;
+  std::string db_path_;
+  std::map<uint32_t, uint32_t> pid_app_;      /* pid to app row */
+  std::map<uint32_t, std::string> app_names_;
+  /* Guarded by data_mutex_ like the rest of the live state. */
+  uint32_t last_app_id_ = 0;
+  int64_t last_app_ts_ = 0; /* app row to display name */
+  std::map<uint32_t, ProcessInfo> apps_;
+  std::map<uint32_t, int> name_attempts_;
+  std::map<int64_t, gx::LimitState> limit_states_;
+  std::thread ticker_;
+  GxEventCallback cb_ = nullptr;
+  void* user_ = nullptr;
+};
+
+std::string NotImplemented(const char* method) {
+  return std::string("{\"error\":\"not_implemented\",\"method\":\"") + JsonEscape(method) +
+         "\"}";
+}
+
+}  // namespace
+
+extern "C" {
+
+uint32_t gexonet_abi_version(void) { return GEXONET_ABI_VERSION; }
+
+int32_t gexonet_start(const char* config_json, GxEventCallback cb, void* user,
+                      char** error_json) {
+  (void)config_json;
+  std::string error;
+  const int32_t rc = Runtime::instance().start(cb, user, &error);
+  if (rc != 0 && error_json) {
+    *error_json = Dup("{\"error\":\"" + JsonEscape(error) + "\"}");
+  }
+  return rc;
+}
+
+void gexonet_stop(void) { Runtime::instance().stop(); }
+
+char* gexonet_request(const char* method, const char* params_json) {
+  if (!method) return nullptr;
+  const std::string m(method);
+  std::string error;
+  const auto reply = [](const std::string& json, const std::string& err) {
+    return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(err) + "\"}" : json);
+  };
+  if (m == "limits.upsert") return reply(Runtime::instance().limitsUpsert(params_json, &error), error);
+  if (m == "limits.delete") return reply(Runtime::instance().limitsDelete(params_json, &error), error);
+  if (m == "rules.set") return reply(Runtime::instance().rulesSet(params_json, &error), error);
+  if (m == "rules.clear" || m == "firewall.revert_all") {
+    std::string err;
+    const bool removed = gx::RemoveAllGexoNetRules(&err);
+    Runtime::instance().clearRules(&err);
+    return Dup(removed ? "{\"cleared\":true,\"applied\":true}"
+                       : "{\"cleared\":true,\"applied\":false,\"error\":\"" +
+                             JsonEscape(err) + "\"}");
+  }
+  if (m == "settings.update") return reply(Runtime::instance().settingsUpdate(params_json, &error), error);
+  if (m == "widget.settings.set") {
+    gx::DesktopSettings settings;
+    std::string read_error;
+    gx::LoadDesktopSettings(&settings, &read_error);
+    settings.always_on_top = JsonInt(params_json, "always_on_top", settings.always_on_top ? 1 : 0) != 0;
+    settings.on_desktop = JsonInt(params_json, "on_desktop", settings.on_desktop ? 1 : 0) != 0;
+    settings.click_through = JsonInt(params_json, "click_through", settings.click_through ? 1 : 0) != 0;
+    settings.hide_on_fullscreen =
+        JsonInt(params_json, "hide_on_fullscreen", settings.hide_on_fullscreen ? 1 : 0) != 0;
+    settings.stay_after_exit =
+        JsonInt(params_json, "stay_after_exit", settings.stay_after_exit ? 1 : 0) != 0;
+    std::string why;
+    if (!gx::SaveDesktopSettings(settings, &why)) {
+      return Dup("{\"saved\":false,\"error\":\"" + JsonEscape(why) + "\"}");
+    }
+    return Dup("{\"saved\":true}");
+  }
+  if (m == "app.notify") {
+    const std::string title = JsonStr(params_json, "title", "GexoNet");
+    const std::string body = JsonStr(params_json, "body", "");
+    std::string why;
+    const bool shown = gx::ShowNotification(title, body, &why);
+    return Dup(shown ? "{\"shown\":true}"
+                     : "{\"shown\":false,\"error\":\"" + JsonEscape(why) + "\"}");
+  }
+  if (m == "app.show_dashboard") {
+#ifdef _WIN32
+    /* The rectangle is its own process and the dashboard may be closed to
+     * nothing: raising it is what launching the app again does, so do exactly
+     * that - show the running window, or start one if there is none. */
+    /* He pressed "show all" on the rectangle, which is about the list of
+     * programs, not about whatever screen the window was last left on. */
+    db_.setSetting("requested_screen", "usage", nullptr);
+    if (HWND existing = ::FindWindowW(nullptr, L"gexonet")) {
+      ::ShowWindow(existing, SW_SHOW);
+      ::SetForegroundWindow(existing);
+      return Dup("{\"shown\":true,\"via\":\"existing window\"}");
+    }
+    wchar_t self[MAX_PATH] = {0};
+    if (GetModuleFileNameW(nullptr, self, MAX_PATH) > 0) {
+      const HINSTANCE started =
+          ShellExecuteW(nullptr, L"open", self, nullptr, nullptr, SW_SHOWNORMAL);
+      if (reinterpret_cast<INT_PTR>(started) > 32) {
+        return Dup("{\"shown\":true,\"via\":\"started\"}");
+      }
+    }
+    return Dup("{\"shown\":false,\"error\":\"no dashboard window and Windows would not "
+               "start one\"}");
+#else
+    return Dup("{\"shown\":false,\"error\":\"only Windows has a dashboard window\"}");
+#endif
+  }
+  if (m == "app.relaunch_elevated") {
+#ifdef _WIN32
+    /* Two routes, in order: ask the logon task, which starts an elevated copy
+     * with no prompt; or, when the task is missing, ask Windows for elevation
+     * directly. Either way the caller closes the unelevated window. */
+    const std::wstring schtasks = SystemProgram(L"schtasks.exe");
+    if (LogonTaskExists() &&
+        RunHiddenAndWait(schtasks, L"/Run /TN \"" + std::wstring(kTaskName) + L"\"") == 0) {
+      return Dup("{\"started\":true,\"via\":\"task\"}");
+    }
+    wchar_t self[MAX_PATH] = {0};
+    if (GetModuleFileNameW(nullptr, self, MAX_PATH) > 0) {
+      const HINSTANCE started =
+          ShellExecuteW(nullptr, L"runas", self, nullptr, nullptr, SW_SHOWNORMAL);
+      if (reinterpret_cast<INT_PTR>(started) > 32) {
+        return Dup("{\"started\":true,\"via\":\"elevation prompt\"}");
+      }
+    }
+    return Dup("{\"started\":false,\"error\":\"the logon task is missing and Windows did "
+               "not allow an elevated start\"}");
+#else
+    return Dup("{\"started\":false,\"error\":\"only Windows has a logon task\"}");
+#endif
+  }
+  return Dup(NotImplemented(method));
+}
+
+char* gexonet_query(const char* method, const char* params_json) {
+  if (!method) return nullptr;
+  const std::string m(method);
+  std::string error;
+  if (m == "widget.settings") {
+    gx::DesktopSettings settings;
+    std::string why;
+    if (!gx::LoadDesktopSettings(&settings, &why)) {
+      return Dup("{\"error\":\"" + JsonEscape(why) + "\"}");
+    }
+    return Dup(std::string("{\"always_on_top\":") + (settings.always_on_top ? "true" : "false") +
+               ",\"on_desktop\":" + (settings.on_desktop ? "true" : "false") +
+               ",\"click_through\":" + (settings.click_through ? "true" : "false") +
+               ",\"hide_on_fullscreen\":" + (settings.hide_on_fullscreen ? "true" : "false") +
+               "}");
+  }
+  if (m == "app.status") {
+#ifdef _WIN32
+    const std::string elevated = ProcessIsElevated() ? "true" : "false";
+    const std::string task = LogonTaskExists() ? "true" : "false";
+    return Dup("{\"elevated\":" + elevated + ",\"task\":" + task + "}");
+#else
+    return Dup("{\"elevated\":true,\"task\":true}");
+#endif
+  }
+  if (m == "snapshot.live") return Dup(Runtime::instance().liveSnapshot());
+  if (m == "db.stats") {
+    const std::string json = Runtime::instance().dbStats(&error);
+    return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
+  }
+  if (m == "history.top_apps") {
+    const std::string json = Runtime::instance().topApps(params_json, &error);
+    return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
+  }
+  if (m == "limits.events") {
+    const std::string json = Runtime::instance().limitEvents(params_json, &error);
+    return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
+  }
+  if (m == "limits.list") {
+    const std::string json = Runtime::instance().limitsList(&error);
+    return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
+  }
+  if (m == "rules.list") {
+    const std::string json = Runtime::instance().rulesList(&error);
+    return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
+  }
+  if (m == "settings.get") {
+    const std::string json = Runtime::instance().settingsGet(params_json, &error);
+    return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
+  }
+  if (m == "history.by_app_hour") {
+    const std::string json = Runtime::instance().appHours(params_json, &error);
+    return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
+  }
+  if (m == "history.series") {
+    const std::string json = Runtime::instance().series(params_json, &error);
+    return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
+  }
+  return Dup(NotImplemented(method));
+}
+
+void gexonet_free_string(char* s) { std::free(s); }
+
+}  // extern "C"

@@ -112,6 +112,13 @@ class _HomeShellState extends State<HomeShell> {
       listenable: widget.state,
       builder: (BuildContext context, Widget? _) {
         final AppLocalizations l10n = AppLocalizations.of(context)!;
+        /* The rectangle's "show all" asks for the usage list. Honour it in the
+         * build rather than in a listener, so the window cannot paint the old
+         * screen and then jump. */
+        if (widget.state.requestedScreen == 'usage' && _index != 0) {
+          _index = 0;
+          widget.state.requestedScreen = null;
+        }
         return Scaffold(
         body: Row(
           children: <Widget>[

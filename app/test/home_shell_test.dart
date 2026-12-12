@@ -10,6 +10,7 @@ import 'package:gexonet/widgets/traffic_columns.dart';
 import 'support/fake_core.dart';
 
 void main() {
+  requestedScreenTests();
   stayAfterExitTests();
   Future<void> pumpShell(WidgetTester tester, FakeCore core) async {
     final AppState state = AppState(core);
@@ -412,6 +413,41 @@ void stayAfterExitTests() {
     // And the description says what the choice does not change, so the two
     // exits cannot be confused.
     expect(find.textContaining('Quit is how you stop them'), findsOneWidget);
+    state.dispose();
+  });
+}
+
+// "Show all" on the rectangle asks for the usage list, not for whatever screen
+// the window was last left on.
+
+// "Show all" on the rectangle asks for the usage list, not for whatever screen
+// the window was last left on.
+
+void requestedScreenTests() {
+  testWidgets('a request for the usage list moves the window there',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.refresh();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+
+    int? selected() =>
+        tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex;
+
+    // Go somewhere else first, so the jump is visible.
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    expect(selected(), isNot(0));
+
+    // The way it really arrives: the rectangle's show all writes it, and the
+    // window's next refresh reads it.
+    core.settings['requested_screen'] = 'usage';
+    await state.refresh();
+    await tester.pumpAndSettle();
+    expect(selected(), 0, reason: 'show all asks for the usage list');
+    expect(state.requestedScreen, isNull, reason: 'and the request is consumed');
     state.dispose();
   });
 }
