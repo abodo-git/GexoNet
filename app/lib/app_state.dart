@@ -34,6 +34,7 @@ class AppState extends ChangeNotifier {
   List<TrafficBucket> last24Hours = const <TrafficBucket>[];
   List<TrafficBucket> last7Days = const <TrafficBucket>[];
   int yesterdayBytes = 0;
+  List<AppUsage> yesterdayApps = const <AppUsage>[];
   /// Why the meter could not start, as a key the window translates. The raw
   /// text from the core never reaches the screen; it goes to the log.
   String? errorKey;
@@ -240,8 +241,12 @@ class AppState extends ChangeNotifier {
           <String, Object?>{'from': dayStartSeconds - 86400, 'to': dayStartSeconds, 'limit': 100});
       final List<dynamic> yesterdayRows =
           (yesterday['apps'] as List<dynamic>?) ?? <dynamic>[];
-      yesterdayBytes = yesterdayRows.fold<int>(0,
-          (int sum, dynamic e) => sum + ((e as Map<String, dynamic>)['bytes'] as int? ?? 0));
+      yesterdayApps = yesterdayRows
+          .map((dynamic e) => AppUsage.fromJson(e as Map<String, dynamic>))
+          .where((AppUsage a) => a.bytes > 0)
+          .toList(growable: false);
+      yesterdayBytes =
+          yesterdayApps.fold<int>(0, (int sum, AppUsage a) => sum + a.bytes);
 
       final Map<String, dynamic> limitJson = await core.query('limits.list');
       limits = ((limitJson['limits'] as List<dynamic>?) ?? <dynamic>[])

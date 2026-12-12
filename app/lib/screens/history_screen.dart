@@ -1,22 +1,48 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../app_state.dart';
+import '../chart/minute_buckets.dart';
+import '../core/models.dart';
 import '../format/units.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/gexo_colors.dart';
-import '../widgets/traffic_columns.dart';
+import '../widgets/traffic_chart.dart';
 
 /// How much was used yesterday, over the last day and over the week, and on
-/// what. A history nobody can look at is the same as no history.
+/// what. Every chart carries a scale and ticks, because a column nobody can
+/// read is a decoration.
 class HistoryScreen extends StatelessWidget {
   const HistoryScreen({super.key, required this.state});
 
   final AppState state;
 
+  /// Four ticks across twenty-four hours, and one per day for the week.
+  List<String> _hourTicks(List<TrafficBucket> buckets, String locale) {
+    final DateFormat format = DateFormat.H(locale);
+    return <String>[
+      for (int i = 0; i < buckets.length; ++i)
+        if (i % 6 == 0)
+          format.format(
+              DateTime.fromMillisecondsSinceEpoch(buckets[i].startSecond * 1000))
+        else
+          '',
+    ];
+  }
+
+  List<String> _dayTicks(List<TrafficBucket> buckets, String locale) {
+    final DateFormat format = DateFormat.E(locale);
+    return <String>[
+      for (final TrafficBucket bucket in buckets)
+        format.format(DateTime.fromMillisecondsSinceEpoch(bucket.startSecond * 1000)),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool rtl = l10n.localeName == 'ar';
+    final String locale = l10n.localeName;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -26,27 +52,58 @@ class HistoryScreen extends StatelessWidget {
                 .textTheme
                 .titleMedium
                 ?.copyWith(color: GexoColors.primaryText)),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         Text(l10n.totalYesterday(formatBytes(state.yesterdayBytes).toString()),
-            style: const TextStyle(color: GexoColors.primaryText)),
+            style: const TextStyle(color: GexoColors.primaryText, fontSize: 18)),
         const SizedBox(height: 16),
         Text(l10n.last24Hours,
             style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
-        const SizedBox(height: 4),
-        SizedBox(
-          height: 72,
-          width: double.infinity,
-          child: TrafficColumns(buckets: state.last24Hours, rtl: rtl),
+        const SizedBox(height: 6),
+        TrafficChart(
+          buckets: state.last24Hours,
+          tickLabels: _hourTicks(state.last24Hours, locale),
+          downLabel: l10n.liveDown,
+          upLabel: l10n.liveUp,
+          rtl: rtl,
+          height: 150,
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
         Text(l10n.last7Days,
             style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
-        const SizedBox(height: 4),
-        SizedBox(
-          height: 72,
-          width: double.infinity,
-          child: TrafficColumns(buckets: state.last7Days, rtl: rtl),
+        const SizedBox(height: 6),
+        TrafficChart(
+          buckets: state.last7Days,
+          tickLabels: _dayTicks(state.last7Days, locale),
+          downLabel: l10n.liveDown,
+          upLabel: l10n.liveUp,
+          rtl: rtl,
+          height: 150,
         ),
+        const SizedBox(height: 24),
+        Text(l10n.yesterday,
+            style: Theme.of(context)
+                .textTheme
+                .titleSmall
+                ?.copyWith(color: GexoColors.primaryText)),
+        const SizedBox(height: 8),
+        if (state.yesterdayApps.isEmpty)
+          Text(l10n.noData,
+              style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12))
+        else
+          ...state.yesterdayApps.take(8).map((AppUsage app) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(app.name,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: GexoColors.primaryText)),
+                    ),
+                    Text(formatBytes(app.bytes).toString(),
+                        style: const TextStyle(color: GexoColors.secondaryText)),
+                  ],
+                ),
+              )),
       ],
     );
   }
