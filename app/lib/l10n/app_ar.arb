@@ -80,5 +80,6 @@
   "historyFailed": "تعذّرت قراءة الأرقام الآن. ما تراه هو آخر قراءة ناجحة.",
   "settingsFailed": "تعذّر حفظ هذا الإعداد.",
   "ruleRefused": "لم يقبل Windows التغيير، لذا لم يُحجب البرنامج. التفاصيل في gexonet.log.",
-  "measurementStopped": "توقف القياس: أغلق Windows الجلسة التي يقرأ منها GexoNet. أعد تشغيل GexoNet للقياس مرة أخرى."
+  "measurementStopped": "توقف القياس: أغلق Windows الجلسة التي يقرأ منها GexoNet. أعد تشغيل GexoNet للقياس مرة أخرى.",
+  "showAll": "عرض الكل"
 }

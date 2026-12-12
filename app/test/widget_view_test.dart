@@ -11,6 +11,7 @@ import 'package:gexonet/widget_view.dart';
 import 'support/fake_core.dart';
 
 void main() {
+  rectangleIsTheCardTests();
   staleCardTests();
   Future<void> pumpWidgetCard(WidgetTester tester, FakeCore core) async {
     await tester.pumpWidget(
@@ -161,5 +162,52 @@ void staleCardTests() {
           reason: 'an old figure shown as the current speed is a lie');
       expect(find.text('—'), findsWidgets);
     });
+  });
+}
+
+/// The rectangle is the card, not the dashboard squeezed into a small window.
+void rectangleIsTheCardTests() {
+  testWidgets('the rectangle builds the card and no dashboard shell',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    core.settings['locale'] = 'ar';
+    // What the native side passes to Dart for the rectangle's own process.
+    await tester.pumpWidget(const SizedBox.shrink());
+    final Widget rectangle = WidgetApp(core: core);
+    await tester.pumpWidget(rectangle);
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // The card, and none of the window's furniture: he asked for the rectangle
+    // to carry no tabs, and the rail was reaching it because the flag that says
+    // "this is the rectangle" never got to Dart.
+    expect(find.byType(WidgetCard), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing,
+        reason: 'the dashboard rail has no business inside the rectangle');
+    expect(find.text('Limits'), findsNothing);
+    expect(find.text('Access'), findsNothing);
+  });
+
+  testWidgets('tapping the program line opens the window', (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 1000000,
+      'up_bps': 100000,
+      'top_app_bps': 500000,
+      'events': 10,
+      'bytes': 1000000,
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
+      'top_name': 'chrome.exe',
+    });
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: WidgetCard(core: core),
+    ));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Show all'), findsOneWidget);
+    await tester.tap(find.text('Show all'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(core.requests, contains('app.show_dashboard'),
+        reason: 'the way into the window has to actually call it');
   });
 }

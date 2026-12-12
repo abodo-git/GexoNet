@@ -78,6 +78,7 @@ class _WidgetCardState extends State<WidgetCard> {
     super.dispose();
   }
 
+
   Future<void> _read() async {
     try {
       final Map<String, dynamic> live =
@@ -157,6 +158,16 @@ class _WidgetCardState extends State<WidgetCard> {
     }
   }
 
+  /// The way from the rectangle into the window he sets things up in.
+  Future<void> _openDashboard() async {
+    try {
+      await widget.core.request('app.show_dashboard');
+    } catch (_) {
+      // Nothing to say here: the rectangle is not the place for an error about
+      // the window it could not open.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool rtl = _locale == 'ar';
@@ -194,6 +205,8 @@ class _WidgetCardState extends State<WidgetCard> {
           // older means it stopped, and the numbers are then history.
           stale: _publishedAt == null ||
               DateTime.now().difference(_publishedAt!) > const Duration(seconds: 5),
+          showAllLabel: l10n?.showAll ?? '',
+          onShowAll: _openDashboard,
               ),
             ),
           ],

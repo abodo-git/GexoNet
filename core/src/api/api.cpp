@@ -829,6 +829,30 @@ char* gexonet_request(const char* method, const char* params_json) {
     return Dup(shown ? "{\"shown\":true}"
                      : "{\"shown\":false,\"error\":\"" + JsonEscape(why) + "\"}");
   }
+  if (m == "app.show_dashboard") {
+#ifdef _WIN32
+    /* The rectangle is its own process and the dashboard may be closed to
+     * nothing: raising it is what launching the app again does, so do exactly
+     * that - show the running window, or start one if there is none. */
+    if (HWND existing = ::FindWindowW(nullptr, L"gexonet")) {
+      ::ShowWindow(existing, SW_SHOW);
+      ::SetForegroundWindow(existing);
+      return Dup("{\"shown\":true,\"via\":\"existing window\"}");
+    }
+    wchar_t self[MAX_PATH] = {0};
+    if (GetModuleFileNameW(nullptr, self, MAX_PATH) > 0) {
+      const HINSTANCE started =
+          ShellExecuteW(nullptr, L"open", self, nullptr, nullptr, SW_SHOWNORMAL);
+      if (reinterpret_cast<INT_PTR>(started) > 32) {
+        return Dup("{\"shown\":true,\"via\":\"started\"}");
+      }
+    }
+    return Dup("{\"shown\":false,\"error\":\"no dashboard window and Windows would not "
+               "start one\"}");
+#else
+    return Dup("{\"shown\":false,\"error\":\"only Windows has a dashboard window\"}");
+#endif
+  }
   if (m == "app.relaunch_elevated") {
 #ifdef _WIN32
     /* Two routes, in order: ask the logon task, which starts an elevated copy
