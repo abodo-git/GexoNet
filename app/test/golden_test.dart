@@ -202,7 +202,11 @@ void main() {
       'top_app_bps': 18400000,
       'events': 1200,
       'bytes': 3000000000,
-      'ts': 1700000000,
+      // The rectangle treats an old publication as history and shows a dash, so
+      // this golden is of the live case and the publication has to be live. It
+      // is set in the future rather than at now, so the image does not depend on
+      // when the test runs.
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
       'top_name': 'chrome.exe',
     });
     await tester.pumpWidget(MaterialApp(
