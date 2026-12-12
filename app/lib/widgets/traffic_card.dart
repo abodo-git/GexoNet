@@ -23,6 +23,8 @@ class TrafficCard extends StatelessWidget {
     this.compact = false,
     this.totalLabel = '',
     this.peakLabel = '',
+    this.downLabel = '',
+    this.upLabel = '',
   });
 
   final List<TrafficBucket> buckets;
@@ -34,6 +36,11 @@ class TrafficCard extends StatelessWidget {
   /// information, and the card is too small to guess from context.
   final String totalLabel;
   final String peakLabel;
+
+  /// Which number is which. Colour alone cannot carry that: two figures with
+  /// no words are two figures.
+  final String downLabel;
+  final String upLabel;
   final bool compact;
 
   @override
@@ -77,7 +84,7 @@ class TrafficCard extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerStart,
-                    child: _live(down, GexoColors.down, compact),
+                    child: _live(down, GexoColors.down, compact, downLabel),
                   ),
                 ),
                 SizedBox(width: compact ? 6 : 10),
@@ -85,7 +92,7 @@ class TrafficCard extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerStart,
-                    child: _live(up, GexoColors.up, compact),
+                    child: _live(up, GexoColors.up, compact, upLabel),
                   ),
                 ),
                 SizedBox(width: compact ? 6 : 10),
@@ -166,12 +173,16 @@ class TrafficCard extends StatelessWidget {
     );
   }
 
-  Widget _live(Formatted value, Color colour, bool compact) {
+  Widget _live(Formatted value, Color colour, bool compact, String label) {
     // A value and its unit are one Latin run: it reads number then unit in both
     // languages, and only its position in the card flips with the direction.
     return Directionality(
       textDirection: TextDirection.ltr,
-      child: Row(
+      child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+      Row(
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: <Widget>[
@@ -190,6 +201,14 @@ class TrafficCard extends StatelessWidget {
           value.unit,
           textDirection: TextDirection.ltr,
           style: TextStyle(color: colour, fontSize: compact ? 10 : 12),
+        ),
+      ],
+      ),
+      if (label.isNotEmpty)
+        Text(
+          label,
+          textDirection: TextDirection.ltr,
+          style: TextStyle(color: colour, fontSize: compact ? 9 : 10),
         ),
       ],
       ),

@@ -147,6 +147,8 @@ class _WidgetCardState extends State<WidgetCard> {
           buckets: _buckets,
           totalLabel: l10n?.today ?? '',
           peakLabel: l10n?.peak ?? '',
+          downLabel: l10n?.liveDown ?? '',
+          upLabel: l10n?.liveUp ?? '',
           snapshot: _snapshot,
           topProgramName: _topName,
           rtl: rtl,
