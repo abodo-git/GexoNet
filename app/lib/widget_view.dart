@@ -47,6 +47,9 @@ class WidgetCard extends StatefulWidget {
 class _WidgetCardState extends State<WidgetCard> {
   LiveSnapshot _snapshot = LiveSnapshot.empty;
   List<TrafficBucket> _buckets = const <TrafficBucket>[];
+  /// When the figures on screen were published by the dashboard. Older than a
+  /// few seconds and they are history, not the current speed.
+  DateTime? _publishedAt;
   String _topName = '';
   String _locale = 'en';
   /// A budget that fired while he was looking at the rectangle has to say so
@@ -100,6 +103,10 @@ class _WidgetCardState extends State<WidgetCard> {
         if (raw is String && raw.isNotEmpty) {
           final Map<String, dynamic> values =
               jsonDecode(raw) as Map<String, dynamic>;
+          final int published = (values['ts'] as num?)?.toInt() ?? 0;
+          _publishedAt = published > 0
+              ? DateTime.fromMillisecondsSinceEpoch(published * 1000)
+              : null;
           _snapshot = LiveSnapshot(
             downBps: (values['down_bps'] as num?)?.toDouble() ?? 0,
             upBps: (values['up_bps'] as num?)?.toDouble() ?? 0,
@@ -167,7 +174,11 @@ class _WidgetCardState extends State<WidgetCard> {
           snapshot: _snapshot,
           topProgramName: _topName,
           rtl: rtl,
-                compact: false,
+          compact: false,
+          // Five seconds: the dashboard publishes every second, so anything
+          // older means it stopped, and the numbers are then history.
+          stale: _publishedAt == null ||
+              DateTime.now().difference(_publishedAt!) > const Duration(seconds: 5),
               ),
             ),
           ],
