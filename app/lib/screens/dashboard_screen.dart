@@ -94,6 +94,18 @@ class DashboardScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
         ],
+        // The core counts what it could not read. Until now nothing showed it,
+        // so a total that was low because events were dropped looked exactly
+        // like a total that was low because the traffic was low.
+        if (state.snapshot.isDegraded) ...<Widget>[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+                l10n.degraded(state.snapshot.lostEvents,
+                    state.snapshot.decodeFailures, state.snapshot.lateEvents),
+                style: const TextStyle(color: Color(0xFFFFD180), fontSize: 12)),
+          ),
+        ],
         if (state.elevated && state.lastLimitEvent != null) ...<Widget>[
           _LimitNotice(
             kind: state.lastLimitEvent!['kind'] as String? ?? '',

@@ -13,6 +13,7 @@ import 'support/fake_core.dart';
 /// by program. If they disagree, one of them is lying, and the screen has no way
 /// to tell him which.
 void main() {
+  degradedTests();
   historyFailureTests();
   noticeTimeTests();
   liveStalenessTests();
@@ -217,5 +218,43 @@ void historyFailureTests() {
     expect(find.textContaining('last reading that worked'), findsOneWidget);
     expect(find.textContaining('could not start measuring'), findsNothing,
         reason: 'it is measuring; saying otherwise is a false alarm');
+  });
+}
+
+/// A total that is low because events were dropped must not look like a total
+/// that is low because the traffic was low.
+void degradedTests() {
+  testWidgets('the window says when the meter could not count everything',
+      (WidgetTester tester) async {
+    final DateTime fixed = DateTime(2026, 12, 11, 14, 30);
+    final FakeCore core = FakeCore(
+      nowSeconds: fixed.millisecondsSinceEpoch ~/ 1000,
+      apps: <Map<String, dynamic>>[
+        <String, dynamic>{'app_id': 1, 'name': 'chrome.exe', 'bytes': 1000},
+      ],
+    );
+    final AppState state = AppState(core, clock: () => fixed);
+    await state.loadStatus();
+    await state.start();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+
+    core.emitTick(const LiveSnapshot(
+      downBps: 1000,
+      upBps: 100,
+      topAppId: 1,
+      topAppBps: 0,
+      events: 10,
+      bytes: 1000,
+      lostEvents: 42,
+      decodeFailures: 3,
+      lateEvents: 7,
+      lateBytes: 900,
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('could not be counted'), findsOneWidget);
+    expect(find.textContaining('42'), findsOneWidget);
+    state.dispose();
   });
 }

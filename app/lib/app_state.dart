@@ -434,6 +434,10 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _ticks?.cancel();
+    /* The five-second refresh timer outlived the state: it kept calling
+     * refresh() and notifyListeners() on a disposed object. Harmless only
+     * because the process usually exits at the same moment. */
+    _refresh?.cancel();
     super.dispose();
   }
 }
