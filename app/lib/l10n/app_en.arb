@@ -117,5 +117,14 @@
         "type": "String"
       }
     }
-  }
+  },
+  "rectangle": "Rectangle",
+  "alwaysOnTop": "Always on top",
+  "alwaysOnTopBody": "The rectangle stays above other windows.",
+  "onDesktop": "On the desktop",
+  "onDesktopBody": "The rectangle sits behind your windows, with the desktop icons.",
+  "clickThrough": "Ignore the mouse",
+  "clickThroughBody": "Clicks pass through the rectangle, so it never gets in the way.",
+  "hideInFullscreen": "Hide in fullscreen",
+  "hideInFullscreenBody": "The rectangle hides for a fullscreen game or video and comes back after. Measurement carries on either way."
 }

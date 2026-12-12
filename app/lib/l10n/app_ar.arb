@@ -59,5 +59,14 @@
   "last24Hours": "آخر ٢٤ ساعة",
   "last7Days": "آخر ٧ أيام",
   "yesterday": "أمس",
-  "totalYesterday": "أمس {bytes}"
+  "totalYesterday": "أمس {bytes}",
+  "rectangle": "المستطيل",
+  "alwaysOnTop": "دائمًا في المقدمة",
+  "alwaysOnTopBody": "يبقى المستطيل فوق النوافذ الأخرى.",
+  "onDesktop": "على سطح المكتب",
+  "onDesktopBody": "يجلس المستطيل خلف نوافذك مع أيقونات سطح المكتب.",
+  "clickThrough": "تجاهل الفأرة",
+  "clickThroughBody": "تمر النقرات عبر المستطيل فلا يعترض طريقك.",
+  "hideInFullscreen": "الإخفاء في وضع ملء الشاشة",
+  "hideInFullscreenBody": "يختفي المستطيل عند تشغيل لعبة أو فيديو بملء الشاشة ويعود بعدها. القياس يستمر في الحالتين."
 }

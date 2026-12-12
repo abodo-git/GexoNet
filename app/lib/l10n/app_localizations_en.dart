@@ -210,4 +210,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String totalYesterday(String bytes) {
     return 'Yesterday $bytes';
   }
+
+  @override
+  String get rectangle => 'Rectangle';
+
+  @override
+  String get alwaysOnTop => 'Always on top';
+
+  @override
+  String get alwaysOnTopBody => 'The rectangle stays above other windows.';
+
+  @override
+  String get onDesktop => 'On the desktop';
+
+  @override
+  String get onDesktopBody =>
+      'The rectangle sits behind your windows, with the desktop icons.';
+
+  @override
+  String get clickThrough => 'Ignore the mouse';
+
+  @override
+  String get clickThroughBody =>
+      'Clicks pass through the rectangle, so it never gets in the way.';
+
+  @override
+  String get hideInFullscreen => 'Hide in fullscreen';
+
+  @override
+  String get hideInFullscreenBody =>
+      'The rectangle hides for a fullscreen game or video and comes back after. Measurement carries on either way.';
 }

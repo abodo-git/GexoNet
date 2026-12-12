@@ -290,4 +290,29 @@ void main() {
       expect(axis, axisMaximumFor(axis), reason: 'axis $axis must be stable');
     }
   });
+
+  testWidgets('the rectangle settings are his to change, and they are saved',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.refresh();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Rectangle'));
+    await tester.pumpAndSettle();
+    expect(find.text('Always on top'), findsOneWidget);
+    expect(find.text('On the desktop'), findsOneWidget);
+    expect(find.text('Ignore the mouse'), findsOneWidget);
+    expect(find.text('Hide in fullscreen'), findsOneWidget);
+
+    // Always on top and on the desktop are exclusive: choosing one clears the
+    // other, because a window cannot be in front of everything and behind
+    // everything at once.
+    await tester.tap(find.text('On the desktop'));
+    await tester.pumpAndSettle();
+    expect(core.settings['on_desktop'], isTrue);
+    expect(core.settings['always_on_top'], isFalse);
+  });
 }

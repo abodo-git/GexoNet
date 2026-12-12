@@ -44,6 +44,8 @@ if(WIN32)
     src/api/api.cpp
     src/win/adapter_sampler.cpp
     src/win/etw_consumer.cpp
+    src/win/desktop_settings.cpp
+    src/win/desktop_settings.cpp
     src/win/firewall.cpp
     src/win/notify.cpp
     src/win/process_map.cpp
@@ -94,6 +96,8 @@ if(NOT WIN32)
     src/api/api.cpp
     src/win/adapter_sampler.cpp
     src/win/etw_consumer.cpp
+    src/win/desktop_settings.cpp
+    src/win/desktop_settings.cpp
     src/win/firewall.cpp
     src/win/notify.cpp
     src/win/process_map.cpp

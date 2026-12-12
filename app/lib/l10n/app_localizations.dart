@@ -454,6 +454,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Yesterday {bytes}'**
   String totalYesterday(String bytes);
+
+  /// No description provided for @rectangle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rectangle'**
+  String get rectangle;
+
+  /// No description provided for @alwaysOnTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Always on top'**
+  String get alwaysOnTop;
+
+  /// No description provided for @alwaysOnTopBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The rectangle stays above other windows.'**
+  String get alwaysOnTopBody;
+
+  /// No description provided for @onDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'On the desktop'**
+  String get onDesktop;
+
+  /// No description provided for @onDesktopBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The rectangle sits behind your windows, with the desktop icons.'**
+  String get onDesktopBody;
+
+  /// No description provided for @clickThrough.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore the mouse'**
+  String get clickThrough;
+
+  /// No description provided for @clickThroughBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Clicks pass through the rectangle, so it never gets in the way.'**
+  String get clickThroughBody;
+
+  /// No description provided for @hideInFullscreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide in fullscreen'**
+  String get hideInFullscreen;
+
+  /// No description provided for @hideInFullscreenBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The rectangle hides for a fullscreen game or video and comes back after. Measurement carries on either way.'**
+  String get hideInFullscreenBody;
 }
 
 class _AppLocalizationsDelegate
