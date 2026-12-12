@@ -21,12 +21,19 @@ class TrafficCard extends StatelessWidget {
     this.topProgramName = '',
     this.rtl = false,
     this.compact = false,
+    this.totalLabel = '',
+    this.peakLabel = '',
   });
 
   final List<TrafficBucket> buckets;
   final LiveSnapshot snapshot;
   final String topProgramName;
   final bool rtl;
+
+  /// What the two figures on the right are. A number without a label is not
+  /// information, and the card is too small to guess from context.
+  final String totalLabel;
+  final String peakLabel;
   final bool compact;
 
   @override
@@ -91,24 +98,25 @@ class TrafficCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: <Widget>[
                         Text(
-                          formatBytes(snapshot.bytes).toString(),
+                          '${formatBytes(snapshot.bytes)} ${totalLabel}',
                           textDirection: TextDirection.ltr,
                           style: TextStyle(
                             color: GexoColors.secondaryText,
                             fontSize: compact ? 10 : 12,
                           ),
                         ),
-                        Text(
-                          // The formatted value already carries its unit; adding
-                          // the axis unit again printed "0 bps bps".
-                          '${formatBitsPerSecond(peakBps).value} '
-                          '${formatBitsPerSecond(peakBps).unit}',
-                          textDirection: TextDirection.ltr,
-                          style: TextStyle(
-                            color: GexoColors.secondaryText,
-                            fontSize: compact ? 10 : 12,
+                        if (peakBps > 0)
+                          Text(
+                            // The formatted value already carries its unit;
+                            // adding the axis unit again printed "0 bps bps".
+                            '${formatBitsPerSecond(peakBps).value} '
+                            '${formatBitsPerSecond(peakBps).unit} $peakLabel',
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(
+                              color: GexoColors.secondaryText,
+                              fontSize: compact ? 10 : 12,
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),

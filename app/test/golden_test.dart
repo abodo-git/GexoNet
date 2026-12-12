@@ -9,6 +9,7 @@ import 'package:gexonet/app_state.dart';
 import 'package:gexonet/main.dart';
 import 'dart:convert';
 
+import 'package:gexonet/l10n/app_localizations.dart';
 import 'package:gexonet/widget_view.dart';
 import 'package:gexonet/widgets/language_button.dart';
 import 'package:gexonet/widgets/traffic_card.dart';
@@ -185,7 +186,11 @@ void main() {
       'ts': 1700000000,
       'top_name': 'chrome.exe',
     });
-    await tester.pumpWidget(MaterialApp(home: WidgetCard(core: core)));
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: WidgetCard(core: core),
+    ));
     await tester.pump(const Duration(milliseconds: 200));
     await expectLater(find.byType(WidgetCard), matchesGoldenFile('goldens/rectangle.png'));
   });
