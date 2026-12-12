@@ -288,4 +288,8 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get ruleRefused =>
       'Windows did not accept the change, so the program is not blocked. The details are in gexonet.log.';
+
+  @override
+  String get measurementStopped =>
+      'Measurement stopped: Windows closed the session GexoNet reads. Restart GexoNet to measure again.';
 }

@@ -36,9 +36,14 @@ class WidgetApp extends StatelessWidget {
 
 /// Polls the published figures once a second and draws the card.
 class WidgetCard extends StatefulWidget {
-  const WidgetCard({super.key, required this.core});
+  const WidgetCard({super.key, required this.core, this.clock});
 
   final NetworkCore core;
+
+  /// The clock the window reads its own time from. Injectable so a golden image
+  /// does not move with the wall clock: the columns are a thirty-minute window
+  /// ending at now.
+  final DateTime Function()? clock;
 
   @override
   State<WidgetCard> createState() => _WidgetCardState();
@@ -141,7 +146,7 @@ class _WidgetCardState extends State<WidgetCard> {
   /// reason it is not just two numbers.
   Future<List<TrafficBucket>> _readBuckets() async {
     try {
-      final int now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final int now = (widget.clock ?? DateTime.now)().millisecondsSinceEpoch ~/ 1000;
       final Map<String, dynamic> reply = await widget.core.query(
         'history.series',
         <String, Object?>{'from': now - 1800, 'to': now + 60, 'granularity': 60},

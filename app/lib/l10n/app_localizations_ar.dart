@@ -287,4 +287,8 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get ruleRefused =>
       'لم يقبل Windows التغيير، لذا لم يُحجب البرنامج. التفاصيل في gexonet.log.';
+
+  @override
+  String get measurementStopped =>
+      'توقف القياس: أغلق Windows الجلسة التي يقرأ منها GexoNet. أعد تشغيل GexoNet للقياس مرة أخرى.';
 }

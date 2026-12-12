@@ -138,8 +138,11 @@ bool EtwConsumer::start(Callback cb, std::string* error) {
   impl_ = impl;
   running_.store(true);
   /* ProcessTrace blocks until CloseTrace is called from stop(). */
-  impl->pump = std::thread([handle = impl->trace]() mutable {
-    ProcessTrace(&handle, 1, nullptr, nullptr);
+  impl->pump = std::thread([this, handle = impl->trace]() mutable {
+    const ULONG code = ProcessTrace(&handle, 1, nullptr, nullptr);
+    /* A deliberate stop closes the trace and this returns 0 with running_ clear.
+     * Anything else means Windows ended the session under us. */
+    if (running_.load() && code != ERROR_SUCCESS) ended_.store(true);
   });
   return true;
 }
@@ -185,7 +188,11 @@ void EtwConsumer::stop() {
   impl_ = nullptr;
 }
 
-EtwStats EtwConsumer::stats() const { return stats_; }
+EtwStats EtwConsumer::stats() const {
+  EtwStats copy = stats_;
+  copy.ended = ended_.load();
+  return copy;
+}
 
 }  // namespace gx
 
@@ -205,7 +212,11 @@ bool EtwConsumer::start(Callback cb, std::string* error) {
 }
 
 void EtwConsumer::stop() {}
-EtwStats EtwConsumer::stats() const { return stats_; }
+EtwStats EtwConsumer::stats() const {
+  EtwStats copy = stats_;
+  copy.ended = ended_.load();
+  return copy;
+}
 
 }  // namespace gx
 
