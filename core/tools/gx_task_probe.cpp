@@ -76,8 +76,25 @@ int Run(const std::wstring& arguments) {
 int main(int argc, char** argv) {
   const std::string command = argc > 1 ? argv[1] : "";
 
-  if (command == "report" && argc > 2) {
-    const std::wstring path = Wide(argv[2]);
+  if (command == "report") {
+    /* With no path, the report lands next to this program. A scheduled task
+     * starts with the system directory as its working directory and its command
+     * line is re-parsed by Task Scheduler, so the fewer arguments it has to
+     * carry, the fewer ways it can arrive wrong. */
+    std::wstring path;
+    if (argc > 2) {
+      path = Wide(argv[2]);
+    } else {
+      wchar_t self[MAX_PATH] = {0};
+      if (GetModuleFileNameW(nullptr, self, MAX_PATH) == 0) {
+        std::printf("{\"report\":false}\n");
+        return 1;
+      }
+      std::wstring full(self);
+      const size_t slash = full.find_last_of(L"\\");
+      path = (slash == std::wstring::npos ? std::wstring() : full.substr(0, slash + 1)) +
+             L"gx_task_report.json";
+    }
     HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
                               FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) {

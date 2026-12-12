@@ -261,13 +261,16 @@ jobs:
           if (-not (Test-Path $report)) { Write-Host "::error::The probe cannot write its own report."; exit 1 }
           Write-Host "direct report: $(Get-Content $report -Raw)"
           Remove-Item $report -ErrorAction SilentlyContinue
-          & $probe create $probe 'report' $report
+          $beside = Join-Path (Split-Path $probe) 'gx_task_report.json'
+          Remove-Item $beside -ErrorAction SilentlyContinue
+          & $probe create $probe 'report'
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::Could not create the logon task."; exit 1 }
           & $probe query
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::The task is not there after creating it."; exit 1 }
           & $probe run
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::Task Scheduler refused to run the task."; exit 1 }
-          for ($i = 0; $i -lt 30 -and -not (Test-Path $report); $i++) { Start-Sleep -Seconds 2 }
+          for ($i = 0; $i -lt 30 -and -not (Test-Path $beside); $i++) { Start-Sleep -Seconds 2 }
+          $report = $beside
           if (-not (Test-Path $report)) {
             Write-Host "what Task Scheduler says about the last run:"
             schtasks /Query /TN "GexoNet measurement service" /V /FO LIST
