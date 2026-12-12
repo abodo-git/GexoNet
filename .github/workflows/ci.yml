@@ -262,6 +262,7 @@ jobs:
           Write-Host "direct report: $(Get-Content $report -Raw)"
           Remove-Item $report -ErrorAction SilentlyContinue
           $beside = Join-Path (Split-Path $probe) 'gx_task_report.json'
+          Write-Host "probe path: $probe"
           Remove-Item $beside -ErrorAction SilentlyContinue
           & $probe create $probe 'report'
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::Could not create the logon task."; exit 1 }
