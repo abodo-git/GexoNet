@@ -1,10 +1,20 @@
-# GexoNet 0.1.0: what you are installing, and how to take it off again
+# GexoNet: what you are installing, and how to take it off again
 
 GexoNet measures how much internet each program on the machine uses, keeps that
 history, warns or blocks when a budget is reached, and shows a small rectangle
 on the desktop with the live numbers. The interface is in Arabic and English,
 and the language button at the bottom of the left rail switches between them;
 the choice is remembered.
+
+## What you should see after installing
+
+The dashboard opens, and the small rectangle appears on the desktop with the live
+figures, the last thirty minutes as columns, and the program using the most right
+now. **Closing the dashboard window hides it; it does not quit the app.** The
+rectangle stays on screen and measurement carries on, which is the point of it.
+To bring the dashboard back, start GexoNet again from the Start Menu: it finds the
+window already running instead of starting a second meter. To stop everything,
+use **Quit** at the bottom of the dashboard's rail: the rectangle closes with it.
 
 ## What the installer puts on the machine
 
