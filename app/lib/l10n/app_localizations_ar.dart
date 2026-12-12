@@ -283,4 +283,8 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsFailed => 'تعذّر حفظ هذا الإعداد.';
+
+  @override
+  String get ruleRefused =>
+      'لم يقبل Windows التغيير، لذا لم يُحجب البرنامج. التفاصيل في gexonet.log.';
 }

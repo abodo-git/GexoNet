@@ -42,10 +42,10 @@ class RulesScreen extends StatelessWidget {
               label: Text(l10n.removeAllRules),
             ),
             const SizedBox(width: 12),
-            if (state.lastRuleError != null)
+            if (state.lastRuleErrorKey != null)
               Expanded(
                 child: Text(
-                  state.lastRuleError!,
+                  l10n.ruleRefused,
                   style: const TextStyle(color: Color(0xFFE57373), fontSize: 12),
                 ),
               ),

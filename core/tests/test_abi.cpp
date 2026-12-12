@@ -91,12 +91,16 @@ TEST(abi_settings_round_trip) {
   CHECK(read.find("\"value\":\"ar\"") != std::string::npos);
 }
 
-TEST(abi_rules_are_recorded_and_cleared) {
+TEST(abi_a_rule_windows_refused_is_not_recorded) {
+  /* This program is not one Windows has seen and, on Linux, there is no Windows
+   * Firewall at all: the rule cannot be applied, so it must not be recorded. A
+   * row here would be a switch in the blocked position that blocks nothing. */
   const std::string set =
       Take(gexonet_request("rules.set", "{\"app_id\":7,\"direction\":0,\"action\":1}"));
-  CHECK(set.find("\"id\"") != std::string::npos);
+  CHECK(set.find("\"applied\":false") != std::string::npos);
+  CHECK(set.find("\"error\":\"\"") == std::string::npos);
   const std::string listed = Take(gexonet_query("rules.list", "{}"));
-  CHECK(listed.find("\"app_id\":7") != std::string::npos);
+  CHECK(listed.find("\"app_id\":7") == std::string::npos);
   const std::string cleared = Take(gexonet_request("rules.clear", "{}"));
   CHECK(cleared.find("\"cleared\":true") != std::string::npos);
   const std::string after = Take(gexonet_query("rules.list", "{}"));

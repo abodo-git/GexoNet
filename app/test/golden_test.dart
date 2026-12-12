@@ -195,7 +195,10 @@ void main() {
     tester.view.physicalSize = const Size(360, 150);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    final FakeCore core = FakeCore();
+    // The fake's minute series is derived from its clock, so the clock is
+    // pinned or the columns shift when the hour changes.
+    final FakeCore core =
+        FakeCore(nowSeconds: DateTime(2026, 12, 11, 14, 30).millisecondsSinceEpoch ~/ 1000);
     core.settings['live'] = jsonEncode(<String, dynamic>{
       'down_bps': 42500000,
       'up_bps': 3100000,
