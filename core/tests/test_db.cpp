@@ -1,5 +1,8 @@
+#include "common/aggregator.h"
 #include "store/db.h"
 #include "test_util.h"
+
+#include <sqlite3.h>
 
 #include <chrono>
 #include <cstdio>
@@ -211,4 +214,76 @@ TEST(db_queries_stay_fast_over_thirty_days) {
   CHECK(top_ms < 300.0);
   CHECK(series_ms < 300.0);
   CHECK(rollup_ms < 5000.0);
+}
+
+/* A real SQLite failure, not a stubbed one: a second connection on the same
+ * disposable file holds the write lock, so the first connection's write really
+ * fails, the way a locked or full disk does. The file lives in the temp
+ * directory; no user history is involved. */
+TEST(db_write_fails_while_another_connection_holds_the_write_lock) {
+  Database db;
+  std::string error;
+  const std::string path = TempDbPath("locked");
+  CHECK(db.open(path, &error));
+  CHECK(db.migrate(&error));
+
+  const int64_t minute = 1765450000 - (1765450000 % 60);
+  CHECK(db.writeMinuteRows(std::vector<MinuteRow>{Row(minute, 1, Direction::Down, 100)},
+                           &error));
+
+  sqlite3* other = nullptr;
+  CHECK_EQ(sqlite3_open(path.c_str(), &other), SQLITE_OK);
+  CHECK_EQ(sqlite3_exec(other, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr), SQLITE_OK);
+
+  const bool wrote =
+      db.writeMinuteRows(std::vector<MinuteRow>{Row(minute, 1, Direction::Down, 900)}, &error);
+  CHECK_EQ(wrote, false);
+  CHECK(!error.empty());
+
+  CHECK_EQ(sqlite3_exec(other, "ROLLBACK", nullptr, nullptr, nullptr), SQLITE_OK);
+  sqlite3_close(other);
+
+  /* The retry, the way the flush does it: the same rows again. */
+  CHECK(db.writeMinuteRows(std::vector<MinuteRow>{Row(minute, 1, Direction::Down, 900)},
+                           &error));
+  /* Exactly once. The failed attempt left nothing behind, so the retry adds its
+   * 900 to the first 100 and not twice. */
+  CHECK_EQ(db.totalBytes(minute, minute + 60), static_cast<uint64_t>(1000));
+}
+
+/* The whole loop the meter runs: drain, fail, put back, retry. */
+TEST(db_pending_rows_from_a_failed_flush_are_stored_exactly_once) {
+  Database db;
+  std::string error;
+  const std::string path = TempDbPath("pending");
+  CHECK(db.open(path, &error));
+  CHECK(db.migrate(&error));
+
+  const int64_t minute = 1765450000 - (1765450000 % 60);
+  gx::Aggregator agg(60);
+  agg.add(minute + 10, 3, Direction::Down, 700);
+  agg.add(minute + 20, 3, Direction::Up, 300);
+  const std::vector<MinuteRow> rows = agg.drainClosed(minute + 60);
+  CHECK_EQ(rows.size(), static_cast<size_t>(2));
+
+  sqlite3* other = nullptr;
+  CHECK_EQ(sqlite3_open(path.c_str(), &other), SQLITE_OK);
+  CHECK_EQ(sqlite3_exec(other, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr), SQLITE_OK);
+  CHECK_EQ(db.writeMinuteRows(rows, &error), false);
+  /* The rows are back in memory and counted as waiting. */
+  agg.restore(rows, minute + 60);
+  CHECK_EQ(agg.unsavedBytes(), static_cast<uint64_t>(1000));
+
+  CHECK_EQ(sqlite3_exec(other, "ROLLBACK", nullptr, nullptr, nullptr), SQLITE_OK);
+  sqlite3_close(other);
+
+  /* The next flush retries them. */
+  const std::vector<MinuteRow> retry = agg.drainClosed(minute + 120);
+  CHECK_EQ(retry.size(), static_cast<size_t>(2));
+  CHECK(db.writeMinuteRows(retry, &error));
+  agg.clearUnsaved();
+  CHECK_EQ(agg.unsavedBytes(), static_cast<uint64_t>(0));
+
+  /* Stored once: 700 down and 300 up, not twice either of them. */
+  CHECK_EQ(db.totalBytes(minute, minute + 60), static_cast<uint64_t>(1000));
 }

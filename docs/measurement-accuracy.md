@@ -39,6 +39,21 @@ up on after two hours of failures, and its bytes are then counted in
 Before this rule, a failed write ended those rows: the live figures kept
 counting while the saved total fell behind, and nothing said so.
 
+Exactly once, not twice. `writeMinuteRows` wraps the whole batch in
+`BEGIN IMMEDIATE` ... `COMMIT` and rolls back on any error, so a failed attempt
+leaves nothing behind and the retry writes the same rows once. Two tests prove
+it against a real SQLite file in the temp directory, with a real failure: a
+second connection holds the write lock, so the first write returns false the way
+a locked disk does.
+
+- `db_write_fails_while_another_connection_holds_the_write_lock`
+- `db_pending_rows_from_a_failed_flush_are_stored_exactly_once` (drain, fail,
+  put back, retry, then the total is 700 down plus 300 up once, not twice)
+
+Both run in `gx_store_tests`, which CI runs on Windows as well as Linux, against
+a disposable database in the temp directory. The app's own history is never
+touched by them.
+
 ## Known gaps, not yet measured on a real machine
 
 - Loopback and local-only traffic: whether ETW counts it here, and whether

@@ -124,7 +124,9 @@ add_test(NAME gx_tests COMMAND gx_tests)
 
 add_executable(gx_store_tests tests/framework.cpp tests/main.cpp tests/test_db.cpp
   tests/test_limits_store.cpp)
-target_link_libraries(gx_store_tests PRIVATE gx_store)
+# The store tests drive the flush the way the meter does, which needs the
+# aggregator that feeds it.
+target_link_libraries(gx_store_tests PRIVATE gx_store gx_logic)
 target_include_directories(gx_store_tests PRIVATE tests)
 add_test(NAME gx_store_tests COMMAND gx_store_tests)
 
