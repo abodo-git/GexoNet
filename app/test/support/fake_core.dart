@@ -15,6 +15,7 @@ class FakeCore implements NetworkCore {
     this.limitEvents = const <Map<String, dynamic>>[],
     this.nowSeconds,
     this.eventAgeSeconds = 0,
+    this.failHistory = false,
   });
 
   final List<Map<String, dynamic>> apps;
@@ -31,6 +32,10 @@ class FakeCore implements NetworkCore {
   /// How long ago the newest budget event happened, for the cases where the
   /// difference between "now" and "last night" is the whole question.
   final int eventAgeSeconds;
+
+  /// Makes the history reads fail, for the case where the database stops
+  /// answering while the meter keeps measuring.
+  bool failHistory;
   final List<String> requests = <String>[];
   /// Strings for the app's own settings, and the rectangle's four switches,
   /// which are booleans.
@@ -69,6 +74,9 @@ class FakeCore implements NetworkCore {
   @override
   Future<Map<String, dynamic>> query(String method,
       [Map<String, Object?> params = const <String, Object?>{}]) async {
+    if (failHistory && method.startsWith('history.')) {
+      throw Exception('the database is not answering');
+    }
     switch (method) {
       case 'history.top_apps':
         /* The per-program rows are a split of the same total the charts draw,

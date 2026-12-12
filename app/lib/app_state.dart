@@ -253,7 +253,7 @@ class AppState extends ChangeNotifier {
       });
     } catch (e) {
       _log(e);
-      errorKey = 'startFailed';
+      errorKey = 'settingsFailed';
       notifyListeners();
     }
   }
@@ -370,7 +370,10 @@ class AppState extends ChangeNotifier {
       errorKey = null;
     } catch (e) {
       _log(e);
-      errorKey = 'startFailed';
+      /* Not "could not start measuring": it is measuring, and telling him
+       * nothing is being counted while the window shows numbers is a false
+       * alarm about the one thing he relies on. */
+      errorKey = 'historyFailed';
     }
     notifyListeners();
   }

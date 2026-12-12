@@ -106,7 +106,12 @@ class DashboardScreen extends StatelessWidget {
         if (state.errorKey != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Text('${l10n.startFailed} ${l10n.startFailedHint}',
+            child: Text(
+                switch (state.errorKey) {
+                  'historyFailed' => l10n.historyFailed,
+                  'settingsFailed' => l10n.settingsFailed,
+                  _ => '${l10n.startFailed} ${l10n.startFailedHint}',
+                },
                 style: const TextStyle(color: Color(0xFFE57373), fontSize: 12)),
           ),
         if (!state.elevated) const SizedBox.shrink(),
