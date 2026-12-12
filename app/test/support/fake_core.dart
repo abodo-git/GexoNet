@@ -202,11 +202,6 @@ class FakeCore implements NetworkCore {
     return <String, dynamic>{'ok': true};
   }
 
-  static int _dayStart(int second) {
-    final DateTime t = DateTime.fromMillisecondsSinceEpoch(second * 1000);
-    return DateTime(t.year, t.month, t.day).millisecondsSinceEpoch ~/ 1000;
-  }
-
   /// One hour of traffic, decided by the hour of the day and nothing else.
   ///
   /// Everything the fixture shows is a window over this: the last twenty-four
