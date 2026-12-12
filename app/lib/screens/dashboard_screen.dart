@@ -94,6 +94,10 @@ class DashboardScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
         ],
+        if (state.elevated && state.lastLimitEvent != null) ...<Widget>[
+          _LimitNotice(kind: state.lastLimitEvent!['kind'] as String? ?? ''),
+          const SizedBox(height: 12),
+        ],
         if (state.errorKey != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
@@ -185,6 +189,35 @@ class _AppRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The one sentence a budget owes the user when it does something.
+class _LimitNotice extends StatelessWidget {
+  const _LimitNotice({required this.kind});
+
+  final String kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final String? sentence = switch (kind) {
+      'warn' => l10n.limitWarn,
+      'reached' => l10n.limitReached,
+      'blocked' => '${l10n.limitReached} ${l10n.limitBlocked}',
+      'block_failed' => '${l10n.limitReached} ${l10n.limitBlockFailed}',
+      _ => null,
+    };
+    if (sentence == null) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0x33FFB74D),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(sentence,
+          style: const TextStyle(color: Color(0xFFFFD180), fontSize: 12)),
     );
   }
 }

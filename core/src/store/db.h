@@ -50,6 +50,15 @@ struct LimitRecord {
   bool enabled = true;
 };
 
+struct LimitEventRow {
+  int64_t id = 0;
+  int64_t limit_id = 0;
+  int64_t period_start = 0;
+  uint64_t bytes_used = 0;
+  std::string kind; /* "warn", "reached", "blocked", "block_failed" */
+  int64_t fired_at = 0;
+};
+
 /* Local history. SQLite in WAL mode, one file under the app's data directory.
  *
  * Nothing here deletes data on its own: no retention limit by default, as
@@ -98,6 +107,12 @@ class Database {
 
   /* Image path for one app id, empty when it is not known. */
   std::string appPath(int64_t app_id) const;
+
+  /* A limit that fired: warn or reached, once per period, with the reading that
+   * caused it. Written by the runtime so the window can show it later. */
+  bool insertLimitEvent(int64_t limit_id, int64_t period_start, uint64_t bytes_used,
+                        const std::string& kind, int64_t fired_at, std::string* error);
+  bool recentLimitEvents(int limit, std::vector<LimitEventRow>* out, std::string* error) const;
 
   bool upsertLimit(LimitRecord* limit, std::string* error);
   bool deleteLimit(int64_t id, std::string* error);

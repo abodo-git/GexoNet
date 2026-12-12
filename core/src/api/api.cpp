@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <map>
 #include <mutex>
 #include <string>
@@ -290,6 +291,31 @@ class Runtime {
     db_.clearRules(error);
   }
 
+  std::string limitEvents(const char* params, std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    const int64_t limit = JsonInt(params, "limit", 20);
+    std::vector<gx::LimitEventRow> rows;
+    {
+      std::lock_guard<std::mutex> lock(db_mutex_);
+      if (!db_.recentLimitEvents(static_cast<int>(limit), &rows, error)) return std::string();
+    }
+    std::string out = "{\"events\":[";
+    for (size_t i = 0; i < rows.size(); ++i) {
+      char buf[320];
+      std::snprintf(buf, sizeof(buf),
+                    "%s{\"id\":%lld,\"limit_id\":%lld,\"period_start\":%lld,"
+                    "\"bytes_used\":%llu,\"kind\":\"%s\",\"fired_at\":%lld}",
+                    i ? "," : "", static_cast<long long>(rows[i].id),
+                    static_cast<long long>(rows[i].limit_id),
+                    static_cast<long long>(rows[i].period_start),
+                    static_cast<unsigned long long>(rows[i].bytes_used), rows[i].kind.c_str(),
+                    static_cast<long long>(rows[i].fired_at));
+      out += buf;
+    }
+    out += "]}";
+    return out;
+  }
+
   std::string limitsList(std::string* error) {
     if (!ensureDb(error)) return std::string();
     std::vector<gx::LimitRecord> rows;
@@ -466,6 +492,22 @@ class Runtime {
  private:
   static constexpr uint32_t kAggregateApp = 0;
 
+  /* Seconds to add to UTC to get local time, so a daily budget resets at the
+   * user's midnight rather than at UTC midnight. */
+  static int64_t localOffsetSeconds() {
+    const std::time_t now = std::time(nullptr);
+    std::tm local{};
+    std::tm utc{};
+#ifdef _WIN32
+    localtime_s(&local, &now);
+    gmtime_s(&utc, &now);
+#else
+    localtime_r(&now, &local);
+    gmtime_r(&now, &utc);
+#endif
+    return static_cast<int64_t>(std::mktime(&local) - std::mktime(&utc));
+  }
+
   static int64_t nowSeconds() {
     return static_cast<int64_t>(std::chrono::duration_cast<std::chrono::seconds>(
                                     std::chrono::system_clock::now().time_since_epoch())
@@ -533,6 +575,91 @@ class Runtime {
     if (db_.isOpen()) db_.rebuildRollups(now - 7200, now + 60, 0, &error);
   }
 
+  /* Runs every enabled budget against the period's bytes. A warn fires once per
+   * period and so does a reached, which is why the state is kept here. A limit
+   * set to block applies the firewall rule for that one program when it is
+   * reached, and records whether Windows accepted it. */
+  void evaluateLimits(int64_t now) {
+    std::vector<gx::LimitRecord> limits;
+    std::string error;
+    {
+      std::lock_guard<std::mutex> lock(db_mutex_);
+      if (!db_.isOpen()) return;
+      if (!db_.listLimits(&limits, &error)) return;
+    }
+    const int64_t now_local = now + localOffsetSeconds();
+    for (const gx::LimitRecord& record : limits) {
+      if (!record.enabled) continue;
+      gx::LimitRule rule;
+      rule.id = record.id;
+      rule.scope = record.scope == 1 ? gx::LimitScope::App : gx::LimitScope::Total;
+      rule.app_id = static_cast<uint32_t>(record.app_id);
+      rule.period = record.period == 1 ? gx::LimitPeriod::Month : gx::LimitPeriod::Day;
+      rule.bytes = static_cast<uint64_t>(record.bytes);
+      rule.warn_percent = record.warn_percent;
+      rule.on_reach = record.on_reach == 2   ? gx::LimitAction::Block
+                      : record.on_reach == 1 ? gx::LimitAction::Alert
+                                             : gx::LimitAction::None;
+      rule.anchor_day = record.anchor_day;
+      rule.enabled = record.enabled;
+
+      const int64_t period_start =
+          gx::LimitEvaluator::periodStart(rule.period, now_local, rule.anchor_day);
+      const int64_t from = period_start - localOffsetSeconds();
+      uint64_t used = 0;
+      {
+        std::lock_guard<std::mutex> lock(db_mutex_);
+        if (!db_.isOpen()) return;
+        if (rule.scope == gx::LimitScope::App) {
+          std::vector<gx::MinuteRow> rows;
+          if (db_.appSeries(rule.app_id, from, now + 60, now - from + 60, &rows, &error)) {
+            for (const gx::MinuteRow& row : rows) used += row.bytes;
+          }
+        } else {
+          used = db_.totalBytes(from, now + 60);
+        }
+      }
+
+      gx::LimitState& state = limit_states_[rule.id];
+      if (state.period_start != period_start) {
+        state = gx::LimitState();
+        state.period_start = period_start;
+      }
+      const gx::LimitVerdict verdict = gx::LimitEvaluator::evaluate(rule, used, &state, now_local);
+      if (verdict == gx::LimitVerdict::Ok) continue;
+
+      const char* kind = verdict == gx::LimitVerdict::Warn ? "warn" : "reached";
+      {
+        std::lock_guard<std::mutex> lock(db_mutex_);
+        if (!db_.isOpen()) return;
+        db_.insertLimitEvent(rule.id, period_start, used, kind, now, &error);
+      }
+      if (verdict != gx::LimitVerdict::Reached || rule.on_reach != gx::LimitAction::Block) continue;
+
+      /* Blocking is the promise the budget makes, so it is applied here and the
+       * result is written down: "blocked" only when Windows took the rule. */
+      std::string app_path;
+      {
+        std::lock_guard<std::mutex> lock(db_mutex_);
+        if (db_.isOpen()) app_path = db_.appPath(static_cast<int64_t>(rule.app_id));
+      }
+      bool applied = false;
+      std::string block_error = "no program path for this limit";
+      if (!app_path.empty()) {
+        gx::FirewallRuleSpec spec;
+        spec.app_id = rule.app_id;
+        spec.program_path = app_path;
+        spec.outbound = true;
+        spec.block = true;
+        applied = gx::ApplyFirewallRule(spec, &block_error);
+      }
+      std::lock_guard<std::mutex> lock(db_mutex_);
+      if (!db_.isOpen()) return;
+      db_.insertLimitEvent(rule.id, period_start, used, applied ? "blocked" : "block_failed",
+                           now, &error);
+    }
+  }
+
   void tickLoop() {
     int tick = 0;
     while (running_.load()) {
@@ -547,7 +674,13 @@ class Runtime {
         const std::string payload = liveSnapshot();
         cb_("tick", payload.c_str(), user_);
       }
-      if (++tick % 5 == 0) flushClosedMinutes(now);
+      if (++tick % 5 == 0) {
+        flushClosedMinutes(now);
+        /* Budgets are checked on the same cadence as the flush, against what
+         * has actually been written, so a warn or a block follows real bytes
+         * rather than an in-memory guess. */
+        evaluateLimits(now);
+      }
     }
   }
 
@@ -564,6 +697,7 @@ class Runtime {
   std::map<uint32_t, std::string> app_names_; /* app row to display name */
   std::map<uint32_t, ProcessInfo> apps_;
   std::map<uint32_t, int> name_attempts_;
+  std::map<int64_t, gx::LimitState> limit_states_;
   std::thread ticker_;
   GxEventCallback cb_ = nullptr;
   void* user_ = nullptr;
@@ -659,6 +793,10 @@ char* gexonet_query(const char* method, const char* params_json) {
   }
   if (m == "history.top_apps") {
     const std::string json = Runtime::instance().topApps(params_json, &error);
+    return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
+  }
+  if (m == "limits.events") {
+    const std::string json = Runtime::instance().limitEvents(params_json, &error);
     return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
   }
   if (m == "limits.list") {

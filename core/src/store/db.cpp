@@ -510,6 +510,63 @@ bool Database::deleteLimit(int64_t id, std::string* error) {
   return true;
 }
 
+bool Database::insertLimitEvent(int64_t limit_id, int64_t period_start, uint64_t bytes_used,
+                                const std::string& kind, int64_t fired_at, std::string* error) {
+  if (!db_) {
+    if (error) *error = "database is not open";
+    return false;
+  }
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_,
+                         "INSERT INTO limit_events(limit_id, period_start, bytes_used, kind,"
+                         " fired_at) VALUES(?,?,?,?,?)",
+                         -1, &st, nullptr) != SQLITE_OK) {
+    if (error) *error = SqlError(db_, "preparing the limit event");
+    return false;
+  }
+  BindInt64(st, 1, limit_id);
+  BindInt64(st, 2, period_start);
+  BindInt64(st, 3, static_cast<int64_t>(bytes_used));
+  BindText(st, 4, kind);
+  BindInt64(st, 5, fired_at);
+  const bool ok = sqlite3_step(st) == SQLITE_DONE;
+  if (!ok && error) *error = SqlError(db_, "writing the limit event");
+  sqlite3_finalize(st);
+  return ok;
+}
+
+bool Database::recentLimitEvents(int limit, std::vector<LimitEventRow>* out,
+                                 std::string* error) const {
+  if (!out) return false;
+  out->clear();
+  if (!db_) {
+    if (error) *error = "database is not open";
+    return false;
+  }
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_,
+                         "SELECT id, limit_id, period_start, bytes_used, kind, fired_at"
+                         " FROM limit_events ORDER BY id DESC LIMIT ?",
+                         -1, &st, nullptr) != SQLITE_OK) {
+    if (error) *error = SqlError(db_, "preparing the limit events");
+    return false;
+  }
+  BindInt64(st, 1, limit <= 0 ? 20 : limit);
+  while (sqlite3_step(st) == SQLITE_ROW) {
+    LimitEventRow r;
+    r.id = sqlite3_column_int64(st, 0);
+    r.limit_id = sqlite3_column_int64(st, 1);
+    r.period_start = sqlite3_column_int64(st, 2);
+    r.bytes_used = static_cast<uint64_t>(sqlite3_column_int64(st, 3));
+    const unsigned char* kind = sqlite3_column_text(st, 4);
+    r.kind = kind ? reinterpret_cast<const char*>(kind) : "";
+    r.fired_at = sqlite3_column_int64(st, 5);
+    out->push_back(r);
+  }
+  sqlite3_finalize(st);
+  return true;
+}
+
 bool Database::listLimits(std::vector<LimitRecord>* out, std::string* error) const {
   if (!out) return false;
   out->clear();

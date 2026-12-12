@@ -208,4 +208,23 @@ void main() {
     expect(find.textContaining('could not start measuring'), findsOneWidget);
     expect(state.errorKey, 'startFailed');
   });
+
+  testWidgets('a budget that fires says so, and a refused block says that too',
+      (WidgetTester tester) async {
+    await pumpShell(
+      tester,
+      FakeCore(limitEvents: <Map<String, dynamic>>[
+        <String, dynamic>{'kind': 'block_failed'},
+      ]),
+    );
+    expect(find.textContaining('did not accept the block'), findsOneWidget);
+
+    await pumpShell(
+      tester,
+      FakeCore(limitEvents: <Map<String, dynamic>>[
+        <String, dynamic>{'kind': 'blocked'},
+      ]),
+    );
+    expect(find.textContaining('is blocking that program'), findsOneWidget);
+  });
 }

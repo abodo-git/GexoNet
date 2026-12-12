@@ -164,7 +164,7 @@ abstract class AppLocalizations {
   /// No description provided for @limitReached.
   ///
   /// In en, this message translates to:
-  /// **'Limit reached'**
+  /// **'A budget you set has been reached.'**
   String get limitReached;
 
   /// No description provided for @todayBytes.
@@ -406,6 +406,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Last 30 minutes'**
   String get lastHalfHour;
+
+  /// No description provided for @limitWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'You are close to a budget you set.'**
+  String get limitWarn;
+
+  /// No description provided for @limitBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows Firewall is blocking that program because its budget was reached.'**
+  String get limitBlocked;
+
+  /// No description provided for @limitBlockFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The budget was reached, but Windows did not accept the block. Blocking needs administrator rights.'**
+  String get limitBlockFailed;
 }
 
 class _AppLocalizationsDelegate
