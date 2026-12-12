@@ -10,6 +10,7 @@ import 'package:gexonet/widgets/traffic_columns.dart';
 import 'support/fake_core.dart';
 
 void main() {
+  stayAfterExitTests();
   Future<void> pumpShell(WidgetTester tester, FakeCore core) async {
     final AppState state = AppState(core);
     await state.loadStatus();
@@ -354,7 +355,10 @@ void main() {
     // With the mouse ignored there is nothing on the rectangle left to click,
     // so the switch that did it has to say how to undo it.
     expect(find.textContaining('Ctrl+Alt+L'), findsWidgets);
-    expect(find.textContaining('Ctrl+Alt+G'), findsWidgets);
+    // Ctrl+Alt+G is only promised when the window can be closed and the app kept
+    // running, which is off by default; the footnote says what Quit does instead.
+    expect(find.textContaining('Ctrl+Alt+G'), findsNothing);
+    expect(find.textContaining('Quit stops the meter'), findsOneWidget);
   });
 
   testWidgets('a key another program already owns is said at the moment it is true',
@@ -374,5 +378,40 @@ void main() {
     // And the sentence naming a key that does not work is gone, not left
     // beside it: two contradictory lines are worse than none.
     expect(find.textContaining('press Ctrl+Alt+L to give'), findsNothing);
+  });
+}
+
+// What closing the window does is his choice, and off is the default.
+void stayAfterExitTests() {
+  testWidgets('closing the window can stop everything or keep measuring',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.refresh();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rectangle'));
+    await tester.pumpAndSettle();
+
+    SwitchListTile tileOf(String title) =>
+        tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title));
+
+    // Off by default: closing the window closes the app.
+    expect(tileOf('Keep monitoring after closing the window').value, isFalse);
+
+    // The fifth switch is below the fold of the test's window; scroll to it the
+    // way a person would.
+    await tester.ensureVisible(find.text('Keep monitoring after closing the window'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep monitoring after closing the window'));
+    await tester.pumpAndSettle();
+    expect(core.settings['stay_after_exit'], isTrue,
+        reason: 'the choice has to reach the runner, which reads it on close');
+
+    // And the description says what the choice does not change, so the two
+    // exits cannot be confused.
+    expect(find.textContaining('Quit is how you stop them'), findsOneWidget);
+    state.dispose();
   });
 }

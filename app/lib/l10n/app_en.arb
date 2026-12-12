@@ -186,5 +186,8 @@
   },
   "ruleRefused": "Windows did not accept the change, so the program is not blocked. The details are in gexonet.log.",
   "measurementStopped": "Measurement stopped: Windows closed the session GexoNet reads. Restart GexoNet to measure again.",
-  "showAll": "Show all"
+  "showAll": "Show all",
+  "stayAfterExit": "Keep monitoring after closing the window",
+  "stayAfterExitBody": "Off: closing the window stops the meter and removes the rectangle. On: both keep running when you close it, and Quit is how you stop them.",
+  "rectangleHotkeysNoStay": "Ctrl+Alt+L gives the rectangle its mouse back. Quit stops the meter and closes the rectangle."
 }

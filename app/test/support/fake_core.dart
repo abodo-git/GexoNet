@@ -135,6 +135,7 @@ class FakeCore implements NetworkCore {
           'hide_on_fullscreen': settings['hide_on_fullscreen'] ?? true,
           'hotkey_mouse_back': settings['hotkey_mouse_back'] ?? true,
           'hotkey_dashboard': settings['hotkey_dashboard'] ?? true,
+          'stay_after_exit': settings['stay_after_exit'] ?? false,
         };
       case 'app.status':
         return <String, dynamic>{'elevated': elevated, 'task': taskExists};
@@ -214,6 +215,7 @@ class FakeCore implements NetworkCore {
       settings['on_desktop'] = params['on_desktop'] == 1;
       settings['click_through'] = params['click_through'] == 1;
       settings['hide_on_fullscreen'] = params['hide_on_fullscreen'] == 1;
+      settings['stay_after_exit'] = params['stay_after_exit'] == 1;
       return <String, dynamic>{'saved': true};
     }
     if (method == 'rules.set' && refuseRules) {

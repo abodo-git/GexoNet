@@ -197,7 +197,19 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       continue;
     }
     if (!widget_mode && msg.message == WM_CLOSE && msg.hwnd == window.GetHandle()) {
-      ::ShowWindow(window.GetHandle(), SW_HIDE);
+      /* What closing the window does is his choice. Off, the default: it stops
+       * the meter and the rectangle with it, so closing the window means the app
+       * is closed and nothing of ours is left running. On: the window hides and
+       * both keep working, and the Quit button is how it stops. */
+      gx::DesktopSettings close_settings;
+      std::string close_error;
+      const bool stay = gx::LoadDesktopSettings(&close_settings, &close_error) &&
+                        close_settings.stay_after_exit;
+      if (stay) {
+        ::ShowWindow(window.GetHandle(), SW_HIDE);
+        continue;
+      }
+      ::DestroyWindow(window.GetHandle());
       continue;
     }
     if (widget_mode && ::GetTickCount64() - last_fullscreen_check >= 1000) {

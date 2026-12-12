@@ -815,6 +815,8 @@ char* gexonet_request(const char* method, const char* params_json) {
     settings.click_through = JsonInt(params_json, "click_through", settings.click_through ? 1 : 0) != 0;
     settings.hide_on_fullscreen =
         JsonInt(params_json, "hide_on_fullscreen", settings.hide_on_fullscreen ? 1 : 0) != 0;
+    settings.stay_after_exit =
+        JsonInt(params_json, "stay_after_exit", settings.stay_after_exit ? 1 : 0) != 0;
     std::string why;
     if (!gx::SaveDesktopSettings(settings, &why)) {
       return Dup("{\"saved\":false,\"error\":\"" + JsonEscape(why) + "\"}");

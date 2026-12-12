@@ -313,4 +313,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get showAll => 'Show all';
+
+  @override
+  String get stayAfterExit => 'Keep monitoring after closing the window';
+
+  @override
+  String get stayAfterExitBody =>
+      'Off: closing the window stops the meter and removes the rectangle. On: both keep running when you close it, and Quit is how you stop them.';
+
+  @override
+  String get rectangleHotkeysNoStay =>
+      'Ctrl+Alt+L gives the rectangle its mouse back. Quit stops the meter and closes the rectangle.';
 }

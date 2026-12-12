@@ -586,6 +586,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show all'**
   String get showAll;
+
+  /// No description provided for @stayAfterExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep monitoring after closing the window'**
+  String get stayAfterExit;
+
+  /// No description provided for @stayAfterExitBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Off: closing the window stops the meter and removes the rectangle. On: both keep running when you close it, and Quit is how you stop them.'**
+  String get stayAfterExitBody;
+
+  /// No description provided for @rectangleHotkeysNoStay.
+  ///
+  /// In en, this message translates to:
+  /// **'Ctrl+Alt+L gives the rectangle its mouse back. Quit stops the meter and closes the rectangle.'**
+  String get rectangleHotkeysNoStay;
 }
 
 class _AppLocalizationsDelegate

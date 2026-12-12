@@ -236,7 +236,7 @@ void main() {
     await tester.pumpAndSettle();
     // Tall enough to show the per-program list under the charts: a render that
     // cuts it off is not evidence that it is there.
-    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.physicalSize = const Size(900, 1560);
     await tester.pumpAndSettle();
     // The per-program hours are the last section; if the render does not show
     // them, the picture is not evidence that they are drawn.
@@ -249,7 +249,7 @@ void main() {
     await pumpShell(tester, 'ar');
     await tester.tap(find.text('السجل'));
     await tester.pumpAndSettle();
-    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.physicalSize = const Size(900, 1560);
     await tester.pumpAndSettle();
     expect(find.byType(AppHourChart), findsOneWidget);
     await expectLater(find.byType(GexoNetApp), matchesGoldenFile('goldens/history_ar.png'));
