@@ -35,6 +35,11 @@ class WidgetApp extends StatelessWidget {
 }
 
 /// Polls the published figures once a second and draws the card.
+/// The window and column width the rectangle draws, in one place: the query,
+/// the bucketizer and the peak's divisor all read it, so a change to one cannot
+/// leave the others describing different data.
+const ChartSpec cardSpec = ChartSpec(window: Duration(minutes: 30), bucket: Duration(minutes: 1));
+
 class WidgetCard extends StatefulWidget {
   const WidgetCard({super.key, required this.core, this.clock});
 
@@ -150,11 +155,26 @@ class _WidgetCardState extends State<WidgetCard> {
       final int now = (widget.clock ?? DateTime.now)().millisecondsSinceEpoch ~/ 1000;
       final Map<String, dynamic> reply = await widget.core.query(
         'history.series',
-        <String, Object?>{'from': now - 1800, 'to': now + 60, 'granularity': 60},
+        <String, Object?>{
+          'from': now - 1800,
+          'to': now + 60,
+          'granularity': cardSpec.bucket.inSeconds,
+        },
       );
-      return bucketsFromSeries(reply, nowSecond: now);
+      return bucketsFromSeries(reply, nowSecond: now, spec: cardSpec);
     } catch (_) {
       return _buckets;
+    }
+  }
+
+  /// Hide the card, and nothing else: the meter keeps running in the dashboard
+  /// and the switch there brings the rectangle back.
+  Future<void> _hideRectangle() async {
+    try {
+      await widget.core.request('widget.hide_self');
+    } catch (_) {
+      // Same as the other button: the rectangle is not the place for errors
+      // about itself.
     }
   }
 
@@ -195,6 +215,7 @@ class _WidgetCardState extends State<WidgetCard> {
           buckets: _buckets,
           totalLabel: l10n?.today ?? '',
           peakLabel: l10n?.peak ?? '',
+          bucketSeconds: cardSpec.bucket.inSeconds,
           downLabel: l10n?.liveDown ?? '',
           upLabel: l10n?.liveUp ?? '',
           snapshot: _snapshot,
@@ -207,6 +228,8 @@ class _WidgetCardState extends State<WidgetCard> {
               DateTime.now().difference(_publishedAt!) > const Duration(seconds: 5),
           showAllLabel: l10n?.showAll ?? '',
           onShowAll: _openDashboard,
+          closeLabel: l10n?.hideRectangle ?? '',
+          onClose: _hideRectangle,
               ),
             ),
           ],

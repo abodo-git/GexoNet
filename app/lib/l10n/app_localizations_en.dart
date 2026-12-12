@@ -315,13 +315,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get showAll => 'Show all';
 
   @override
-  String get stayAfterExit => 'Keep monitoring after closing the window';
+  String get stayAfterExit => 'Exit keeps the rectangle running';
 
   @override
   String get stayAfterExitBody =>
-      'Off: closing the window stops the meter and removes the rectangle. On: both keep running when you close it, and Quit is how you stop them.';
+      'Applies to Exit in the tray menu. Off: Exit stops the meter and closes the rectangle. On: Exit leaves both running, and Stop monitoring and exit is the way out. Quit in this window always stops everything.';
 
   @override
   String get rectangleHotkeysNoStay =>
       'Ctrl+Alt+L gives the rectangle its mouse back. Quit stops the meter and closes the rectangle.';
+
+  @override
+  String get showRectangle => 'Show the rectangle';
+
+  @override
+  String get showRectangleBody =>
+      'Off hides it. The meter keeps counting either way, and this switch brings it back.';
+
+  @override
+  String get hideRectangle => 'Hide the rectangle';
+
+  @override
+  String get quitStopsMeter =>
+      'Quit stops measuring and closes the rectangle, whatever the Exit setting says.';
 }

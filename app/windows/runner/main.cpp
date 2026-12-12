@@ -130,7 +130,17 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   /* The rectangle runs as its own process, in a job object so it can never
    * outlive the dashboard that started it. */
   HANDLE widget_job = nullptr;
-  if (!widget_mode && start_widget) {
+  /* Read before starting anything, so a hidden rectangle never flashes on
+   * screen at launch waiting for the first check a second later. */
+  bool applied_visible = true;
+  if (!widget_mode) {
+    gx::DesktopSettings start_settings;
+    std::string start_error;
+    if (gx::LoadDesktopSettings(&start_settings, &start_error)) {
+      applied_visible = start_settings.rectangle_visible;
+    }
+  }
+  if (!widget_mode && start_widget && applied_visible) {
     widget_job = StartWidgetProcess();
   }
 
@@ -172,6 +182,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   const int kTrayOpen = 1;
   const int kTrayExit = 2;
   const int kTrayStop = 3;
+  const int kTrayShowRectangle = 4;
   NOTIFYICONDATAW tray = {};
   bool tray_added = false;
   auto show_dashboard = [&window]() {
@@ -197,6 +208,23 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     }
   };
   auto do_stop = [&]() { stop_everything(); };
+  /* The tray is a second way back to a hidden rectangle, next to the switch in
+   * the window. It saves the choice as well as showing the window: the loop
+   * hides the rectangle whenever the setting says hidden, so showing it
+   * without saving would last under a second. */
+  auto do_show_rectangle = [&]() {
+    gx::DesktopSettings show_settings;
+    std::string show_error;
+    if (gx::LoadDesktopSettings(&show_settings, &show_error)) {
+      show_settings.rectangle_visible = true;
+      gx::SaveDesktopSettings(show_settings, &show_error);
+    }
+    if (HWND rectangle = ::FindWindowW(nullptr, L"gexonet-rectangle")) {
+      ::ShowWindow(rectangle, SW_SHOW);
+    } else {
+      widget_job = StartWidgetProcess();
+    }
+  };
   const UINT kGexoAction = WM_APP + 2;
   const WPARAM kActionExit = 1;
   const WPARAM kActionStop = 2;
@@ -207,6 +235,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       menu_settings.stay_after_exit;
     HMENU menu = ::CreatePopupMenu();
     ::AppendMenuW(menu, MF_STRING, kTrayOpen, L"Open GexoNet");
+    ::AppendMenuW(menu, MF_STRING, kTrayShowRectangle, L"Show rectangle");
     ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     ::AppendMenuW(menu, MF_STRING, kTrayExit, L"Exit");
     /* Offered only when Exit keeps the app running, because that is the case
@@ -220,6 +249,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
         nullptr));
     ::DestroyMenu(menu);
     if (chosen == kTrayOpen) show_dashboard();
+    if (chosen == kTrayShowRectangle) do_show_rectangle();
     if (chosen == kTrayExit) do_exit();
     if (chosen == kTrayStop) do_stop();
   };
@@ -233,6 +263,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     wcscpy_s(tray.szTip, L"GexoNet");
     tray_added = ::Shell_NotifyIconW(NIM_ADD, &tray) != FALSE;
   }
+
+  /* The rectangle can be hidden from the card's own close button and brought
+   * back from the window, so the dashboard watches the setting and does the
+   * showing, hiding and starting. Nothing here stops the meter. */
+  ULONGLONG last_visible_check = 0;
 
   bool hidden_for_fullscreen = false;
   bool hide_on_fullscreen = widget_mode ? overlay::LoadHideOnFullscreen() : false;
@@ -266,6 +301,24 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
         ::SetForegroundWindow(window.GetHandle());
       }
       continue;
+    }
+    if (!widget_mode && ::GetTickCount64() - last_visible_check >= 1000) {
+      last_visible_check = ::GetTickCount64();
+      gx::DesktopSettings visible_settings;
+      std::string visible_error;
+      if (gx::LoadDesktopSettings(&visible_settings, &visible_error) &&
+          visible_settings.rectangle_visible != applied_visible) {
+        applied_visible = visible_settings.rectangle_visible;
+        if (applied_visible) {
+          if (HWND rectangle = ::FindWindowW(nullptr, L"gexonet-rectangle")) {
+            ::ShowWindow(rectangle, SW_SHOW);
+          } else if (!widget_job) {
+            widget_job = StartWidgetProcess();
+          }
+        } else if (HWND rectangle = ::FindWindowW(nullptr, L"gexonet-rectangle")) {
+          ::ShowWindow(rectangle, SW_HIDE);
+        }
+      }
     }
     if (!widget_mode && msg.message == kGexoAction) {
       if (msg.wParam == kActionExit) do_exit();

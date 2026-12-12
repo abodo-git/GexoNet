@@ -2,6 +2,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/chart/minute_buckets.dart';
 
 void main() {
+  test('the peak is divided by the bucket size the data came in', () {
+    // One column holding a whole minute of traffic: 1 MB in 60 seconds is
+    // 133 kbit/s. Divided by five seconds it read as 1.6 Mbit/s, twelve times
+    // the real figure, because the divisor was a number written beside the
+    // code rather than the bucket's own duration.
+    const TrafficBucket minute =
+        TrafficBucket(startSecond: 0, down: 1000000, up: 0);
+    expect(peakBitsPerSecond(<TrafficBucket>[minute], bucketSeconds: 60),
+        closeTo(133333.33, 0.01));
+    expect(peakBitsPerSecond(<TrafficBucket>[minute], bucketSeconds: 5),
+        closeTo(1600000, 0.01));
+    expect(peakBitsPerSecond(<TrafficBucket>[], bucketSeconds: 60), 0);
+    // A zero or nonsense width must not divide by zero.
+    expect(peakBitsPerSecond(<TrafficBucket>[minute], bucketSeconds: 0).isFinite,
+        isTrue);
+  });
+
   const ChartSpec spec = ChartSpec(window: Duration(minutes: 2), bucket: Duration(seconds: 5));
 
   test('every bucket in the window exists, oldest first', () {

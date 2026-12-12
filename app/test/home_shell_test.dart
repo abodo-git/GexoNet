@@ -318,6 +318,38 @@ void main() {
     expect(core.settings['always_on_top'], isFalse);
   });
 
+  testWidgets('hiding the rectangle is a saved choice, and it says so',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.refresh();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rectangle'));
+    await tester.pumpAndSettle();
+
+    // On by default, and the switch is the way back from the card's close
+    // button, so it has to reach the runner as a saved value.
+    final SwitchListTile tile = tester.widget<SwitchListTile>(
+        find.widgetWithText(SwitchListTile, 'Show the rectangle'));
+    expect(tile.value, isTrue);
+    expect(find.textContaining('The meter keeps counting either way'),
+        findsOneWidget);
+
+    await tester.tap(find.text('Show the rectangle'));
+    await tester.pumpAndSettle();
+    expect(core.settings['rectangle_visible'], isFalse,
+        reason: 'the switch has to reach the runner, which hides the window');
+    expect(
+        tester
+            .widget<SwitchListTile>(
+                find.widgetWithText(SwitchListTile, 'Show the rectangle'))
+            .value,
+        isFalse);
+    state.dispose();
+  });
+
   testWidgets('the two exclusive switches hand over in the same frame',
       (WidgetTester tester) async {
     final FakeCore core = FakeCore();
@@ -359,6 +391,9 @@ void main() {
     // Ctrl+Alt+G is only promised when the window can be closed and the app kept
     // running, which is off by default; the footnote says what Quit does instead.
     expect(find.textContaining('Ctrl+Alt+G'), findsNothing);
+    // The footnote sits under the switches, so it may need scrolling to.
+    await tester.scrollUntilVisible(
+        find.textContaining('Quit stops the meter'), 200);
     expect(find.textContaining('Quit stops the meter'), findsOneWidget);
   });
 
@@ -399,20 +434,25 @@ void stayAfterExitTests() {
         tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title));
 
     // Off by default: closing the window closes the app.
-    expect(tileOf('Keep monitoring after closing the window').value, isFalse);
+    expect(tileOf('Exit keeps the rectangle running').value, isFalse);
 
     // The fifth switch is below the fold of the test's window; scroll to it the
     // way a person would.
-    await tester.ensureVisible(find.text('Keep monitoring after closing the window'));
+    await tester.ensureVisible(find.text('Exit keeps the rectangle running'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Keep monitoring after closing the window'));
+    await tester.tap(find.text('Exit keeps the rectangle running'));
     await tester.pumpAndSettle();
     expect(core.settings['stay_after_exit'], isTrue,
         reason: 'the choice has to reach the runner, which reads it on close');
 
     // And the description says what the choice does not change, so the two
     // exits cannot be confused.
-    expect(find.textContaining('Quit is how you stop them'), findsOneWidget);
+    // The switch is about Exit, and says so: closing the window never stopped
+    // the meter, so a switch named after closing it was describing something
+    // it does not do.
+    expect(find.textContaining('Applies to Exit in the tray menu'), findsOneWidget);
+    expect(find.textContaining('Quit in this window always stops everything'),
+        findsOneWidget);
     state.dispose();
   });
 }

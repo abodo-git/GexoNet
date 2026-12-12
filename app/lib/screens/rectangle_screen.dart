@@ -7,13 +7,29 @@ import '../theme/gexo_colors.dart';
 /// How the rectangle behaves. He asked to choose between always on top and on
 /// the desktop; the other two were constants in the native code with no screen
 /// able to reach them.
-class RectangleScreen extends StatelessWidget {
+class RectangleScreen extends StatefulWidget {
   const RectangleScreen({super.key, required this.state});
 
   final AppState state;
 
   @override
+  State<RectangleScreen> createState() => _RectangleScreenState();
+}
+
+class _RectangleScreenState extends State<RectangleScreen> {
+  @override
+  void initState() {
+    super.initState();
+    /* Re-read the settings when the screen opens. The card's own close button
+     * hides the rectangle by saving this setting, and the window can outlive
+     * that moment, so a switch drawn from what the app read at launch would
+     * claim the rectangle is showing when it is not. */
+    widget.state.loadStatus();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final AppState state = widget.state;
     final AppLocalizations l10n = AppLocalizations.of(context)!;
     final Map<String, dynamic> settings = state.rectangleSettings;
 
@@ -38,6 +54,9 @@ class RectangleScreen extends StatelessWidget {
                 .titleMedium
                 ?.copyWith(color: GexoColors.primaryText)),
         const SizedBox(height: 8),
+        // First, because it is the one that decides whether there is a rectangle
+        // to configure at all.
+        switchRow('rectangle_visible', l10n.showRectangle, l10n.showRectangleBody),
         switchRow('always_on_top', l10n.alwaysOnTop, l10n.alwaysOnTopBody),
         switchRow('on_desktop', l10n.onDesktop, l10n.onDesktopBody),
         switchRow(

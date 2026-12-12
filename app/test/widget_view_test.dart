@@ -217,6 +217,26 @@ void rectangleIsTheCardTests() {
 /// The rectangle shows the program that used the connection last, not the
 /// biggest of the day: "آخر برنامج" is what he asked for.
 void lastAppTests() {
+  testWidgets('the small close button hides the rectangle and asks nothing else',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: WidgetCard(core: core),
+    ));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // One command, and it is the one that only hides this window: no stop, no
+    // exit, so the meter carries on.
+    expect(core.requests.where((String r) => r == 'widget.hide_self').length, 1);
+    expect(core.requests, isNot(contains('monitor.stop')));
+    expect(core.requests, isNot(contains('app.exit')));
+  });
+
   testWidgets('the card shows the most recent program the core names',
       (WidgetTester tester) async {
     final FakeCore core = FakeCore();

@@ -52,3 +52,29 @@ while it runs brings the existing window forward by that name, and with two
 windows sharing it that could be the rectangle, which is the least useful window
 to raise when the rectangle is ignoring the mouse. The rectangle is now
 `gexonet-rectangle`; the dashboard keeps `gexonet`.
+
+## Hiding the rectangle
+
+The rectangle can be off screen without stopping anything. Two ways in, one
+switch back:
+
+- The small close button on the card hides the rectangle and saves the choice.
+- The Rectangle screen's first switch, "Show the rectangle", does the same and
+  brings it back.
+
+Hiding is not stopping. The dashboard owns the measurement, so the rectangle
+process keeps running, the meter keeps counting, and the switch reads the saved
+value rather than a default, so it cannot claim the rectangle is showing while
+it is not. A hidden rectangle is not started at launch: the runner reads the
+setting before it starts anything, so there is no flash of a rectangle nobody
+asked for.
+
+What is exercised in CI: the same native commands the button and the switch
+send, driven by `gx_window_probe --visibility`, which names the window
+(`gexonet-rectangle`) instead of counting topmost frameless windows, so a
+hidden window, a window that was never started and a window moved to the
+desktop layer are three separate answers. It also proves the meter's published
+byte count still climbs while the rectangle is hidden, and that restoring
+twice leaves exactly one rectangle. What is not exercised: the actual mouse
+click on the button, and the switch's tap in a real session. Both send the
+commands the probe sends.

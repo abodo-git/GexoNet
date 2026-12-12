@@ -842,6 +842,8 @@ char* gexonet_request(const char* method, const char* params_json) {
         JsonInt(params_json, "hide_on_fullscreen", settings.hide_on_fullscreen ? 1 : 0) != 0;
     settings.stay_after_exit =
         JsonInt(params_json, "stay_after_exit", settings.stay_after_exit ? 1 : 0) != 0;
+    settings.rectangle_visible =
+        JsonInt(params_json, "rectangle_visible", settings.rectangle_visible ? 1 : 0) != 0;
     std::string why;
     if (!gx::SaveDesktopSettings(settings, &why)) {
       return Dup("{\"saved\":false,\"error\":\"" + JsonEscape(why) + "\"}");
@@ -855,6 +857,32 @@ char* gexonet_request(const char* method, const char* params_json) {
     const bool shown = gx::ShowNotification(title, body, &why);
     return Dup(shown ? "{\"shown\":true}"
                      : "{\"shown\":false,\"error\":\"" + JsonEscape(why) + "\"}");
+  }
+  if (m == "widget.hide_self") {
+#ifdef _WIN32
+    /* The close button on the card: hide the rectangle, not the meter. The
+     * dashboard owns the measurement, so hiding this window costs nothing, and
+     * the switch in the window brings it back. */
+    /* The choice is saved, not just this window's state: the switch in the
+     * window reads the same value, and a rectangle hidden here must not come
+     * back the next time the app starts. */
+    gx::DesktopSettings hidden_settings;
+    std::string settings_error;
+    bool saved = false;
+    if (gx::LoadDesktopSettings(&hidden_settings, &settings_error)) {
+      hidden_settings.rectangle_visible = false;
+      saved = gx::SaveDesktopSettings(hidden_settings, &settings_error);
+    }
+    if (HWND rectangle = ::FindWindowW(nullptr, L"gexonet-rectangle")) {
+      ::ShowWindow(rectangle, SW_HIDE);
+      return Dup(saved ? "{\"hidden\":true,\"rectangle_visible\":false}"
+                       : "{\"hidden\":true,\"saved\":false}");
+    }
+    return Dup(saved ? "{\"hidden\":false,\"rectangle_visible\":false,\"error\":\"the rectangle window was not found\"}"
+                     : "{\"hidden\":false,\"error\":\"the rectangle window was not found\"}");
+#else
+    return Dup("{\"hidden\":false,\"error\":\"only Windows has a rectangle window\"}");
+#endif
   }
   if (m == "app.show_dashboard") {
 #ifdef _WIN32
@@ -920,10 +948,19 @@ char* gexonet_query(const char* method, const char* params_json) {
     if (!gx::LoadDesktopSettings(&settings, &why)) {
       return Dup("{\"error\":\"" + JsonEscape(why) + "\"}");
     }
-    return Dup(std::string("{\"always_on_top\":") + (settings.always_on_top ? "true" : "false") +
-               ",\"on_desktop\":" + (settings.on_desktop ? "true" : "false") +
-               ",\"click_through\":" + (settings.click_through ? "true" : "false") +
-               ",\"hide_on_fullscreen\":" + (settings.hide_on_fullscreen ? "true" : "false") +
+    /* Every switch the screen draws comes back from here. A field left out of
+     * this reply is a switch drawn from a default: it shows a state nobody
+     * saved, and the card's close button would hide the rectangle while the
+     * switch that brings it back still said it was showing. */
+    const auto flag = [](bool value) { return value ? "true" : "false"; };
+    return Dup(std::string("{\"always_on_top\":") + flag(settings.always_on_top) +
+               ",\"on_desktop\":" + flag(settings.on_desktop) +
+               ",\"click_through\":" + flag(settings.click_through) +
+               ",\"hide_on_fullscreen\":" + flag(settings.hide_on_fullscreen) +
+               ",\"stay_after_exit\":" + flag(settings.stay_after_exit) +
+               ",\"hotkey_mouse_back\":" + flag(settings.hotkey_mouse_back) +
+               ",\"hotkey_dashboard\":" + flag(settings.hotkey_dashboard) +
+               ",\"rectangle_visible\":" + flag(settings.rectangle_visible) +
                "}");
   }
   if (m == "app.status") {

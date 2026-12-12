@@ -142,9 +142,14 @@ class _HomeShellState extends State<HomeShell> {
                           localeCode: l10n.localeName,
                           onChanged: widget.state.setLocale,
                         ),
+                        // It stops everything even when the tray's Exit is set
+                        // to leave the app running, so it says so.
                         TextButton(
                           onPressed: widget.state.quit,
-                          child: Text(l10n.quit),
+                          child: Tooltip(
+                            message: l10n.quitStopsMeter,
+                            child: Text(l10n.quit),
+                          ),
                         ),
                       ],
                     ),

@@ -29,6 +29,9 @@ class TrafficCard extends StatelessWidget {
     this.stale = false,
     this.onShowAll,
     this.showAllLabel = '',
+    this.onClose,
+    this.closeLabel = '',
+    this.bucketSeconds = 5,
   });
 
   final List<TrafficBucket> buckets;
@@ -58,11 +61,21 @@ class TrafficCard extends StatelessWidget {
   final VoidCallback? onShowAll;
   final String showAllLabel;
 
+  /// A small close button on the card. It hides the rectangle and nothing else:
+  /// the meter lives in the dashboard, so hiding this window costs no data, and
+  /// the switch in the window brings it back.
+  final VoidCallback? onClose;
+  final String closeLabel;
+
+  /// How long each column covers. The peak is divided by this, never by a
+  /// number written next to the code.
+  final int bucketSeconds;
+
   @override
   Widget build(BuildContext context) {
     final List<TrafficBucket> ordered = inReadingOrder(buckets, rtl: rtl);
     final int peak = ordered.fold<int>(0, (int m, TrafficBucket b) => b.total > m ? b.total : m);
-    final double peakBps = peak * 8 / (buckets.isEmpty ? 1 : 5);
+    final double peakBps = peakBitsPerSecond(buckets, bucketSeconds: bucketSeconds);
 
     final Formatted down =
         stale ? const Formatted('—', '') : formatBitsPerSecond(snapshot.downBps);
@@ -112,6 +125,21 @@ class TrafficCard extends StatelessWidget {
                     child: _live(up, GexoColors.up, compact, upLabel),
                   ),
                 ),
+                if (onClose != null) ...<Widget>[
+                  const SizedBox(width: 4),
+                  Tooltip(
+                    message: closeLabel,
+                    child: InkWell(
+                      onTap: onClose,
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: Icon(Icons.close,
+                            size: compact ? 12 : 14,
+                            color: GexoColors.secondaryText),
+                      ),
+                    ),
+                  ),
+                ],
                 SizedBox(width: compact ? 6 : 10),
                 Flexible(
                   child: FittedBox(

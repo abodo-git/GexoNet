@@ -320,13 +320,27 @@ class AppLocalizationsAr extends AppLocalizations {
   String get showAll => 'عرض الكل';
 
   @override
-  String get stayAfterExit => 'استمرار المراقبة بعد إغلاق النافذة';
+  String get stayAfterExit => '«إنهاء» يُبقي المستطيل يعمل';
 
   @override
   String get stayAfterExitBody =>
-      'مغلق: إغلاق النافذة يوقف القياس ويُغلق المستطيل. مفتوح: يظل الاثنان يعملان بعد الإغلاق، و«إنهاء» هو ما يوقفهما.';
+      'يخصّ «إنهاء» في قائمة شريط المهام. مغلق: يوقف القياس ويُغلق المستطيل. مفتوح: يتركهما يعملان، و«إيقاف المراقبة والإنهاء» هو المخرج. زر «إنهاء» في هذه النافذة يوقف كل شيء دائمًا.';
 
   @override
   String get rectangleHotkeysNoStay =>
       'Ctrl+Alt+L يعيد الفأرة إلى المستطيل. و«إنهاء» يوقف القياس ويُغلق المستطيل.';
+
+  @override
+  String get showRectangle => 'إظهار المستطيل';
+
+  @override
+  String get showRectangleBody =>
+      'مغلق: يختفي المستطيل. العدّاد يستمر في الحالتين، وهذا المفتاح يعيده.';
+
+  @override
+  String get hideRectangle => 'إخفاء المستطيل';
+
+  @override
+  String get quitStopsMeter =>
+      '«إنهاء» يوقف القياس ويُغلق المستطيل، مهما كان إعداد «إنهاء» في شريط المهام.';
 }

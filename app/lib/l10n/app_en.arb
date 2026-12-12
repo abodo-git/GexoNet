@@ -187,7 +187,11 @@
   "ruleRefused": "Windows did not accept the change, so the program is not blocked. The details are in gexonet.log.",
   "measurementStopped": "Measurement stopped: Windows closed the session GexoNet reads. Restart GexoNet to measure again.",
   "showAll": "Show all",
-  "stayAfterExit": "Keep monitoring after closing the window",
-  "stayAfterExitBody": "Off: closing the window stops the meter and removes the rectangle. On: both keep running when you close it, and Quit is how you stop them.",
-  "rectangleHotkeysNoStay": "Ctrl+Alt+L gives the rectangle its mouse back. Quit stops the meter and closes the rectangle."
+  "stayAfterExit": "Exit keeps the rectangle running",
+  "stayAfterExitBody": "Applies to Exit in the tray menu. Off: Exit stops the meter and closes the rectangle. On: Exit leaves both running, and Stop monitoring and exit is the way out. Quit in this window always stops everything.",
+  "rectangleHotkeysNoStay": "Ctrl+Alt+L gives the rectangle its mouse back. Quit stops the meter and closes the rectangle.",
+  "showRectangle": "Show the rectangle",
+  "showRectangleBody": "Off hides it. The meter keeps counting either way, and this switch brings it back.",
+  "hideRectangle": "Hide the rectangle",
+  "quitStopsMeter": "Quit stops measuring and closes the rectangle, whatever the Exit setting says."
 }

@@ -590,13 +590,13 @@ abstract class AppLocalizations {
   /// No description provided for @stayAfterExit.
   ///
   /// In en, this message translates to:
-  /// **'Keep monitoring after closing the window'**
+  /// **'Exit keeps the rectangle running'**
   String get stayAfterExit;
 
   /// No description provided for @stayAfterExitBody.
   ///
   /// In en, this message translates to:
-  /// **'Off: closing the window stops the meter and removes the rectangle. On: both keep running when you close it, and Quit is how you stop them.'**
+  /// **'Applies to Exit in the tray menu. Off: Exit stops the meter and closes the rectangle. On: Exit leaves both running, and Stop monitoring and exit is the way out. Quit in this window always stops everything.'**
   String get stayAfterExitBody;
 
   /// No description provided for @rectangleHotkeysNoStay.
@@ -604,6 +604,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ctrl+Alt+L gives the rectangle its mouse back. Quit stops the meter and closes the rectangle.'**
   String get rectangleHotkeysNoStay;
+
+  /// No description provided for @showRectangle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the rectangle'**
+  String get showRectangle;
+
+  /// No description provided for @showRectangleBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Off hides it. The meter keeps counting either way, and this switch brings it back.'**
+  String get showRectangleBody;
+
+  /// No description provided for @hideRectangle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the rectangle'**
+  String get hideRectangle;
+
+  /// No description provided for @quitStopsMeter.
+  ///
+  /// In en, this message translates to:
+  /// **'Quit stops measuring and closes the rectangle, whatever the Exit setting says.'**
+  String get quitStopsMeter;
 }
 
 class _AppLocalizationsDelegate

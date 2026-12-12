@@ -134,6 +134,18 @@ List<TrafficBucket> bucketsFromSeries(
   return bucketize(traffic, nowSecond: nowSecond, spec: spec);
 }
 
+/// The tallest column as a rate, divided by the bucket's own duration.
+///
+/// The divisor has to be the bucket size the data came in. The rectangle asks
+/// the core for one row per minute, and dividing a minute of bytes by five
+/// seconds reported a peak twelve times the real one.
+double peakBitsPerSecond(List<TrafficBucket> buckets, {required int bucketSeconds}) {
+  if (buckets.isEmpty) return 0;
+  final int peak =
+      buckets.fold<int>(0, (int m, TrafficBucket b) => b.total > m ? b.total : m);
+  return peak * 8 / (bucketSeconds <= 0 ? 1 : bucketSeconds);
+}
+
 /// Buckets of a fixed size covering a fixed window, for ranges where the core
 /// already returns one row per hour or per day. Points outside the window are
 /// ignored rather than clamped to an edge, the same rule the minute buckets use.

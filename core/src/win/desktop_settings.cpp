@@ -57,6 +57,8 @@ bool LoadDesktopSettings(DesktopSettings* out, std::string* error) {
   out->hotkey_dashboard = value != 0;
   ReadInt(key, L"stay_after_exit", out->stay_after_exit ? 1 : 0, &value);
   out->stay_after_exit = value != 0;
+  ReadInt(key, L"rectangle_visible", out->rectangle_visible ? 1 : 0, &value);
+  out->rectangle_visible = value != 0;
   RegCloseKey(key);
   return true;
 }
@@ -75,6 +77,7 @@ bool SaveDesktopSettings(const DesktopSettings& settings, std::string* error) {
   WriteInt(key, L"hotkey_mouse_back", settings.hotkey_mouse_back ? 1 : 0);
   WriteInt(key, L"hotkey_dashboard", settings.hotkey_dashboard ? 1 : 0);
   WriteInt(key, L"stay_after_exit", settings.stay_after_exit ? 1 : 0);
+  WriteInt(key, L"rectangle_visible", settings.rectangle_visible ? 1 : 0);
   RegCloseKey(key);
   return true;
 }
