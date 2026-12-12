@@ -13,6 +13,7 @@ import 'support/fake_core.dart';
 /// by program. If they disagree, one of them is lying, and the screen has no way
 /// to tell him which.
 void main() {
+  historyFailureTests();
   noticeTimeTests();
   liveStalenessTests();
   test('the programs add up to the hours they were taken from', () async {
@@ -188,5 +189,33 @@ void noticeTimeTests() {
     // "A budget you set has been reached" with no time is true all day.
     expect(find.textContaining('3 h ago'), findsOneWidget,
         reason: 'the notice does not say when the budget was reached');
+  });
+}
+
+/// When the history read fails, the window must not say nothing is being
+/// counted: it is counting, and the numbers on screen are the last that worked.
+void historyFailureTests() {
+  testWidgets('a failed history read says so, and does not claim the meter stopped',
+      (WidgetTester tester) async {
+    final DateTime fixed = DateTime(2026, 12, 11, 14, 30);
+    final FakeCore core = FakeCore(
+      nowSeconds: fixed.millisecondsSinceEpoch ~/ 1000,
+      apps: <Map<String, dynamic>>[
+        <String, dynamic>{'app_id': 1, 'name': 'chrome.exe', 'bytes': 3100000000},
+      ],
+    );
+    final AppState state = AppState(core, clock: () => fixed);
+    await state.loadStatus();
+    await state.refresh();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+
+    core.failHistory = true;
+    await state.refresh();
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('last reading that worked'), findsOneWidget);
+    expect(find.textContaining('could not start measuring'), findsNothing,
+        reason: 'it is measuring; saying otherwise is a false alarm');
   });
 }

@@ -274,4 +274,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String agoDays(int n) {
     return 'قبل $n يوم';
   }
+
+  @override
+  String get historyFailed =>
+      'تعذّرت قراءة الأرقام الآن. ما تراه هو آخر قراءة ناجحة.';
+
+  @override
+  String get settingsFailed => 'تعذّر حفظ هذا الإعداد.';
 }

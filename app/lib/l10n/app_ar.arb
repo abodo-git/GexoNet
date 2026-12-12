@@ -76,5 +76,7 @@
   "totalYesterdayOn": "أمس، {date}: {bytes}",
   "agoMinutes": "قبل {n} دقيقة",
   "agoHours": "قبل {n} ساعة",
-  "agoDays": "قبل {n} يوم"
+  "agoDays": "قبل {n} يوم",
+  "historyFailed": "تعذّرت قراءة الأرقام الآن. ما تراه هو آخر قراءة ناجحة.",
+  "settingsFailed": "تعذّر حفظ هذا الإعداد."
 }

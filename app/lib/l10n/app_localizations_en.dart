@@ -275,4 +275,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String agoDays(int n) {
     return '$n d ago';
   }
+
+  @override
+  String get historyFailed =>
+      'The numbers could not be read just now. What you see is the last reading that worked.';
+
+  @override
+  String get settingsFailed => 'That setting could not be saved.';
 }

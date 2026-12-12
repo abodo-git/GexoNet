@@ -556,6 +556,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{n} d ago'**
   String agoDays(int n);
+
+  /// No description provided for @historyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The numbers could not be read just now. What you see is the last reading that worked.'**
+  String get historyFailed;
+
+  /// No description provided for @settingsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That setting could not be saved.'**
+  String get settingsFailed;
 }
 
 class _AppLocalizationsDelegate

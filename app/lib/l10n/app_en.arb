@@ -168,5 +168,7 @@
         "type": "int"
       }
     }
-  }
+  },
+  "historyFailed": "The numbers could not be read just now. What you see is the last reading that worked.",
+  "settingsFailed": "That setting could not be saved."
 }
