@@ -215,7 +215,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: WidgetCard(core: core),
+      home: WidgetCard(core: core, clock: () => DateTime(2026, 12, 11, 14, 30)),
     ));
     await tester.pump(const Duration(milliseconds: 200));
     await expectLater(find.byType(WidgetCard), matchesGoldenFile('goldens/rectangle.png'));

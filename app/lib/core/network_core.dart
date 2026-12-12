@@ -16,6 +16,7 @@ class LiveSnapshot {
     required this.decodeFailures,
     required this.lateEvents,
     required this.lateBytes,
+    this.etwEnded = false,
   });
 
   final double downBps;
@@ -28,6 +29,10 @@ class LiveSnapshot {
   final int decodeFailures;
   final int lateEvents;
   final int lateBytes;
+
+  /// True when Windows ended the ETW session without being asked to. The rates
+  /// then decay to zero and an idle machine looks exactly the same.
+  final bool etwEnded;
 
   /// True when the core reports anything that could make a number wrong. The
   /// UI shows this instead of quietly presenting a low total as the truth.
@@ -57,6 +62,7 @@ class LiveSnapshot {
         decodeFailures: _int(json['decode_failures']),
         lateEvents: _int(json['late_events']),
         lateBytes: _int(json['late_bytes']),
+        etwEnded: json['etw_ended'] == true,
       );
 
   static const LiveSnapshot empty = LiveSnapshot(

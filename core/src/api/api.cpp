@@ -265,7 +265,7 @@ class Runtime {
                   "\"top_app_name\":\"%s\","
                   "\"top_app_bps\":%.0f,\"events\":%llu,\"bytes\":%llu,"
                   "\"lost_events\":%llu,\"decode_failures\":%llu,"
-                  "\"late_events\":%llu,\"late_bytes\":%llu}",
+                  "\"late_events\":%llu,\"late_bytes\":%llu,\"etw_ended\":%s}",
                   down, up, has_top ? top_app : 0u, JsonEscape(top_name).c_str(),
                   has_top ? static_cast<double>(top_bytes) / 10.0 : 0.0,
                   static_cast<unsigned long long>(stats.events),
@@ -273,7 +273,8 @@ class Runtime {
                   static_cast<unsigned long long>(stats.lost),
                   static_cast<unsigned long long>(stats.decode_failures),
                   static_cast<unsigned long long>(aggregator_.lateEvents()),
-                  static_cast<unsigned long long>(aggregator_.lateBytes()));
+                  static_cast<unsigned long long>(aggregator_.lateBytes()),
+                  stats.ended ? "true" : "false");
     return std::string(buf);
   }
 

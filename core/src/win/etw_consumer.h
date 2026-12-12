@@ -16,6 +16,10 @@ struct EtwStats {
   uint64_t lost = 0;
   uint64_t decode_failures = 0; /* malformed payloads: a real defect */
   uint64_t skipped_empty = 0;   /* zero-byte transfers: expected, not a defect */
+  /* True when Windows ended the session without being asked to. The consumer
+   * thread is then gone, events stop arriving, and the rates decay to zero: the
+   * meter would report "no traffic" while measuring nothing. */
+  bool ended = false;
 };
 
 /* Real-time consumer for Microsoft-Windows-Kernel-Network.
@@ -52,6 +56,7 @@ class EtwConsumer {
   Impl* impl_ = nullptr;
   Callback cb_;
   std::atomic<bool> running_{false};
+  std::atomic<bool> ended_{false};
   mutable EtwStats stats_;
 };
 

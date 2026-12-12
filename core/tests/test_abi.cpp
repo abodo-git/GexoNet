@@ -58,6 +58,9 @@ TEST(abi_live_snapshot_is_json_with_the_fields_the_ui_reads) {
   CHECK(json.find("\"up_bps\"") != std::string::npos);
   CHECK(json.find("\"top_app_id\"") != std::string::npos);
   CHECK(json.find("\"lost_events\"") != std::string::npos);
+  /* Whether Windows ended the ETW session under us: without it the rates decay
+   * to zero and the window reports an idle machine instead of a stopped meter. */
+  CHECK(json.find("\"etw_ended\":false") != std::string::npos);
 }
 
 TEST(abi_unimplemented_calls_say_so) {

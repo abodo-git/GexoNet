@@ -184,5 +184,6 @@
       }
     }
   },
-  "ruleRefused": "Windows did not accept the change, so the program is not blocked. The details are in gexonet.log."
+  "ruleRefused": "Windows did not accept the change, so the program is not blocked. The details are in gexonet.log.",
+  "measurementStopped": "Measurement stopped: Windows closed the session GexoNet reads. Restart GexoNet to measure again."
 }

@@ -574,6 +574,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Windows did not accept the change, so the program is not blocked. The details are in gexonet.log.'**
   String get ruleRefused;
+
+  /// No description provided for @measurementStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Measurement stopped: Windows closed the session GexoNet reads. Restart GexoNet to measure again.'**
+  String get measurementStopped;
 }
 
 class _AppLocalizationsDelegate

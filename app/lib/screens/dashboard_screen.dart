@@ -94,6 +94,15 @@ class DashboardScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
         ],
+        // Windows can end the session under us; the numbers then decay to zero
+        // and an idle machine looks exactly the same as a stopped meter.
+        if (state.snapshot.etwEnded) ...<Widget>[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(l10n.measurementStopped,
+                style: const TextStyle(color: Color(0xFFE57373), fontSize: 12)),
+          ),
+        ],
         // The core counts what it could not read. Until now nothing showed it,
         // so a total that was low because events were dropped looked exactly
         // like a total that was low because the traffic was low.

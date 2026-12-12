@@ -14,6 +14,7 @@ import 'support/fake_core.dart';
 /// by program. If they disagree, one of them is lying, and the screen has no way
 /// to tell him which.
 void main() {
+  measurementStoppedTests();
   ruleRefusalTests();
   degradedTests();
   historyFailureTests();
@@ -289,6 +290,40 @@ void ruleRefusalTests() {
     expect(find.textContaining('did not accept the change'), findsOneWidget);
     // And not the core's own English sentence: the window may be in Arabic.
     expect(find.textContaining('firewall policy is managed'), findsNothing);
+    state.dispose();
+  });
+}
+
+/// Windows can end the ETW session under the app. The rates then decay to zero,
+/// and an idle machine looks exactly like a stopped meter.
+void measurementStoppedTests() {
+  testWidgets('a session Windows closed says so, instead of showing zero',
+      (WidgetTester tester) async {
+    final DateTime fixed = DateTime(2026, 12, 11, 14, 30);
+    final FakeCore core = FakeCore(nowSeconds: fixed.millisecondsSinceEpoch ~/ 1000);
+    final AppState state = AppState(core, clock: () => fixed);
+    await state.loadStatus();
+    await state.start();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+
+    core.emitTick(const LiveSnapshot(
+      downBps: 0,
+      upBps: 0,
+      topAppId: 0,
+      topAppBps: 0,
+      events: 0,
+      bytes: 0,
+      lostEvents: 0,
+      decodeFailures: 0,
+      lateEvents: 0,
+      lateBytes: 0,
+      etwEnded: true,
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Measurement stopped'), findsOneWidget,
+        reason: 'a stopped meter showing zero reads as an idle machine');
     state.dispose();
   });
 }
