@@ -190,10 +190,17 @@ int RunVisibility(DWORD root, const std::string& exe, std::string* out) {
    * same setting the rectangle reads, so two reads a few seconds apart say
    * whether it was still measuring with the rectangle off screen. */
   const std::string live_before = core.Ask("settings.get", "{\"key\":\"live\"}");
-  Sleep(4000);
+  Sleep(6000);
   const std::string live_after = core.Ask("settings.get", "{\"key\":\"live\"}");
   const long long bytes_before = NumberAfterWord(live_before, "bytes");
   const long long bytes_after = NumberAfterWord(live_after, "bytes");
+  /* The publish timestamp is the proof that the meter is still running: it
+   * moves on every tick whether or not anything used the network. Byte growth
+   * is reported beside it, but requiring it made this check depend on ambient
+   * traffic, and a quiet runner then failed a healthy build. */
+  const long long ts_before = NumberAfterWord(live_before, "ts");
+  const long long ts_after = NumberAfterWord(live_after, "ts");
+  const bool publisher_alive = ts_after > ts_before && ts_before > 0;
 
   /* What the Settings switch sends, twice. */
   int restore_exists[2] = {0, 0};
@@ -211,20 +218,22 @@ int RunVisibility(DWORD root, const std::string& exe, std::string* out) {
   const bool switch_readable =
       settings_after_hide.find("\"rectangle_visible\":") != std::string::npos;
 
-  char buffer[1200];
+  char buffer[1600];
   std::snprintf(
       buffer, sizeof(buffer),
       "{\"core\":\"%s\",\"shown\":{\"exists\":%d,\"visible\":%d,\"hidden\":%d},"
       "\"hide_reply\":\"%s\",\"after_hide\":{\"exists\":%d,\"visible\":%d,\"hidden\":%d},"
       "\"switch_readable\":%s,\"switch_says_hidden\":%s,"
-      "\"processes\":[%d,%d,%d],\"bytes\":[%lld,%lld],\"live_changed\":%s,"
+      "\"processes\":[%d,%d,%d],\"bytes\":[%lld,%lld],\"ts\":[%lld,%lld],"
+      "\"publisher_alive\":%s,\"live_changed\":%s,"
       "\"restore_1\":{\"exists\":%d,\"visible\":%d},"
       "\"restore_2\":{\"exists\":%d,\"visible\":%d}}",
       core_loaded ? "loaded" : "missing",
       shown.exists, shown.visible, shown.hidden, hide.c_str(), after_hide.exists,
       after_hide.visible, after_hide.hidden, switch_readable ? "true" : "false",
       switch_says_hidden ? "true" : "false", processes_before, processes_hidden,
-      processes_restored, bytes_before, bytes_after,
+      processes_restored, bytes_before, bytes_after, ts_before, ts_after,
+      publisher_alive ? "true" : "false",
       live_before != live_after && !live_before.empty() ? "true" : "false",
       restore_exists[0], restore_visible[0], restore_exists[1], restore_visible[1]);
   *out = buffer;
@@ -239,7 +248,7 @@ int RunVisibility(DWORD root, const std::string& exe, std::string* out) {
   if (after_hide.exists > 1) return 1;
   /* The switch that brings it back has to agree that it is gone. */
   if (!switch_says_hidden) return 1;
-  if (bytes_after <= bytes_before) return 1;
+  if (!publisher_alive) return 1;
   if (restore_exists[0] != 1 || restore_visible[0] != 1) return 1;
   /* Restoring twice must leave exactly one rectangle, not two. */
   if (restore_exists[1] != 1 || restore_visible[1] != 1) return 1;
