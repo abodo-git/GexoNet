@@ -145,7 +145,7 @@
       }
     }
   },
-  "agoMinutes": "{n} min ago",
+  "agoMinutes": "{n, plural, =1{1 min ago} other{{n} min ago}}",
   "@agoMinutes": {
     "placeholders": {
       "n": {
@@ -153,7 +153,7 @@
       }
     }
   },
-  "agoHours": "{n} h ago",
+  "agoHours": "{n, plural, =1{1 h ago} other{{n} h ago}}",
   "@agoHours": {
     "placeholders": {
       "n": {
@@ -161,7 +161,7 @@
       }
     }
   },
-  "agoDays": "{n} d ago",
+  "agoDays": "{n, plural, =1{1 d ago} other{{n} d ago}}",
   "@agoDays": {
     "placeholders": {
       "n": {

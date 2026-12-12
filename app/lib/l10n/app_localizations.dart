@@ -542,19 +542,19 @@ abstract class AppLocalizations {
   /// No description provided for @agoMinutes.
   ///
   /// In en, this message translates to:
-  /// **'{n} min ago'**
+  /// **'{n, plural, =1{1 min ago} other{{n} min ago}}'**
   String agoMinutes(int n);
 
   /// No description provided for @agoHours.
   ///
   /// In en, this message translates to:
-  /// **'{n} h ago'**
+  /// **'{n, plural, =1{1 h ago} other{{n} h ago}}'**
   String agoHours(int n);
 
   /// No description provided for @agoDays.
   ///
   /// In en, this message translates to:
-  /// **'{n} d ago'**
+  /// **'{n, plural, =1{1 d ago} other{{n} d ago}}'**
   String agoDays(int n);
 
   /// No description provided for @historyFailed.

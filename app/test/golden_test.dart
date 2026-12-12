@@ -244,6 +244,17 @@ void main() {
     await expectLater(find.byType(GexoNetApp), matchesGoldenFile('goldens/history.png'));
   });
 
+  testWidgets('golden history arabic', skip: !Platform.isLinux,
+      (WidgetTester tester) async {
+    await pumpShell(tester, 'ar');
+    await tester.tap(find.text('السجل'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(900, 1400);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppHourChart), findsOneWidget);
+    await expectLater(find.byType(GexoNetApp), matchesGoldenFile('goldens/history_ar.png'));
+  });
+
   testWidgets('golden shell unelevated', skip: !Platform.isLinux,
       (WidgetTester tester) async {
     await pumpShell(tester, 'en', elevated: false);

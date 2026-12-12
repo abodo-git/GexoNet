@@ -262,7 +262,9 @@ class _LimitNotice extends StatelessWidget {
         color: const Color(0x33FFB74D),
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Text('$sentence ${_ago(l10n, DateTime.now())}'.trim(),
+      // The time sits inside the sentence rather than after a full stop: "…
+      // reached. 3 h ago." leaves the time dangling as a fragment.
+      child: Text('$sentence (${_ago(l10n, DateTime.now())})'.trim(),
           style: const TextStyle(color: Color(0xFFFFD180), fontSize: 12)),
     );
   }
