@@ -259,13 +259,20 @@ class Runtime {
 
     const std::string top_name =
         has_top && app_names_.count(top_app) ? app_names_.at(top_app) : std::string();
+    /* The most recent program, and what it is doing right now. */
+    const std::string last_app_name =
+        last_app_id_ != 0 && app_names_.count(last_app_id_) ? app_names_.at(last_app_id_)
+                                                            : std::string();
+    const double last_app_bps =
+        last_app_id_ != 0 ? rates_.rate(last_app_id_, Direction::Down, now, 3) : 0.0;
     char buf[768];
     std::snprintf(buf, sizeof(buf),
                   "{\"down_bps\":%.0f,\"up_bps\":%.0f,\"top_app_id\":%u,"
                   "\"top_app_name\":\"%s\","
                   "\"top_app_bps\":%.0f,\"events\":%llu,\"bytes\":%llu,"
                   "\"lost_events\":%llu,\"decode_failures\":%llu,"
-                  "\"late_events\":%llu,\"late_bytes\":%llu,\"etw_ended\":%s}",
+                  "\"late_events\":%llu,\"late_bytes\":%llu,\"etw_ended\":%s,"
+                  "\"last_app_name\":\"%s\",\"last_app_bps\":%.0f}",
                   down, up, has_top ? top_app : 0u, JsonEscape(top_name).c_str(),
                   has_top ? static_cast<double>(top_bytes) / 10.0 : 0.0,
                   static_cast<unsigned long long>(stats.events),
@@ -274,7 +281,8 @@ class Runtime {
                   static_cast<unsigned long long>(stats.decode_failures),
                   static_cast<unsigned long long>(aggregator_.lateEvents()),
                   static_cast<unsigned long long>(aggregator_.lateBytes()),
-                  stats.ended ? "true" : "false");
+                  stats.ended ? "true" : "false",
+                  JsonEscape(last_app_name).c_str(), last_app_bps);
     return std::string(buf);
   }
 
@@ -607,6 +615,12 @@ class Runtime {
       }
     }
     const uint32_t app_id = pid_app_.count(e.pid) ? pid_app_[e.pid] : 0;
+    /* The last program to move bytes, which is what the rectangle shows: he
+     * asked for the most recent one, not the biggest of the day. */
+    if (app_id != 0) {
+      last_app_id_ = app_id;
+      last_app_ts_ = ts_sec;
+    }
     /* Provisional app identity is the pid until the app table is fed from the
      * process map; every byte is also counted in the machine aggregate. */
     aggregator_.add(ts_sec, app_id, e.dir, e.size);
@@ -754,7 +768,10 @@ class Runtime {
   Database db_;
   std::string db_path_;
   std::map<uint32_t, uint32_t> pid_app_;      /* pid to app row */
-  std::map<uint32_t, std::string> app_names_; /* app row to display name */
+  std::map<uint32_t, std::string> app_names_;
+  /* Guarded by data_mutex_ like the rest of the live state. */
+  uint32_t last_app_id_ = 0;
+  int64_t last_app_ts_ = 0; /* app row to display name */
   std::map<uint32_t, ProcessInfo> apps_;
   std::map<uint32_t, int> name_attempts_;
   std::map<int64_t, gx::LimitState> limit_states_;

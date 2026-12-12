@@ -134,7 +134,9 @@ class AppState extends ChangeNotifier {
           'events': snapshot.events,
           'bytes': todayBytes,
           'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
-          'top_name': apps.isEmpty ? '' : apps.first.name,
+          // The most recent program, not the day's biggest: the rectangle shows
+          // one program and he asked for the last one to use the connection.
+          'top_name': snapshot.lastAppName,
         }),
       });
     } catch (e) {
