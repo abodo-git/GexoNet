@@ -42,6 +42,9 @@ class RectangleScreen extends StatelessWidget {
         switchRow('on_desktop', l10n.onDesktop, l10n.onDesktopBody),
         switchRow('click_through', l10n.clickThrough, l10n.clickThroughBody),
         switchRow('hide_on_fullscreen', l10n.hideInFullscreen, l10n.hideInFullscreenBody),
+        const SizedBox(height: 12),
+        Text(l10n.rectangleHotkeys,
+            style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
       ],
     );
   }

@@ -315,4 +315,45 @@ void main() {
     expect(core.settings['on_desktop'], isTrue);
     expect(core.settings['always_on_top'], isFalse);
   });
+
+  testWidgets('the two exclusive switches hand over in the same frame',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.refresh();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rectangle'));
+    await tester.pumpAndSettle();
+
+    bool valueOf(String title) =>
+        tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title)).value;
+
+    expect(valueOf('Always on top'), isTrue);
+    await tester.tap(find.text('On the desktop'));
+    // One frame, no settling: the switch beside it going off is the whole
+    // explanation of what "exclusive" means. A switch that flips later, or in
+    // the saved file only, reads as a bug.
+    await tester.pump();
+    expect(valueOf('On the desktop'), isTrue);
+    expect(valueOf('Always on top'), isFalse);
+  });
+
+  testWidgets('the click-through switch says how to get the mouse back',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.refresh();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rectangle'));
+    await tester.pumpAndSettle();
+
+    // With the mouse ignored there is nothing on the rectangle left to click,
+    // so the switch that did it has to say how to undo it.
+    expect(find.textContaining('Ctrl+Alt+L'), findsWidgets);
+    expect(find.textContaining('Ctrl+Alt+G'), findsWidgets);
+  });
 }

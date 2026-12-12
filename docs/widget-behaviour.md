@@ -27,3 +27,28 @@ Play a fullscreen video, then a game. Then leave fullscreen.
 Two checks run once a second. `SHQueryUserNotificationState` covers exclusive Direct3D fullscreen and presentation mode. Borderless fullscreen, which most games use, is caught by the second check: the foreground window covers its monitor and is not the shell or the desktop. It hides rather than closes, and the measurement keeps running while it is hidden, so the dashboard shows the traffic from those minutes.
 
 Hiding is a setting and the default. If he would rather see the rectangle over a video, the setting turns it off.
+
+## The two keys that undo the two ways this screen can strand him
+
+Ignoring the mouse is the one setting that takes away the thing you would use to
+change it back: the rectangle takes no clicks, and the switch that turns it off
+lives in the dashboard, which he may have closed. So there are two keys, both
+global, registered by the process that needs them:
+
+- **Ctrl+Alt+L** (rectangle process) turns ignoring the mouse off, saves it, and
+  brings the rectangle forward so he can grab it at once. It only ever turns it
+  off; the switch is the way to turn it on.
+- **Ctrl+Alt+G** (dashboard process) shows the dashboard again after it was
+  closed. Closing the dashboard hides it and keeps measuring, so without a key
+  the only way back was launching the app again.
+
+Both are in the Rectangle screen's own words, not only here, because a key
+nobody can find is the same as no key.
+
+## One name per window
+
+The rectangle and the dashboard were both called `gexonet`. Launching the app
+while it runs brings the existing window forward by that name, and with two
+windows sharing it that could be the rectangle, which is the least useful window
+to raise when the rectangle is ignoring the mouse. The rectangle is now
+`gexonet-rectangle`; the dashboard keeps `gexonet`.
