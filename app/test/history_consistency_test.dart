@@ -15,6 +15,7 @@ import 'support/fake_core.dart';
 /// by program. If they disagree, one of them is lying, and the screen has no way
 /// to tell him which.
 void main() {
+  tickAgreementTests();
   arabicCountsTests();
   measurementStoppedTests();
   ruleRefusalTests();
@@ -343,5 +344,48 @@ void arabicCountsTests() {
     expect(ar.agoHours(3), isNot(contains('3 ساعة')));
     expect(ar.agoDays(2), contains('يومين'));
     expect(ar.agoMinutes(5), contains('دقائق'));
+  });
+}
+
+/// The two languages draw the same window, with the same numerals.
+void tickAgreementTests() {
+  testWidgets('English and Arabic draw the same hours, in Latin digits',
+      (WidgetTester tester) async {
+    final DateTime fixed = DateTime(2026, 12, 11, 14, 30);
+    Future<List<String>> ticks(String locale) async {
+      final FakeCore core = FakeCore(
+        nowSeconds: fixed.millisecondsSinceEpoch ~/ 1000,
+        apps: <Map<String, dynamic>>[
+          <String, dynamic>{'app_id': 1, 'name': 'chrome.exe', 'bytes': 1000},
+        ],
+      );
+      final AppState state = AppState(core, clock: () => fixed);
+      await state.loadStatus();
+      await state.refresh();
+      state.localeCode = locale;
+      await tester.pumpWidget(GexoNetApp(state: state));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(locale == 'ar' ? 'السجل' : 'History').first);
+      await tester.pumpAndSettle();
+      final Iterable<Text> texts = tester.widgetList<Text>(find.byType(Text));
+      final List<String> found = <String>[
+        for (final Text t in texts)
+          if (t.data != null && RegExp(r'^\d{1,2}$').hasMatch(t.data!)) t.data!,
+      ];
+      state.dispose();
+      return found;
+    }
+
+    final List<String> en = await ticks('en');
+    final List<String> ar = await ticks('ar');
+    // Same window, so the same hours: a tick set that differs between the two
+    // languages means one of them is reading a different clock.
+    expect(en.toSet(), ar.toSet(),
+        reason: 'the two languages are showing different hours');
+    // And no Arabic-Indic digit anywhere: the units on this screen are Latin.
+    for (final String label in ar) {
+      expect(RegExp(r'^[0-9]+$').hasMatch(label), isTrue,
+          reason: 'mixed numeral systems on one screen');
+    }
   });
 }

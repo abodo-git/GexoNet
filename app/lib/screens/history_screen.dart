@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../app_state.dart';
 import '../chart/minute_buckets.dart';
 import '../core/models.dart';
+import '../format/digits.dart';
 import '../format/units.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/gexo_colors.dart';
@@ -24,8 +25,10 @@ class HistoryScreen extends StatelessWidget {
     return <String>[
       for (int i = 0; i < buckets.length; ++i)
         if (i % 6 == 0)
-          format.format(
-              DateTime.fromMillisecondsSinceEpoch(buckets[i].startSecond * 1000))
+          // Latin digits whatever the locale: the unit beside a number here is
+          // "MB", and one screen does not use two numeral systems.
+          latinDigits(format.format(
+              DateTime.fromMillisecondsSinceEpoch(buckets[i].startSecond * 1000)))
         else
           '',
     ];
@@ -35,7 +38,8 @@ class HistoryScreen extends StatelessWidget {
     final DateFormat format = DateFormat.E(locale);
     return <String>[
       for (final TrafficBucket bucket in buckets)
-        format.format(DateTime.fromMillisecondsSinceEpoch(bucket.startSecond * 1000)),
+        latinDigits(
+            format.format(DateTime.fromMillisecondsSinceEpoch(bucket.startSecond * 1000))),
     ];
   }
 
@@ -60,9 +64,9 @@ class HistoryScreen extends StatelessWidget {
         // reading as a contradiction.
         Text(
             l10n.totalYesterdayOn(
-                DateFormat.MMMEd(locale).format(
+                latinDigits(DateFormat.MMMEd(locale).format(
                     DateTime.fromMillisecondsSinceEpoch(
-                        state.yesterdayStartSecond * 1000)),
+                        state.yesterdayStartSecond * 1000))),
                 formatBytes(state.yesterdayBytes).toString()),
             style: const TextStyle(color: GexoColors.primaryText, fontSize: 18)),
         const SizedBox(height: 16),
