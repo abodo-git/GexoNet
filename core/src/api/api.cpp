@@ -417,11 +417,20 @@ class Runtime {
       }
     }
 
+    /* Nothing is recorded unless Windows took it. Recording a refused rule puts
+     * the switch in the blocked position while the program keeps talking, which
+     * is the one thing this screen must never do; and there is nothing to revert
+     * later, because nothing was applied. */
+    if (!applied) {
+      char refused[512];
+      std::snprintf(refused, sizeof(refused), "{\"id\":0,\"applied\":false,\"error\":\"%s\"}",
+                    JsonEscape(firewall_error).c_str());
+      return std::string(refused);
+    }
     if (!db_.upsertRule(&rule, error)) return std::string();
     char buf[512];
-    std::snprintf(buf, sizeof(buf), "{\"id\":%lld,\"applied\":%s,\"error\":\"%s\"}",
-                  static_cast<long long>(rule.id), applied ? "true" : "false",
-                  JsonEscape(firewall_error).c_str());
+    std::snprintf(buf, sizeof(buf), "{\"id\":%lld,\"applied\":true,\"error\":\"\"}",
+                  static_cast<long long>(rule.id));
     return std::string(buf);
   }
 

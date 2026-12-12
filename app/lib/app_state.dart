@@ -406,7 +406,10 @@ class AppState extends ChangeNotifier {
 
   /// Null when the last rule change reached Windows Firewall, a message when it
   /// did not, so the switch cannot claim something the firewall never accepted.
-  String? lastRuleError;
+  /// Why the last block or unblock did not happen, as a key the window
+  /// translates. The core's own words go to the log, not to a screen that may
+  /// be in Arabic.
+  String? lastRuleErrorKey;
 
   Future<void> setRule({required int appId, required bool blocked}) async {
     final Map<String, dynamic> reply = await core.request('rules.set', <String, Object?>{
@@ -415,11 +418,11 @@ class AppState extends ChangeNotifier {
       'action': blocked ? 1 : 0,
     });
     final bool applied = reply['applied'] as bool? ?? false;
-    lastRuleError = applied
-        ? null
-        : (reply['error'] as String?)?.isNotEmpty == true
-            ? reply['error'] as String
-            : 'Windows Firewall did not accept the change';
+    if (!applied) {
+      // Kept for the log, never shown: it is the core's English.
+      _log(reply['error'] ?? 'Windows Firewall did not accept the change');
+    }
+    lastRuleErrorKey = applied ? null : 'ruleRefused';
     await refresh();
   }
 
@@ -427,7 +430,8 @@ class AppState extends ChangeNotifier {
   Future<void> revertRules() async {
     final Map<String, dynamic> reply = await core.request('firewall.revert_all');
     final bool applied = reply['applied'] as bool? ?? false;
-    lastRuleError = applied ? null : (reply['error'] as String? ?? 'could not remove the rules');
+    if (!applied) _log(reply['error'] ?? 'could not remove the rules');
+    lastRuleErrorKey = applied ? null : 'ruleRefused';
     await refresh();
   }
 

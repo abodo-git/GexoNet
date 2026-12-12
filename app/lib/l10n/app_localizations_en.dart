@@ -284,4 +284,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsFailed => 'That setting could not be saved.';
+
+  @override
+  String get ruleRefused =>
+      'Windows did not accept the change, so the program is not blocked. The details are in gexonet.log.';
 }

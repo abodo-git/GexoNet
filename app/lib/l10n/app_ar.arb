@@ -78,5 +78,6 @@
   "agoHours": "قبل {n} ساعة",
   "agoDays": "قبل {n} يوم",
   "historyFailed": "تعذّرت قراءة الأرقام الآن. ما تراه هو آخر قراءة ناجحة.",
-  "settingsFailed": "تعذّر حفظ هذا الإعداد."
+  "settingsFailed": "تعذّر حفظ هذا الإعداد.",
+  "ruleRefused": "لم يقبل Windows التغيير، لذا لم يُحجب البرنامج. التفاصيل في gexonet.log."
 }

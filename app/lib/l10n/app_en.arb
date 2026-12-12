@@ -183,5 +183,6 @@
         "type": "int"
       }
     }
-  }
+  },
+  "ruleRefused": "Windows did not accept the change, so the program is not blocked. The details are in gexonet.log."
 }

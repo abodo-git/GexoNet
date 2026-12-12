@@ -16,6 +16,7 @@ class FakeCore implements NetworkCore {
     this.nowSeconds,
     this.eventAgeSeconds = 0,
     this.failHistory = false,
+    this.refuseRules = false,
   });
 
   final List<Map<String, dynamic>> apps;
@@ -36,6 +37,9 @@ class FakeCore implements NetworkCore {
   /// Makes the history reads fail, for the case where the database stops
   /// answering while the meter keeps measuring.
   bool failHistory;
+
+  /// Makes the firewall refuse a rule, the way Windows does under policy.
+  bool refuseRules;
   final List<String> requests = <String>[];
   /// Strings for the app's own settings, and the rectangle's four switches,
   /// which are booleans.
@@ -211,6 +215,13 @@ class FakeCore implements NetworkCore {
       settings['click_through'] = params['click_through'] == 1;
       settings['hide_on_fullscreen'] = params['hide_on_fullscreen'] == 1;
       return <String, dynamic>{'saved': true};
+    }
+    if (method == 'rules.set' && refuseRules) {
+      return <String, dynamic>{
+        'id': 0,
+        'applied': false,
+        'error': 'the firewall policy is managed',
+      };
     }
     if (method == 'settings.update') {
       settings[params['key'] as String? ?? ''] = params['value'] as String? ?? '';

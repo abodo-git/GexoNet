@@ -568,6 +568,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That setting could not be saved.'**
   String get settingsFailed;
+
+  /// No description provided for @ruleRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows did not accept the change, so the program is not blocked. The details are in gexonet.log.'**
+  String get ruleRefused;
 }
 
 class _AppLocalizationsDelegate

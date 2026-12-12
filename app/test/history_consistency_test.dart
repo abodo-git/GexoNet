@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:gexonet/core/network_core.dart';
@@ -13,6 +14,7 @@ import 'support/fake_core.dart';
 /// by program. If they disagree, one of them is lying, and the screen has no way
 /// to tell him which.
 void main() {
+  ruleRefusalTests();
   degradedTests();
   historyFailureTests();
   noticeTimeTests();
@@ -255,6 +257,38 @@ void degradedTests() {
 
     expect(find.textContaining('could not be counted'), findsOneWidget);
     expect(find.textContaining('42'), findsOneWidget);
+    state.dispose();
+  });
+}
+
+/// A block Windows refused must not leave the switch in the blocked position.
+void ruleRefusalTests() {
+  testWidgets('a refused block leaves the switch off and says why, in his language',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore(
+      refuseRules: true,
+      apps: <Map<String, dynamic>>[
+        <String, dynamic>{'app_id': 1, 'name': 'chrome.exe', 'bytes': 3100000000},
+      ],
+    );
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.refresh();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Access'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(SwitchListTile).first);
+    await tester.pumpAndSettle();
+
+    // The switch reads from what was actually recorded, and nothing was.
+    final SwitchListTile tile =
+        tester.widget<SwitchListTile>(find.byType(SwitchListTile).first);
+    expect(tile.value, isFalse, reason: 'a switch that says blocked blocks nothing');
+    expect(find.textContaining('did not accept the change'), findsOneWidget);
+    // And not the core's own English sentence: the window may be in Arabic.
+    expect(find.textContaining('firewall policy is managed'), findsNothing);
     state.dispose();
   });
 }
