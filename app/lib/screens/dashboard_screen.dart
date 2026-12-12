@@ -95,7 +95,12 @@ class DashboardScreen extends StatelessWidget {
           const SizedBox(height: 12),
         ],
         if (state.elevated && state.lastLimitEvent != null) ...<Widget>[
-          _LimitNotice(kind: state.lastLimitEvent!['kind'] as String? ?? ''),
+          _LimitNotice(
+            kind: state.lastLimitEvent!['kind'] as String? ?? '',
+            // When it happened, because "a budget has been reached" with no
+            // time is true for a day and tells him nothing about now.
+            firedAt: (state.lastLimitEvent!['fired_at'] as num?)?.toInt() ?? 0,
+          ),
           const SizedBox(height: 12),
         ],
         if (state.errorKey != null)
@@ -195,9 +200,24 @@ class _AppRow extends StatelessWidget {
 
 /// The one sentence a budget owes the user when it does something.
 class _LimitNotice extends StatelessWidget {
-  const _LimitNotice({required this.kind});
+  const _LimitNotice({required this.kind, this.firedAt = 0});
 
   final String kind;
+  final int firedAt;
+
+  /// How long ago, in the coarsest unit that still says something: the
+  /// difference between "a minute ago" and "yesterday" is the whole point of
+  /// showing it.
+  String _ago(AppLocalizations l10n, DateTime now) {
+    if (firedAt <= 0) return '';
+    final Duration since =
+        now.difference(DateTime.fromMillisecondsSinceEpoch(firedAt * 1000));
+    if (since.inMinutes < 60) {
+      return l10n.agoMinutes(since.inMinutes < 1 ? 1 : since.inMinutes);
+    }
+    if (since.inHours < 24) return l10n.agoHours(since.inHours);
+    return l10n.agoDays(since.inDays);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -216,7 +236,7 @@ class _LimitNotice extends StatelessWidget {
         color: const Color(0x33FFB74D),
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Text(sentence,
+      child: Text('$sentence ${_ago(l10n, DateTime.now())}'.trim(),
           style: const TextStyle(color: Color(0xFFFFD180), fontSize: 12)),
     );
   }

@@ -259,4 +259,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String totalYesterdayOn(String date, String bytes) {
     return 'أمس، $date: $bytes';
   }
+
+  @override
+  String agoMinutes(int n) {
+    return 'قبل $n دقيقة';
+  }
+
+  @override
+  String agoHours(int n) {
+    return 'قبل $n ساعة';
+  }
+
+  @override
+  String agoDays(int n) {
+    return 'قبل $n يوم';
+  }
 }

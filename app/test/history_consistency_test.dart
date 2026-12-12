@@ -13,6 +13,7 @@ import 'support/fake_core.dart';
 /// by program. If they disagree, one of them is lying, and the screen has no way
 /// to tell him which.
 void main() {
+  noticeTimeTests();
   liveStalenessTests();
   test('the programs add up to the hours they were taken from', () async {
     // One clock for the app and the fixture, the same instant, or the fixture's
@@ -165,5 +166,27 @@ void liveStalenessTests() {
     expect(state.liveIsStale, isTrue,
         reason: 'a figure with no tick behind it is not the current speed');
     state.dispose();
+  });
+}
+
+/// The dashboard's budget notice says when the thing it describes happened.
+void noticeTimeTests() {
+  testWidgets('a budget notice carries the time it happened',
+      (WidgetTester tester) async {
+    final DateTime fixed = DateTime(2026, 12, 11, 14, 30);
+    final FakeCore core = FakeCore(
+      nowSeconds: fixed.millisecondsSinceEpoch ~/ 1000,
+      limitEvents: <Map<String, dynamic>>[<String, dynamic>{'kind': 'reached'}],
+      eventAgeSeconds: 3 * 3600,
+    );
+    final AppState state = AppState(core, clock: () => fixed);
+    await state.loadStatus();
+    await state.refresh();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+
+    // "A budget you set has been reached" with no time is true all day.
+    expect(find.textContaining('3 h ago'), findsOneWidget,
+        reason: 'the notice does not say when the budget was reached');
   });
 }
