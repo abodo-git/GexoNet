@@ -81,6 +81,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a budget that was reached last night is not announced in the morning',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore(
+      limitEvents: <Map<String, dynamic>>[<String, dynamic>{'kind': 'reached'}],
+      // The event happened an hour ago: true, and not news.
+      eventAgeSeconds: 3600,
+    );
+    await pumpWidgetCard(tester, core);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.textContaining('budget you set has been reached'), findsNothing,
+        reason: 'an old event announced as if it just happened reads as broken');
+  });
+
   testWidgets('a budget that fires while he is looking at the rectangle says so',
       (WidgetTester tester) async {
     final FakeCore core = FakeCore(limitEvents: <Map<String, dynamic>>[

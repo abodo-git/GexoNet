@@ -14,6 +14,7 @@ class FakeCore implements NetworkCore {
     this.startError,
     this.limitEvents = const <Map<String, dynamic>>[],
     this.nowSeconds,
+    this.eventAgeSeconds = 0,
   });
 
   final List<Map<String, dynamic>> apps;
@@ -26,6 +27,10 @@ class FakeCore implements NetworkCore {
 
   /// A fixed clock, so a golden image does not depend on when it was rendered.
   final int? nowSeconds;
+
+  /// How long ago the newest budget event happened, for the cases where the
+  /// difference between "now" and "last night" is the whole question.
+  final int eventAgeSeconds;
   final List<String> requests = <String>[];
   /// Strings for the app's own settings, and the rectangle's four switches,
   /// which are booleans.
@@ -127,7 +132,7 @@ class FakeCore implements NetworkCore {
                 'period_start': 0,
                 'bytes_used': 5000000000,
                 'kind': e['kind'],
-                'fired_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+                'fired_at': DateTime.now().millisecondsSinceEpoch ~/ 1000 - eventAgeSeconds,
               },
           ],
         };
