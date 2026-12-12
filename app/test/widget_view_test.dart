@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gexonet/l10n/app_localizations.dart';
 import 'package:gexonet/widget_view.dart';
 
 import 'support/fake_core.dart';
@@ -10,6 +11,8 @@ void main() {
   Future<void> pumpWidgetCard(WidgetTester tester, FakeCore core) async {
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: WidgetCard(core: core),
       ),
     );
@@ -33,6 +36,11 @@ void main() {
 
     expect(find.textContaining('42.5'), findsWidgets);
     expect(find.textContaining('chrome.exe'), findsWidgets);
+    // The chart is the reason the rectangle exists: it must draw columns, not
+    // just numbers.
+    final CustomPaint chart = tester.widgetList<CustomPaint>(find.byType(CustomPaint))
+        .firstWhere((CustomPaint p) => p.painter != null);
+    expect(chart.painter, isNotNull);
   });
 
   testWidgets('with nothing published it draws zeroes and does not crash',

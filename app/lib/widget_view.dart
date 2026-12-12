@@ -46,6 +46,7 @@ class WidgetCard extends StatefulWidget {
 
 class _WidgetCardState extends State<WidgetCard> {
   LiveSnapshot _snapshot = LiveSnapshot.empty;
+  List<TrafficBucket> _buckets = const <TrafficBucket>[];
   String _topName = '';
   String _locale = 'en';
   Timer? _poll;
@@ -70,8 +71,10 @@ class _WidgetCardState extends State<WidgetCard> {
       final Object? raw = live['value'];
       final Map<String, dynamic> locale =
           await widget.core.query('settings.get', <String, Object?>{'key': 'locale'});
+      final List<TrafficBucket> buckets = await _readBuckets();
       if (!mounted) return;
       setState(() {
+        _buckets = buckets;
         _locale = locale['value'] == 'ar' ? 'ar' : 'en';
         if (raw is String && raw.isNotEmpty) {
           final Map<String, dynamic> values =
@@ -96,15 +99,54 @@ class _WidgetCardState extends State<WidgetCard> {
     }
   }
 
+  /// The recent minutes as columns: the whole point of the rectangle, and the
+  /// reason it is not just two numbers.
+  Future<List<TrafficBucket>> _readBuckets() async {
+    try {
+      final int now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final Map<String, dynamic> reply = await widget.core.query(
+        'history.series',
+        <String, Object?>{'from': now - 1800, 'to': now + 60, 'granularity': 60},
+      );
+      final List<dynamic> points = (reply['points'] as List<dynamic>?) ?? <dynamic>[];
+      final Map<int, List<int>> bySecond = <int, List<int>>{};
+      for (final dynamic raw in points) {
+        final Map<String, dynamic> point = raw as Map<String, dynamic>;
+        final int ts = (point['ts'] as num?)?.toInt() ?? 0;
+        final int dir = (point['dir'] as num?)?.toInt() ?? 0;
+        final int bytes = (point['bytes'] as num?)?.toInt() ?? 0;
+        final List<int> pair = bySecond.putIfAbsent(ts, () => <int>[0, 0]);
+        pair[dir == 1 ? 1 : 0] += bytes;
+      }
+      final List<TrafficPoint> traffic = bySecond.entries
+          .map((MapEntry<int, List<int>> e) =>
+              TrafficPoint(e.key, e.value[0], e.value[1]))
+          .toList(growable: false);
+      return bucketize(
+        traffic,
+        nowSecond: now,
+        spec: const ChartSpec(window: Duration(minutes: 30), bucket: Duration(minutes: 1)),
+      );
+    } catch (_) {
+      return _buckets;
+    }
+  }
+
+  /// The recent minutes as columns: the whole point of the rectangle, and the
+  /// reason it is not just two numbers.
+
   @override
   Widget build(BuildContext context) {
     final bool rtl = _locale == 'ar';
+    final AppLocalizations? l10n = AppLocalizations.of(context);
     return Directionality(
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         backgroundColor: const Color(0xFF3A3F46),
         body: TrafficCard(
-          buckets: const <TrafficBucket>[],
+          buckets: _buckets,
+          totalLabel: l10n?.today ?? '',
+          peakLabel: l10n?.peak ?? '',
           snapshot: _snapshot,
           topProgramName: _topName,
           rtl: rtl,

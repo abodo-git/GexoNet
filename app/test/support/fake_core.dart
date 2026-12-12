@@ -61,6 +61,24 @@ class FakeCore implements NetworkCore {
         return <String, dynamic>{'rules': rules};
       case 'app.status':
         return <String, dynamic>{'elevated': elevated, 'task': taskExists};
+      case 'history.series':
+        final int now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        return <String, dynamic>{
+          'points': <Map<String, dynamic>>[
+            for (int i = 0; i < 20; ++i) ...<Map<String, dynamic>>[
+              <String, dynamic>{
+                'ts': now - i * 60,
+                'dir': 0,
+                'bytes': 40000000 + i * 3000000,
+              },
+              <String, dynamic>{
+                'ts': now - i * 60,
+                'dir': 1,
+                'bytes': 3000000 + i * 400000,
+              },
+            ],
+          ],
+        };
       case 'settings.get':
         return <String, dynamic>{'value': settings[params['key'] as String? ?? '']};
       case 'snapshot.live':
