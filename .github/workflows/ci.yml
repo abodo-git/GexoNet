@@ -162,6 +162,7 @@ jobs:
             exit 1
           }
           Write-Host "Proven: the rectangle window exists when the app runs."
+          exit 0
 
   package-windows:
     name: Package the Windows build
@@ -295,3 +296,6 @@ jobs:
           & $probe query
           if ($LASTEXITCODE -eq 0) { Write-Host "::error::The task survived deletion."; exit 1 }
           Write-Host "Proven: task created, found, ran elevated, deleted, gone."
+          # The last native command exited 1 on purpose; that is not this step's
+          # result.
+          exit 0
