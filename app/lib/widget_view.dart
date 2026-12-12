@@ -49,6 +49,12 @@ class _WidgetCardState extends State<WidgetCard> {
   List<TrafficBucket> _buckets = const <TrafficBucket>[];
   String _topName = '';
   String _locale = 'en';
+  /// A budget that fired while he was looking at the rectangle has to say so
+  /// here: the dashboard is usually closed, and an alert nobody sees did not
+  /// happen.
+  String _alertKind = '';
+  DateTime? _alertUntil;
+  int _lastEventId = 0;
   Timer? _poll;
 
   @override
@@ -72,6 +78,21 @@ class _WidgetCardState extends State<WidgetCard> {
       final Map<String, dynamic> locale =
           await widget.core.query('settings.get', <String, Object?>{'key': 'locale'});
       final List<TrafficBucket> buckets = await _readBuckets();
+      final Map<String, dynamic> events = await widget.core.query(
+        'limits.events',
+        <String, Object?>{'limit': 1},
+      );
+      final List<dynamic> rows = (events['events'] as List<dynamic>?) ?? <dynamic>[];
+      if (rows.isNotEmpty) {
+        final Map<String, dynamic> newest = rows.first as Map<String, dynamic>;
+        final int id = (newest['id'] as num?)?.toInt() ?? 0;
+        if (id > _lastEventId) {
+          _lastEventId = id;
+          _alertKind = (newest['kind'] as String?) ?? '';
+          _alertUntil = DateTime.now().add(const Duration(seconds: 30));
+          _notify(_alertKind);
+        }
+      }
       if (!mounted) return;
       setState(() {
         _buckets = buckets;
@@ -118,11 +139,26 @@ class _WidgetCardState extends State<WidgetCard> {
   Widget build(BuildContext context) {
     final bool rtl = _locale == 'ar';
     final AppLocalizations? l10n = AppLocalizations.of(context);
+    final bool alerting =
+        _alertKind.isNotEmpty && _alertUntil != null && DateTime.now().isBefore(_alertUntil!);
     return Directionality(
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         backgroundColor: const Color(0xFF3A3F46),
-        body: TrafficCard(
+        body: Column(
+          children: <Widget>[
+            if (alerting)
+              Container(
+                width: double.infinity,
+                color: const Color(0xFF7A4B1E),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Text(
+                  _alertSentence(l10n),
+                  style: const TextStyle(color: Color(0xFFFFD180), fontSize: 11),
+                ),
+              ),
+            Expanded(
+              child: TrafficCard(
           buckets: _buckets,
           totalLabel: l10n?.today ?? '',
           peakLabel: l10n?.peak ?? '',
@@ -131,9 +167,48 @@ class _WidgetCardState extends State<WidgetCard> {
           snapshot: _snapshot,
           topProgramName: _topName,
           rtl: rtl,
-          compact: false,
+                compact: false,
+              ),
+            ),
+          ],
         ),
       ),
     );
+  }
+
+  /// The shell's own notification, so a budget reaches him in a game or a
+  /// fullscreen video, where the rectangle is hidden and the window is closed.
+  Future<void> _notify(String kind) async {
+    final AppLocalizations l10n =
+        await AppLocalizations.delegate.load(Locale(_locale));
+    // The notification is read away from the window, so it speaks the same
+    // language the window does.
+    final String sentence = switch (kind) {
+      'warn' => l10n.limitWarn,
+      'reached' => l10n.limitReached,
+      'blocked' => l10n.limitBlocked,
+      'block_failed' => l10n.limitBlockFailed,
+      _ => '',
+    };
+    if (sentence.isEmpty) return;
+    try {
+      await widget.core.request('app.notify', <String, Object?>{
+        'title': 'GexoNet',
+        'body': sentence,
+      });
+    } catch (_) {
+      // A notification the shell refuses must not take the rectangle down.
+    }
+  }
+
+  String _alertSentence(AppLocalizations? l10n) {
+    if (l10n == null) return '';
+    return switch (_alertKind) {
+      'warn' => l10n.limitWarn,
+      'reached' => l10n.limitReached,
+      'blocked' => l10n.limitBlocked,
+      'block_failed' => l10n.limitBlockFailed,
+      _ => '',
+    };
   }
 }

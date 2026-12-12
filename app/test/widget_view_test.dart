@@ -52,4 +52,23 @@ void main() {
     expect(find.byType(WidgetCard), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a budget that fires while he is looking at the rectangle says so',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore(limitEvents: <Map<String, dynamic>>[
+      <String, dynamic>{'kind': 'reached'},
+    ]);
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 1000000,
+      'up_bps': 100000,
+      'top_app_bps': 500000,
+      'events': 10,
+      'bytes': 1000000,
+      'ts': 1700000000,
+      'top_name': 'chrome.exe',
+    });
+    await pumpWidgetCard(tester, core);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.textContaining('budget you set has been reached'), findsOneWidget);
+  });
 }

@@ -27,6 +27,7 @@
 #include "common/limits.h"
 #include "win/etw_consumer.h"
 #include "win/firewall.h"
+#include "win/notify.h"
 #include "win/process_map.h"
 
 
@@ -746,6 +747,14 @@ char* gexonet_request(const char* method, const char* params_json) {
                              JsonEscape(err) + "\"}");
   }
   if (m == "settings.update") return reply(Runtime::instance().settingsUpdate(params_json, &error), error);
+  if (m == "app.notify") {
+    const std::string title = JsonStr(params_json, "title", "GexoNet");
+    const std::string body = JsonStr(params_json, "body", "");
+    std::string why;
+    const bool shown = gx::ShowNotification(title, body, &why);
+    return Dup(shown ? "{\"shown\":true}"
+                     : "{\"shown\":false,\"error\":\"" + JsonEscape(why) + "\"}");
+  }
   if (m == "app.relaunch_elevated") {
 #ifdef _WIN32
     /* Two routes, in order: ask the logon task, which starts an elevated copy
