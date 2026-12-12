@@ -126,6 +126,20 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  test('the goldens are rendered in UTC, and this machine agrees', () {
+    // Both screens that carry a time label (the shell's "today" and the
+    // history axis) format it in local time. Rendered in Cairo and in UTC the
+    // same instant lands on a different hour and sometimes a different day, so
+    // the goldens only mean anything in one zone. Fail here with a sentence
+    // rather than there with 1230 unreadable pixels.
+    expect(
+      DateTime.now().timeZoneOffset,
+      Duration.zero,
+      reason: 'goldens are rendered in UTC; run tools/test_app.sh, or TZ=UTC '
+          'flutter test',
+    );
+  });
+
   testWidgets('golden shell english', skip: !Platform.isLinux, (WidgetTester tester) async {
     await pumpShell(tester, 'en');
     await expectLater(find.byType(GexoNetApp), matchesGoldenFile('goldens/shell_en.png'));

@@ -107,6 +107,11 @@ jobs:
         run: flutter analyze --no-fatal-infos
       - name: Test, goldens included
         working-directory: app
+        # The goldens are rendered in UTC. A runner in another zone draws the
+        # history axis with different hour labels and the dashboard a different
+        # "today", so the pixels differ for a reason nobody can see in the diff.
+        env:
+          TZ: UTC
         run: flutter test
 
   windows-app:
