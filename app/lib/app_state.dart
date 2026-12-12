@@ -32,6 +32,16 @@ class AppState extends ChangeNotifier {
   /// budget the user cannot trust.
   Map<String, dynamic>? lastLimitEvent;
 
+  /// How the rectangle behaves on the desktop. These were constants in the
+  /// native code with no screen able to change them, which is not what he asked
+  /// for: always on top or on the desktop was his choice to make.
+  Map<String, dynamic> rectangleSettings = <String, dynamic>{
+    'always_on_top': true,
+    'on_desktop': false,
+    'click_through': false,
+    'hide_on_fullscreen': true,
+  };
+
   /// The last twenty-four hours, one column per hour, and the last week, one
   /// column per day. He asked to track consumption; these are the two questions
   /// he will actually ask it.
@@ -115,6 +125,16 @@ class AppState extends ChangeNotifier {
   /// Reads the process's elevation and whether the logon task is there.
   Future<void> loadStatus() async {
     try {
+      final Map<String, dynamic> rectangle = await core.query('widget.settings');
+      if (rectangle['error'] == null) {
+        rectangleSettings = <String, dynamic>{
+          'always_on_top': rectangle['always_on_top'] as bool? ?? true,
+          'on_desktop': rectangle['on_desktop'] as bool? ?? false,
+          'click_through': rectangle['click_through'] as bool? ?? false,
+          'hide_on_fullscreen': rectangle['hide_on_fullscreen'] as bool? ?? true,
+        };
+      }
+
       final Map<String, dynamic> status = await core.query('app.status');
       elevated = status['elevated'] as bool? ?? true;
       taskExists = status['task'] as bool? ?? true;
@@ -170,6 +190,29 @@ class AppState extends ChangeNotifier {
       return;
     }
     io.exit(0);
+  }
+
+  /// Changes one thing about the rectangle and saves it. The rectangle reads the
+  /// same values every second, so it takes effect without a restart.
+  Future<void> setRectangleSetting(String key, bool value) async {
+    final Map<String, dynamic> next = Map<String, dynamic>.from(rectangleSettings);
+    next[key] = value;
+    // Always on top and on the desktop are exclusive: a window cannot be in
+    // front of everything and behind everything at once.
+    if (key == 'always_on_top' && value) next['on_desktop'] = false;
+    if (key == 'on_desktop' && value) next['always_on_top'] = false;
+    rectangleSettings = next;
+    notifyListeners();
+    try {
+      await core.request('widget.settings.set', <String, Object?>{
+        'always_on_top': next['always_on_top'] == true ? 1 : 0,
+        'on_desktop': next['on_desktop'] == true ? 1 : 0,
+        'click_through': next['click_through'] == true ? 1 : 0,
+        'hide_on_fullscreen': next['hide_on_fullscreen'] == true ? 1 : 0,
+      });
+    } catch (e) {
+      _log(e);
+    }
   }
 
   /// Ends the app: the rectangle runs in a job object, so it goes with it.

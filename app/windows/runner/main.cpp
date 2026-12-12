@@ -8,6 +8,7 @@
 
 #include "flutter_window.h"
 #include "overlay_behavior.h"
+#include "win/desktop_settings.h"
 #include "win/firewall.h"
 #include "utils.h"
 
@@ -124,7 +125,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
 
   bool hidden_for_fullscreen = false;
-  const bool hide_on_fullscreen = widget_mode ? overlay::LoadHideOnFullscreen() : false;
+  bool hide_on_fullscreen = widget_mode ? overlay::LoadHideOnFullscreen() : false;
+  /* What is applied right now, so a setting changed from the dashboard can be
+   * applied without restarting the rectangle. */
+  bool applied_topmost = widget_mode && placement.always_on_top;
+  bool applied_desktop = widget_mode && placement.on_desktop;
+  bool applied_click_through = widget_mode && placement.click_through;
   ULONGLONG last_fullscreen_check = 0;
 
   ::MSG msg;
@@ -139,6 +145,25 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       last_fullscreen_check = ::GetTickCount64();
       hidden_for_fullscreen = overlay::UpdateFullscreenVisibility(
           window.GetHandle(), hide_on_fullscreen, hidden_for_fullscreen);
+      /* The dashboard writes these; the rectangle applies them as they change. */
+      gx::DesktopSettings settings;
+      std::string settings_error;
+      if (gx::LoadDesktopSettings(&settings, &settings_error)) {
+        if (settings.always_on_top != applied_topmost) {
+          applied_topmost = settings.always_on_top;
+          overlay::SetAlwaysOnTop(window.GetHandle(), applied_topmost);
+        }
+        if (settings.on_desktop != applied_desktop) {
+          applied_desktop = settings.on_desktop;
+          overlay::SetOnDesktop(window.GetHandle(), applied_desktop);
+        }
+        if (settings.click_through != applied_click_through) {
+          applied_click_through = settings.click_through;
+          overlay::SetClickThrough(window.GetHandle(), applied_click_through);
+        }
+        hide_on_fullscreen = settings.hide_on_fullscreen;
+      }
+
       /* Remember the rectangle's place as it changes. Saving only at exit was
        * never enough: the widget is closed by the dashboard's job object, which
        * kills it without letting it run any last code, so a resized rectangle

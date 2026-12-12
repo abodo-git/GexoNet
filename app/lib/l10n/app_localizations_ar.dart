@@ -210,4 +210,32 @@ class AppLocalizationsAr extends AppLocalizations {
   String totalYesterday(String bytes) {
     return 'أمس $bytes';
   }
+
+  @override
+  String get rectangle => 'المستطيل';
+
+  @override
+  String get alwaysOnTop => 'دائمًا في المقدمة';
+
+  @override
+  String get alwaysOnTopBody => 'يبقى المستطيل فوق النوافذ الأخرى.';
+
+  @override
+  String get onDesktop => 'على سطح المكتب';
+
+  @override
+  String get onDesktopBody => 'يجلس المستطيل خلف نوافذك مع أيقونات سطح المكتب.';
+
+  @override
+  String get clickThrough => 'تجاهل الفأرة';
+
+  @override
+  String get clickThroughBody => 'تمر النقرات عبر المستطيل فلا يعترض طريقك.';
+
+  @override
+  String get hideInFullscreen => 'الإخفاء في وضع ملء الشاشة';
+
+  @override
+  String get hideInFullscreenBody =>
+      'يختفي المستطيل عند تشغيل لعبة أو فيديو بملء الشاشة ويعود بعدها. القياس يستمر في الحالتين.';
 }

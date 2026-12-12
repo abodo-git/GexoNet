@@ -26,6 +26,7 @@
 #include "store/db.h"
 #include "common/limits.h"
 #include "win/etw_consumer.h"
+#include "win/desktop_settings.h"
 #include "win/firewall.h"
 #include "win/notify.h"
 #include "win/process_map.h"
@@ -747,6 +748,21 @@ char* gexonet_request(const char* method, const char* params_json) {
                              JsonEscape(err) + "\"}");
   }
   if (m == "settings.update") return reply(Runtime::instance().settingsUpdate(params_json, &error), error);
+  if (m == "widget.settings.set") {
+    gx::DesktopSettings settings;
+    std::string read_error;
+    gx::LoadDesktopSettings(&settings, &read_error);
+    settings.always_on_top = JsonInt(params_json, "always_on_top", settings.always_on_top ? 1 : 0) != 0;
+    settings.on_desktop = JsonInt(params_json, "on_desktop", settings.on_desktop ? 1 : 0) != 0;
+    settings.click_through = JsonInt(params_json, "click_through", settings.click_through ? 1 : 0) != 0;
+    settings.hide_on_fullscreen =
+        JsonInt(params_json, "hide_on_fullscreen", settings.hide_on_fullscreen ? 1 : 0) != 0;
+    std::string why;
+    if (!gx::SaveDesktopSettings(settings, &why)) {
+      return Dup("{\"saved\":false,\"error\":\"" + JsonEscape(why) + "\"}");
+    }
+    return Dup("{\"saved\":true}");
+  }
   if (m == "app.notify") {
     const std::string title = JsonStr(params_json, "title", "GexoNet");
     const std::string body = JsonStr(params_json, "body", "");
@@ -786,6 +802,18 @@ char* gexonet_query(const char* method, const char* params_json) {
   if (!method) return nullptr;
   const std::string m(method);
   std::string error;
+  if (m == "widget.settings") {
+    gx::DesktopSettings settings;
+    std::string why;
+    if (!gx::LoadDesktopSettings(&settings, &why)) {
+      return Dup("{\"error\":\"" + JsonEscape(why) + "\"}");
+    }
+    return Dup(std::string("{\"always_on_top\":") + (settings.always_on_top ? "true" : "false") +
+               ",\"on_desktop\":" + (settings.on_desktop ? "true" : "false") +
+               ",\"click_through\":" + (settings.click_through ? "true" : "false") +
+               ",\"hide_on_fullscreen\":" + (settings.hide_on_fullscreen ? "true" : "false") +
+               "}");
+  }
   if (m == "app.status") {
 #ifdef _WIN32
     const std::string elevated = ProcessIsElevated() ? "true" : "false";

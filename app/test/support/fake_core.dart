@@ -27,7 +27,9 @@ class FakeCore implements NetworkCore {
   /// A fixed clock, so a golden image does not depend on when it was rendered.
   final int? nowSeconds;
   final List<String> requests = <String>[];
-  final Map<String, String> settings = <String, String>{};
+  /// Strings for the app's own settings, and the rectangle's four switches,
+  /// which are booleans.
+  final Map<String, dynamic> settings = <String, dynamic>{};
   final StreamController<LiveSnapshot> _ticks = StreamController<LiveSnapshot>.broadcast();
 
   @override
@@ -80,6 +82,13 @@ class FakeCore implements NetworkCore {
         return <String, dynamic>{'limits': limits};
       case 'rules.list':
         return <String, dynamic>{'rules': rules};
+      case 'widget.settings':
+        return <String, dynamic>{
+          'always_on_top': settings['always_on_top'] ?? true,
+          'on_desktop': settings['on_desktop'] ?? false,
+          'click_through': settings['click_through'] ?? false,
+          'hide_on_fullscreen': settings['hide_on_fullscreen'] ?? true,
+        };
       case 'app.status':
         return <String, dynamic>{'elevated': elevated, 'task': taskExists};
       case 'limits.events':
@@ -171,6 +180,13 @@ class FakeCore implements NetworkCore {
   Future<Map<String, dynamic>> request(String method,
       [Map<String, Object?> params = const <String, Object?>{}]) async {
     requests.add(method);
+    if (method == 'widget.settings.set') {
+      settings['always_on_top'] = params['always_on_top'] == 1;
+      settings['on_desktop'] = params['on_desktop'] == 1;
+      settings['click_through'] = params['click_through'] == 1;
+      settings['hide_on_fullscreen'] = params['hide_on_fullscreen'] == 1;
+      return <String, dynamic>{'saved': true};
+    }
     if (method == 'settings.update') {
       settings[params['key'] as String? ?? ''] = params['value'] as String? ?? '';
       return <String, dynamic>{'saved': true};

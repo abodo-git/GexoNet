@@ -7,6 +7,7 @@ import 'core/network_core.dart';
 import 'l10n/app_localizations.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/history_screen.dart';
+import 'screens/rectangle_screen.dart';
 import 'screens/limits_screen.dart';
 import 'screens/rules_screen.dart';
 import 'theme/gexo_colors.dart';
@@ -104,6 +105,7 @@ class _HomeShellState extends State<HomeShell> {
       LimitsScreen(state: widget.state),
       RulesScreen(state: widget.state),
       HistoryScreen(state: widget.state),
+      RectangleScreen(state: widget.state),
     ];
 
     return ListenableBuilder(
@@ -151,6 +153,8 @@ class _HomeShellState extends State<HomeShell> {
                     icon: const Icon(Icons.shield_outlined), label: Text(l10n.access)),
                 NavigationRailDestination(
                     icon: const Icon(Icons.bar_chart), label: Text(l10n.history)),
+                NavigationRailDestination(
+                    icon: const Icon(Icons.crop_square), label: Text(l10n.rectangle)),
               ],
             ),
             const VerticalDivider(width: 1),
