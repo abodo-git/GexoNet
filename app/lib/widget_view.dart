@@ -89,8 +89,18 @@ class _WidgetCardState extends State<WidgetCard> {
       if (rows.isNotEmpty) {
         final Map<String, dynamic> newest = rows.first as Map<String, dynamic>;
         final int id = (newest['id'] as num?)?.toInt() ?? 0;
-        if (id > _lastEventId) {
-          _lastEventId = id;
+        final int firedAt = (newest['fired_at'] as num?)?.toInt() ?? 0;
+        final int nowSecond = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        /* Remembered whether or not it is announced, so the same event cannot
+         * be announced twice. */
+        final bool unseen = id > _lastEventId;
+        _lastEventId = id;
+        /* And only a recent one is announced. The newest event in the database
+         * may be from last night; a rectangle that starts in the morning and
+         * shouts "the budget you set has been reached" about it is telling him
+         * something that is true and two hours late, which reads as broken. */
+        final bool recent = firedAt > 0 && nowSecond - firedAt <= 120;
+        if (unseen && recent) {
           _alertKind = (newest['kind'] as String?) ?? '';
           _alertUntil = DateTime.now().add(const Duration(seconds: 30));
           _notify(_alertKind);
