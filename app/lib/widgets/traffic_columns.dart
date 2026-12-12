@@ -11,18 +11,25 @@ class TrafficColumns extends StatelessWidget {
     super.key,
     required this.buckets,
     this.rtl = false,
+    this.maxTotal,
   });
 
   final List<TrafficBucket> buckets;
   final bool rtl;
 
+  /// The value the top of the box means. When the caller draws an axis it has to
+  /// pass the same maximum it labels, or the tallest column can stand above the
+  /// scale it is measured against.
+  final int? maxTotal;
+
   @override
   Widget build(BuildContext context) {
-    final int peak = buckets.isEmpty
-        ? 0
-        : buckets
-            .map((TrafficBucket b) => b.total)
-            .reduce((int a, int b) => a > b ? a : b);
+    final int peak = maxTotal ??
+        (buckets.isEmpty
+            ? 0
+            : buckets
+                .map((TrafficBucket b) => b.total)
+                .reduce((int a, int b) => a > b ? a : b));
     // Oldest first, and reading order follows the language.
     final List<TrafficBucket> ordered = rtl
         ? buckets.reversed.toList(growable: false)

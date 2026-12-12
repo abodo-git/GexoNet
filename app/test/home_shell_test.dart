@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/app_state.dart';
 import 'package:gexonet/main.dart';
 import 'package:gexonet/chart/minute_buckets.dart';
+import 'package:gexonet/format/units.dart';
+import 'package:gexonet/widgets/traffic_chart.dart';
 import 'package:gexonet/widgets/traffic_columns.dart';
 
 import 'support/fake_core.dart';
@@ -267,5 +269,25 @@ void main() {
     final int daySum = state.last24Hours.fold<int>(0, (int s, TrafficBucket b) => s + b.total);
     expect(daySum, greaterThan(0));
     expect(daySum, lessThanOrEqualTo(state.yesterdayBytes + state.last7Days.last.total));
+  });
+
+  test('the axis maximum is a round number at or above the tallest column', () {
+    // A chart whose tallest bar stands above its own scale is the same defect as
+    // numbers from two places, one layer down.
+    for (final int peak in <int>[
+      1,
+      999,
+      1200000000,
+      1040000000,
+      66000000,
+      40000000000,
+    ]) {
+      final int axis = axisMaximumFor(peak);
+      expect(axis, greaterThanOrEqualTo(peak), reason: 'peak $peak');
+      final Formatted shown = formatBytes(axis);
+      expect(shown.value.isNotEmpty, isTrue);
+      // The label is the axis maximum itself, not the peak rounded by eye.
+      expect(axis, axisMaximumFor(axis), reason: 'axis $axis must be stable');
+    }
   });
 }

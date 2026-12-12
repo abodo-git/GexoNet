@@ -8,6 +8,28 @@ import 'traffic_columns.dart';
 /// A column chart that can be read: an axis with the peak and zero in the same
 /// unit as the numbers, a baseline, ticks under the columns, and a legend for
 /// the two colours. A chart with no scale is a picture, not information.
+/// A round number at or above [peak], in the steps people read: 1, 1.5, 2, 2.5,
+/// 3, 4, 5, 6, 8, 10. The axis maximum is this, so the top label and the tallest
+/// column are the same number and no bar can stand above its own scale.
+int axisMaximumFor(int peak) {
+  if (peak <= 0) return 1;
+  final int magnitude = _magnitude(peak);
+  const List<double> steps = <double>[1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+  for (final double step in steps) {
+    final int candidate = (step * magnitude).round();
+    if (candidate >= peak) return candidate;
+  }
+  return 10 * magnitude;
+}
+
+int _magnitude(int value) {
+  int magnitude = 1;
+  while (value ~/ magnitude >= 10) {
+    magnitude *= 10;
+  }
+  return magnitude;
+}
+
 class TrafficChart extends StatelessWidget {
   const TrafficChart({
     super.key,
@@ -34,7 +56,8 @@ class TrafficChart extends StatelessWidget {
     final int peak = buckets.isEmpty
         ? 0
         : buckets.map((TrafficBucket b) => b.total).reduce((int a, int b) => a > b ? a : b);
-    final Formatted peakValue = formatBytes(peak);
+    final int axisMax = axisMaximumFor(peak);
+    final Formatted peakValue = formatBytes(axisMax);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -78,7 +101,7 @@ class TrafficChart extends StatelessWidget {
                       child: CustomPaint(painter: _GridPainter()),
                     ),
                     Positioned.fill(
-                      child: TrafficColumns(buckets: buckets, rtl: rtl),
+                      child: TrafficColumns(buckets: buckets, rtl: rtl, maxTotal: axisMax),
                     ),
                   ],
                 ),
