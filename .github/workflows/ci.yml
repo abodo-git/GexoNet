@@ -142,7 +142,9 @@ jobs:
         shell: pwsh
         run: |
           $probe = ".\\corebuild\\Release\\gx_window_probe.exe"
-          $app = ".\\app\\build\\windows\\x64\\runner\\Release\\gexonet.exe"
+          $app = (Get-ChildItem -Path ".\\app\\build\\windows" -Recurse -Filter "gexonet.exe" | Select-Object -First 1).FullName
+          Write-Host "app path: $app"
+          if (-not $app) { Write-Host "::error::The app binary was not found after the build."; exit 1 }
           Write-Host "plant: launching with --no-widget, the check must fail"
           & $probe $app --no-widget
           $plant = $LASTEXITCODE
