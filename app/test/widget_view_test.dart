@@ -3,11 +3,15 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/l10n/app_localizations.dart';
+import 'package:gexonet/chart/minute_buckets.dart';
+import 'package:gexonet/core/network_core.dart';
+import 'package:gexonet/widgets/traffic_card.dart';
 import 'package:gexonet/widget_view.dart';
 
 import 'support/fake_core.dart';
 
 void main() {
+  staleCardTests();
   Future<void> pumpWidgetCard(WidgetTester tester, FakeCore core) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -19,6 +23,28 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   }
 
+  testWidgets('a figure published a minute ago is not shown as the current speed',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 42500000,
+      'up_bps': 3100000,
+      'top_app_bps': 18400000,
+      'events': 1200,
+      'bytes': 3000000000,
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000 - 60,
+      'top_name': 'chrome.exe',
+    });
+    await pumpWidgetCard(tester, core);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // The dashboard stopped publishing a minute ago: the numbers on screen are
+    // what it last said, not the current speed, and the card says so.
+    expect(find.textContaining('42.5'), findsNothing,
+        reason: 'an old figure shown as the current speed is a lie');
+    expect(find.text('—'), findsWidgets);
+  });
+
   testWidgets('the rectangle shows the figures the dashboard published',
       (WidgetTester tester) async {
     final FakeCore core = FakeCore();
@@ -28,7 +54,9 @@ void main() {
       'top_app_bps': 18400000,
       'events': 1200,
       'bytes': 3000000000,
-      'ts': 1700000000,
+      // Published just now: the rectangle treats an old figure as history, so
+      // this test is about the live case and has to be live.
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
       'top_name': 'chrome.exe',
     });
     await pumpWidgetCard(tester, core);
@@ -70,5 +98,55 @@ void main() {
     await pumpWidgetCard(tester, core);
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.textContaining('budget you set has been reached'), findsOneWidget);
+  });
+}
+
+// The rectangle must not present an old number as the current speed.
+void staleCardTests() {
+  group('the rectangle says when it is not live', () {
+    testWidgets('a fresh figure is shown, a stale one is not',
+        (WidgetTester tester) async {
+      const LiveSnapshot snapshot = LiveSnapshot(
+        downBps: 42500000,
+        upBps: 3100000,
+        topAppId: 1,
+        topAppBps: 0,
+        events: 0,
+        bytes: 0,
+        lostEvents: 0,
+        decodeFailures: 0,
+        lateEvents: 0,
+        lateBytes: 0,
+      );
+      await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            height: 160,
+            child: TrafficCard(buckets: <TrafficBucket>[], snapshot: snapshot),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('42.5'), findsWidgets);
+
+      await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            height: 160,
+            child: TrafficCard(
+              buckets: <TrafficBucket>[],
+              snapshot: snapshot,
+              stale: true,
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('42.5'), findsNothing,
+          reason: 'an old figure shown as the current speed is a lie');
+      expect(find.text('—'), findsWidgets);
+    });
   });
 }

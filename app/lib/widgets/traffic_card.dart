@@ -26,6 +26,7 @@ class TrafficCard extends StatelessWidget {
     this.peakLabel = '',
     this.downLabel = '',
     this.upLabel = '',
+    this.stale = false,
   });
 
   final List<TrafficBucket> buckets;
@@ -44,14 +45,22 @@ class TrafficCard extends StatelessWidget {
   final String upLabel;
   final bool compact;
 
+  /// True when the figures are not current. The rectangle reads what the
+  /// dashboard last published, and a dashboard that stopped publishing leaves
+  /// the last numbers behind; showing them as the current speed is the one
+  /// thing this card must not do. A dash says "no figure", which is true.
+  final bool stale;
+
   @override
   Widget build(BuildContext context) {
     final List<TrafficBucket> ordered = inReadingOrder(buckets, rtl: rtl);
     final int peak = ordered.fold<int>(0, (int m, TrafficBucket b) => b.total > m ? b.total : m);
     final double peakBps = peak * 8 / (buckets.isEmpty ? 1 : 5);
 
-    final Formatted down = formatBitsPerSecond(snapshot.downBps);
-    final Formatted up = formatBitsPerSecond(snapshot.upBps);
+    final Formatted down =
+        stale ? const Formatted('—', '') : formatBitsPerSecond(snapshot.downBps);
+    final Formatted up =
+        stale ? const Formatted('—', '') : formatBitsPerSecond(snapshot.upBps);
 
     return Directionality(
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
