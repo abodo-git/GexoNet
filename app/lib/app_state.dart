@@ -64,6 +64,9 @@ class AppState extends ChangeNotifier {
   /// The last twenty-four hours per program, hour by hour, on the same hour
   /// boundaries as [last24Hours] so the two can be read against each other.
   List<AppHourUsage> appHours = const <AppHourUsage>[];
+  /// A screen the window has been asked to open, set by the rectangle's
+  /// "show all". Cleared as soon as the window has gone there.
+  String? requestedScreen;
   int yesterdayBytes = 0;
   /// Midnight of the day the headline is about, so the screen can name it.
   int yesterdayStartSecond = 0;
@@ -374,6 +377,15 @@ class AppState extends ChangeNotifier {
       rules = ((ruleJson['rules'] as List<dynamic>?) ?? <dynamic>[])
           .map((dynamic e) => RuleView.fromJson(e as Map<String, dynamic>))
           .toList(growable: false);
+      final Map<String, dynamic> asked =
+          await core.query('settings.get', <String, Object?>{'key': 'requested_screen'});
+      final Object? wanted = asked['value'];
+      if (wanted is String && wanted.isNotEmpty) {
+        requestedScreen = wanted;
+        // Cleared so a later refresh does not drag the window back to it.
+        await core.request('settings.update',
+            <String, Object?>{'key': 'requested_screen', 'value': ''});
+      }
       errorKey = null;
     } catch (e) {
       _log(e);

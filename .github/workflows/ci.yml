@@ -202,6 +202,39 @@ jobs:
           }
           Write-Host "Proven: the rectangle window exists in the release build."
           exit 0
+      - name: Both exit modes, and closing the window
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $probe = (Resolve-Path ".\corebuild\Release\gx_window_probe.exe").Path
+          $app = (Resolve-Path ".\app\build\windows\x64\runner\Release\gexonet.exe").Path
+          function Set-Stay([int]$v) {
+            New-Item -Path "HKCU:\Software\GexoNet" -Force | Out-Null
+            New-ItemProperty -Path "HKCU:\Software\GexoNet" -Name "stay_after_exit" `
+              -Value $v -PropertyType DWord -Force | Out-Null
+          }
+          Set-Stay 0
+          Write-Host "closing the window is not Exit: it must keep the rectangle"
+          & $probe $app --lifecycle --action close --expect-widget-after-close 1
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::Closing the window stopped the app."; exit 1 }
+
+          Write-Host "Exit with the setting off: everything must stop"
+          & $probe $app --lifecycle --action exit --expect-widget-after-close 0
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::Exit left GexoNet running with the setting off."; exit 1 }
+
+          Set-Stay 1
+          Write-Host "Exit with the setting on: the rectangle must keep running"
+          & $probe $app --lifecycle --action exit --expect-widget-after-close 1
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::Exit stopped the app with the setting on."; exit 1 }
+
+          Write-Host "Stop monitoring and exit: everything must stop even with the setting on"
+          & $probe $app --lifecycle --action stop --expect-widget-after-close 0
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::Stop monitoring and exit left GexoNet running."; exit 1 }
+
+          Set-Stay 0
+          Write-Host "Proven: close keeps it, Exit stops it, Stop stops it in both settings."
+          exit 0
+
       - name: Build the installer
         run: |
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\gexonet.iss

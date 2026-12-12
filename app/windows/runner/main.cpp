@@ -183,6 +183,23 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
      * object that ends with it: measurement and the rectangle both stop. */
     ::DestroyWindow(window.GetHandle());
   };
+  /* Exit and Stop as named actions, so the tray items and the probe drive the
+   * same code: a check that presses something else proves something else. */
+  auto do_exit = [&]() {
+    gx::DesktopSettings exit_settings;
+    std::string exit_error;
+    const bool stay = gx::LoadDesktopSettings(&exit_settings, &exit_error) &&
+                      exit_settings.stay_after_exit;
+    if (stay) {
+      ::ShowWindow(window.GetHandle(), SW_HIDE);
+    } else {
+      stop_everything();
+    }
+  };
+  auto do_stop = [&]() { stop_everything(); };
+  const UINT kGexoAction = WM_APP + 2;
+  const WPARAM kActionExit = 1;
+  const WPARAM kActionStop = 2;
   auto tray_menu = [&]() {
     gx::DesktopSettings menu_settings;
     std::string menu_error;
@@ -203,14 +220,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
         nullptr));
     ::DestroyMenu(menu);
     if (chosen == kTrayOpen) show_dashboard();
-    if (chosen == kTrayExit) {
-      if (stay) {
-        ::ShowWindow(window.GetHandle(), SW_HIDE);
-      } else {
-        stop_everything();
-      }
-    }
-    if (chosen == kTrayStop) stop_everything();
+    if (chosen == kTrayExit) do_exit();
+    if (chosen == kTrayStop) do_stop();
   };
   if (!widget_mode) {
     tray.cbSize = sizeof(tray);
@@ -256,25 +267,21 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       }
       continue;
     }
+    if (!widget_mode && msg.message == kGexoAction) {
+      if (msg.wParam == kActionExit) do_exit();
+      if (msg.wParam == kActionStop) do_stop();
+      continue;
+    }
     if (!widget_mode && msg.message == kTrayMessage && msg.hwnd == window.GetHandle()) {
       if (msg.lParam == WM_LBUTTONDBLCLK) show_dashboard();
       if (msg.lParam == WM_RBUTTONUP || msg.lParam == WM_CONTEXTMENU) tray_menu();
       continue;
     }
     if (!widget_mode && msg.message == WM_CLOSE && msg.hwnd == window.GetHandle()) {
-      /* What closing the window does is his choice. Off, the default: it stops
-       * the meter and the rectangle with it, so closing the window means the app
-       * is closed and nothing of ours is left running. On: the window hides and
-       * both keep working, and the Quit button is how it stops. */
-      gx::DesktopSettings close_settings;
-      std::string close_error;
-      const bool stay = gx::LoadDesktopSettings(&close_settings, &close_error) &&
-                        close_settings.stay_after_exit;
-      if (stay) {
-        ::ShowWindow(window.GetHandle(), SW_HIDE);
-        continue;
-      }
-      ::DestroyWindow(window.GetHandle());
+      /* Closing the window is not Exit, and it never was: it hides the window
+       * and measurement carries on, with the tray icon still there. Exit is the
+       * separate act, and that is the one his setting governs. */
+      ::ShowWindow(window.GetHandle(), SW_HIDE);
       continue;
     }
     if (widget_mode && ::GetTickCount64() - last_fullscreen_check >= 1000) {
