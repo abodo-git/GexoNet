@@ -49,6 +49,9 @@ class AppState extends ChangeNotifier {
   /// he will actually ask it.
   List<TrafficBucket> last24Hours = const <TrafficBucket>[];
   List<TrafficBucket> last7Days = const <TrafficBucket>[];
+  /// The last twenty-four hours per program, hour by hour, on the same hour
+  /// boundaries as [last24Hours] so the two can be read against each other.
+  List<AppHourUsage> appHours = const <AppHourUsage>[];
   int yesterdayBytes = 0;
   List<AppUsage> yesterdayApps = const <AppUsage>[];
   /// Why the meter could not start, as a key the window translates. The raw
@@ -283,6 +286,29 @@ class AppState extends ChangeNotifier {
           <String, Object?>{'from': hourStart, 'to': now + 60, 'granularity': 3600});
       last24Hours = bucketsFromRows(hourly,
           startSecond: hourStart, bucketSeconds: 3600, count: 24);
+
+      final Map<String, dynamic> perApp = await core.query('history.by_app_hour',
+          <String, Object?>{
+        'from': hourStart,
+        'to': now + 60,
+        'limit': 5,
+        'granularity': 3600,
+      });
+      final List<dynamic> perAppRows = (perApp['apps'] as List<dynamic>?) ?? <dynamic>[];
+      appHours = perAppRows.map((dynamic e) {
+        final Map<String, dynamic> row = e as Map<String, dynamic>;
+        return AppHourUsage(
+          appId: (row['app_id'] as num?)?.toInt() ?? 0,
+          name: row['name'] as String? ?? '',
+          bytes: (row['bytes'] as num?)?.toInt() ?? 0,
+          hours: bucketsFromRows(
+            <String, dynamic>{'points': row['points']},
+            startSecond: hourStart,
+            bucketSeconds: 3600,
+            count: 24,
+          ),
+        );
+      }).toList(growable: false);
 
       final DateTime midnight = DateTime(today.year, today.month, today.day);
       final int dayStartSeconds = midnight.millisecondsSinceEpoch ~/ 1000;

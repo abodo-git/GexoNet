@@ -251,4 +251,7 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get rectangleHotkeysTaken =>
       'المفتاح Ctrl+Alt+G مستخدم من برنامج آخر، افتح GexoNet من قائمة ابدأ لإعادة هذه النافذة.';
+
+  @override
+  String get perProgramByHour => 'البرامج ساعة بساعة (آخر 24 ساعة)';
 }

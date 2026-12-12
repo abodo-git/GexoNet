@@ -252,4 +252,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get rectangleHotkeysTaken =>
       'Ctrl+Alt+G is already taken by another program; open GexoNet from the Start menu to bring this window back.';
+
+  @override
+  String get perProgramByHour => 'Programs, hour by hour (last 24 hours)';
 }

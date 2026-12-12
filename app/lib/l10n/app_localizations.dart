@@ -526,6 +526,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ctrl+Alt+G is already taken by another program; open GexoNet from the Start menu to bring this window back.'**
   String get rectangleHotkeysTaken;
+
+  /// No description provided for @perProgramByHour.
+  ///
+  /// In en, this message translates to:
+  /// **'Programs, hour by hour (last 24 hours)'**
+  String get perProgramByHour;
 }
 
 class _AppLocalizationsDelegate
