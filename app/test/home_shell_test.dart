@@ -231,13 +231,27 @@ void main() {
 
   testWidgets('history answers what he used yesterday and over the week',
       (WidgetTester tester) async {
-    await pumpShell(tester, FakeCore());
+    await pumpShell(
+      tester,
+      FakeCore(apps: <Map<String, dynamic>>[
+        <String, dynamic>{'app_id': 1, 'name': 'chrome.exe', 'bytes': 3000000000},
+        <String, dynamic>{'app_id': 2, 'name': 'steam.exe', 'bytes': 1000000000},
+      ]),
+    );
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Yesterday'), findsOneWidget);
+    expect(find.textContaining('Yesterday'), findsWidgets);
+    // The per-program breakdown is there too, not only the charts.
+    expect(find.text('chrome.exe'), findsOneWidget);
     expect(find.text('Last 24 hours'), findsOneWidget);
     expect(find.text('Last 7 days'), findsOneWidget);
-    // The two charts are drawn, not just labelled.
+    // Drawn, and readable: a scale in the same unit as the numbers, ticks under
+    // the columns, and a legend for the two colours. A chart that is drawn but
+    // cannot be read passes every "is it drawn" check ever written.
     expect(find.byType(TrafficColumns), findsNWidgets(2));
+    expect(find.text('0'), findsWidgets);
+    expect(find.textContaining('GB'), findsWidgets);
+    expect(find.text('Down'), findsWidgets);
+    expect(find.text('Up'), findsWidgets);
   });
 }
