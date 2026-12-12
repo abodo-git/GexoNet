@@ -19,6 +19,7 @@ class AppHourChart extends StatelessWidget {
     required this.tickLabels,
     this.rtl = false,
     this.rowHeight = 24,
+    this.axisMax,
   });
 
   final List<AppHourUsage> apps;
@@ -27,6 +28,13 @@ class AppHourChart extends StatelessWidget {
   final List<String> tickLabels;
   final bool rtl;
   final double rowHeight;
+
+  /// The maximum the columns are drawn against. The caller passes the same
+  /// maximum the chart above uses, so a column means the same thing in both:
+  /// otherwise "chrome's busy hour" and "the machine's busy hour" cannot be
+  /// compared without arithmetic, and the traffic the top few programs do not
+  /// account for stays invisible.
+  final int? axisMax;
 
   /// The tallest single hour across every program, which is what the shared
   /// axis has to cover.
@@ -42,8 +50,8 @@ class AppHourChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final int axisMax = axisMaximumFor(peakOf(apps));
-    final Formatted top = formatBytes(axisMax);
+    final int maximum = axisMax ?? axisMaximumFor(peakOf(apps));
+    final Formatted top = formatBytes(maximum);
     const double nameWidth = 130;
     const double totalWidth = 78;
 
@@ -79,7 +87,7 @@ class AppHourChart extends StatelessWidget {
                   ),
                   Expanded(
                     child: TrafficColumns(
-                        buckets: app.hours, rtl: rtl, maxTotal: axisMax),
+                        buckets: app.hours, rtl: rtl, maxTotal: maximum),
                   ),
                   SizedBox(
                     width: totalWidth,
