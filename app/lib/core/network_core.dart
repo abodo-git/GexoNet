@@ -17,6 +17,8 @@ class LiveSnapshot {
     required this.lateEvents,
     required this.lateBytes,
     this.etwEnded = false,
+    this.lastAppName = '',
+    this.lastAppBps = 0,
   });
 
   final double downBps;
@@ -33,6 +35,11 @@ class LiveSnapshot {
   /// True when Windows ended the ETW session without being asked to. The rates
   /// then decay to zero and an idle machine looks exactly the same.
   final bool etwEnded;
+
+  /// The most recent program to move bytes, and what it is doing now. The
+  /// rectangle shows this one, not the biggest of the day.
+  final String lastAppName;
+  final double lastAppBps;
 
   /// True when the core reports anything that could make a number wrong. The
   /// UI shows this instead of quietly presenting a low total as the truth.
@@ -63,6 +70,8 @@ class LiveSnapshot {
         lateEvents: _int(json['late_events']),
         lateBytes: _int(json['late_bytes']),
         etwEnded: json['etw_ended'] == true,
+        lastAppName: (json['last_app_name'] as String?) ?? '',
+        lastAppBps: _num(json['last_app_bps']),
       );
 
   static const LiveSnapshot empty = LiveSnapshot(

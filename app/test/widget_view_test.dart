@@ -6,11 +6,13 @@ import 'package:gexonet/l10n/app_localizations.dart';
 import 'package:gexonet/chart/minute_buckets.dart';
 import 'package:gexonet/core/network_core.dart';
 import 'package:gexonet/widgets/traffic_card.dart';
+import 'package:gexonet/app_state.dart';
 import 'package:gexonet/widget_view.dart';
 
 import 'support/fake_core.dart';
 
 void main() {
+  lastAppTests();
   rectangleIsTheCardTests();
   staleCardTests();
   Future<void> pumpWidgetCard(WidgetTester tester, FakeCore core) async {
@@ -209,5 +211,57 @@ void rectangleIsTheCardTests() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(core.requests, contains('app.show_dashboard'),
         reason: 'the way into the window has to actually call it');
+  });
+}
+
+/// The rectangle shows the program that used the connection last, not the
+/// biggest of the day: "آخر برنامج" is what he asked for.
+void lastAppTests() {
+  testWidgets('the card shows the most recent program the core names',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    // The dashboard publishes what the core says is the most recent program.
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 1000000,
+      'up_bps': 100000,
+      'top_app_bps': 500000,
+      'events': 10,
+      'bytes': 1000000,
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
+      'top_name': 'firefox.exe',
+    });
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: WidgetCard(core: core),
+    ));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.textContaining('firefox.exe'), findsOneWidget);
+  });
+
+  test('the published name comes from the most recent program, not the top one',
+      () async {
+    final FakeCore core = FakeCore();
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.refresh();
+    state.snapshot = const LiveSnapshot(
+      downBps: 1000,
+      upBps: 100,
+      topAppId: 1,
+      topAppBps: 9000,
+      events: 1,
+      bytes: 1,
+      lostEvents: 0,
+      decodeFailures: 0,
+      lateEvents: 0,
+      lateBytes: 0,
+      lastAppName: 'firefox.exe',
+      lastAppBps: 500,
+    );
+    await state.publishLive();
+    final Map<String, dynamic> published =
+        jsonDecode(core.settings['live'] as String) as Map<String, dynamic>;
+    expect(published['top_name'], 'firefox.exe');
   });
 }

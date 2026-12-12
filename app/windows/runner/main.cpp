@@ -1,6 +1,7 @@
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
+#include <shellapi.h>
 
 #include <cstdio>
 #include <cstring>
@@ -163,6 +164,65 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     }
   }
 
+  /* The tray. A program that can keep measuring after its window is closed owes
+   * him a handle that is still visible when the window is not - otherwise the
+   * only way to stop it is Task Manager, which is what he objected to. The icon
+   * lives with the dashboard process, because the rectangle dies with it. */
+  const UINT kTrayMessage = WM_APP + 1;
+  const int kTrayOpen = 1;
+  const int kTrayExit = 2;
+  const int kTrayStop = 3;
+  NOTIFYICONDATAW tray = {};
+  bool tray_added = false;
+  auto show_dashboard = [&window]() {
+    ::ShowWindow(window.GetHandle(), SW_SHOW);
+    ::SetForegroundWindow(window.GetHandle());
+  };
+  auto stop_everything = [&window]() {
+    /* Destroying the dashboard ends the process, and the rectangle is in a job
+     * object that ends with it: measurement and the rectangle both stop. */
+    ::DestroyWindow(window.GetHandle());
+  };
+  auto tray_menu = [&]() {
+    gx::DesktopSettings menu_settings;
+    std::string menu_error;
+    const bool stay = gx::LoadDesktopSettings(&menu_settings, &menu_error) &&
+                      menu_settings.stay_after_exit;
+    HMENU menu = ::CreatePopupMenu();
+    ::AppendMenuW(menu, MF_STRING, kTrayOpen, L"Open GexoNet");
+    ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    ::AppendMenuW(menu, MF_STRING, kTrayExit, L"Exit");
+    /* Offered only when Exit keeps the app running, because that is the case
+     * where a way to stop it is not otherwise obvious. */
+    if (stay) ::AppendMenuW(menu, MF_STRING, kTrayStop, L"Stop monitoring and exit");
+    POINT cursor = {};
+    ::GetCursorPos(&cursor);
+    ::SetForegroundWindow(window.GetHandle());
+    const int chosen = static_cast<int>(::TrackPopupMenu(
+        menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, cursor.x, cursor.y, 0, window.GetHandle(),
+        nullptr));
+    ::DestroyMenu(menu);
+    if (chosen == kTrayOpen) show_dashboard();
+    if (chosen == kTrayExit) {
+      if (stay) {
+        ::ShowWindow(window.GetHandle(), SW_HIDE);
+      } else {
+        stop_everything();
+      }
+    }
+    if (chosen == kTrayStop) stop_everything();
+  };
+  if (!widget_mode) {
+    tray.cbSize = sizeof(tray);
+    tray.hWnd = window.GetHandle();
+    tray.uID = 1;
+    tray.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+    tray.uCallbackMessage = kTrayMessage;
+    tray.hIcon = ::LoadIconW(nullptr, IDI_APPLICATION);
+    wcscpy_s(tray.szTip, L"GexoNet");
+    tray_added = ::Shell_NotifyIconW(NIM_ADD, &tray) != FALSE;
+  }
+
   bool hidden_for_fullscreen = false;
   bool hide_on_fullscreen = widget_mode ? overlay::LoadHideOnFullscreen() : false;
   /* What is applied right now, so a setting changed from the dashboard can be
@@ -194,6 +254,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
         ::ShowWindow(window.GetHandle(), SW_SHOW);
         ::SetForegroundWindow(window.GetHandle());
       }
+      continue;
+    }
+    if (!widget_mode && msg.message == kTrayMessage && msg.hwnd == window.GetHandle()) {
+      if (msg.lParam == WM_LBUTTONDBLCLK) show_dashboard();
+      if (msg.lParam == WM_RBUTTONUP || msg.lParam == WM_CONTEXTMENU) tray_menu();
       continue;
     }
     if (!widget_mode && msg.message == WM_CLOSE && msg.hwnd == window.GetHandle()) {
@@ -268,6 +333,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     overlay::SavePlacement(placement);
   }
 
+  if (tray_added) {
+    ::Shell_NotifyIconW(NIM_DELETE, &tray);
+  }
   if (widget_job) ::CloseHandle(widget_job);
   if (single) ::CloseHandle(single);
   ::CoUninitialize();
