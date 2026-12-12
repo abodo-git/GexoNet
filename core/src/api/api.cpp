@@ -449,6 +449,14 @@ class Runtime {
     return db_.appPath(app_id);
   }
 
+  /* The window reads this on its next refresh and goes to that screen. Kept
+   * here because the dispatch below has no database handle of its own. */
+  void requestScreen(const std::string& name) {
+    std::string ignored;
+    if (!ensureDb(&ignored)) return;
+    db_.setSetting("requested_screen", name, &ignored);
+  }
+
   std::string settingsUpdate(const char* params, std::string* error) {
     if (!ensureDb(error)) return std::string();
     const std::string key = JsonStr(params, "key", "");
@@ -855,7 +863,7 @@ char* gexonet_request(const char* method, const char* params_json) {
      * that - show the running window, or start one if there is none. */
     /* He pressed "show all" on the rectangle, which is about the list of
      * programs, not about whatever screen the window was last left on. */
-    db_.setSetting("requested_screen", "usage", nullptr);
+    Runtime::instance().requestScreen("usage");
     if (HWND existing = ::FindWindowW(nullptr, L"gexonet")) {
       ::ShowWindow(existing, SW_SHOW);
       ::SetForegroundWindow(existing);
