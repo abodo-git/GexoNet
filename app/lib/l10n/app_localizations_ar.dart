@@ -230,7 +230,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get clickThrough => 'تجاهل الفأرة';
 
   @override
-  String get clickThroughBody => 'تمر النقرات عبر المستطيل فلا يعترض طريقك.';
+  String get clickThroughBody =>
+      'تمر النقرات عبر المستطيل فلا يعترض طريقك. ما دام هذا الخيار مفعّلًا، اضغط Ctrl+Alt+L لتعيد الفأرة إلى المستطيل.';
 
   @override
   String get hideInFullscreen => 'الإخفاء في وضع ملء الشاشة';
@@ -238,4 +239,8 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get hideInFullscreenBody =>
       'يختفي المستطيل عند تشغيل لعبة أو فيديو بملء الشاشة ويعود بعدها. القياس يستمر في الحالتين.';
+
+  @override
+  String get rectangleHotkeys =>
+      'Ctrl+Alt+L يعيد الفأرة إلى المستطيل، وCtrl+Alt+G يعيد هذه النافذة بعد إغلاقها.';
 }

@@ -97,7 +97,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     size = Win32Window::Size(placement.width, placement.height);
   }
 
-  if (!window.Create(L"gexonet", origin, size)) {
+  /* The rectangle and the dashboard were both called "gexonet", and relaunching
+   * the app finds a window by that name to bring forward. With both named the
+   * same it could raise the rectangle instead of the dashboard, which is no use
+   * when the rectangle is ignoring the mouse. */
+  if (!window.Create(widget_mode ? L"gexonet-rectangle" : L"gexonet", origin, size)) {
     return EXIT_FAILURE;
   }
   /* The rectangle is the product, so closing the dashboard hides it rather than
@@ -124,6 +128,19 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     widget_job = StartWidgetProcess();
   }
 
+  /* Ctrl+Alt+L gives the rectangle its mouse back; Ctrl+Alt+G brings the
+   * dashboard back after it was closed. Without the first, "ignore the mouse" is
+   * a switch that can strand the rectangle: it takes no clicks, and the switch
+   * that undoes it lives in a window he may have closed. Without the second that
+   * window is only reachable by launching the app again. */
+  const int kHotkeyMouseBack = 2;
+  const int kHotkeyDashboard = 3;
+  if (widget_mode) {
+    ::RegisterHotKey(window.GetHandle(), kHotkeyMouseBack, MOD_CONTROL | MOD_ALT, 'L');
+  } else {
+    ::RegisterHotKey(window.GetHandle(), kHotkeyDashboard, MOD_CONTROL | MOD_ALT, 'G');
+  }
+
   bool hidden_for_fullscreen = false;
   bool hide_on_fullscreen = widget_mode ? overlay::LoadHideOnFullscreen() : false;
   /* What is applied right now, so a setting changed from the dashboard can be
@@ -137,6 +154,25 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   while (::GetMessage(&msg, nullptr, 0, 0)) {
     /* Closing the dashboard hides it; the app keeps measuring and the rectangle
      * stays where it is. */
+    if (msg.message == WM_HOTKEY) {
+      if (msg.wParam == kHotkeyMouseBack && widget_mode) {
+        gx::DesktopSettings settings;
+        std::string settings_error;
+        if (gx::LoadDesktopSettings(&settings, &settings_error)) {
+          settings.click_through = false;
+          /* Written back so the dashboard's switch agrees with the rectangle. */
+          gx::SaveDesktopSettings(settings, &settings_error);
+          applied_click_through = false;
+          overlay::SetClickThrough(window.GetHandle(), false);
+          /* Bring it forward: he pressed the key to grab it. */
+          ::SetForegroundWindow(window.GetHandle());
+        }
+      } else if (msg.wParam == kHotkeyDashboard && !widget_mode) {
+        ::ShowWindow(window.GetHandle(), SW_SHOW);
+        ::SetForegroundWindow(window.GetHandle());
+      }
+      continue;
+    }
     if (!widget_mode && msg.message == WM_CLOSE && msg.hwnd == window.GetHandle()) {
       ::ShowWindow(window.GetHandle(), SW_HIDE);
       continue;

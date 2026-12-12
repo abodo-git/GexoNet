@@ -494,7 +494,7 @@ abstract class AppLocalizations {
   /// No description provided for @clickThroughBody.
   ///
   /// In en, this message translates to:
-  /// **'Clicks pass through the rectangle, so it never gets in the way.'**
+  /// **'Clicks pass through the rectangle, so it never gets in the way. While this is on, press Ctrl+Alt+L to give the rectangle its mouse back.'**
   String get clickThroughBody;
 
   /// No description provided for @hideInFullscreen.
@@ -508,6 +508,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The rectangle hides for a fullscreen game or video and comes back after. Measurement carries on either way.'**
   String get hideInFullscreenBody;
+
+  /// The two keys that undo the two ways this screen can leave him stuck.
+  ///
+  /// In en, this message translates to:
+  /// **'Ctrl+Alt+L gives the rectangle its mouse back. Ctrl+Alt+G brings this window back after you close it.'**
+  String get rectangleHotkeys;
 }
 
 class _AppLocalizationsDelegate
