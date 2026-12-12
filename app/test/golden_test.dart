@@ -93,7 +93,11 @@ void main() {
     tester.view.physicalSize = const Size(900, 560);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
+    // One fixed clock for the app and the fixture: a golden that changes with
+    // the time of day is a test that fails for a reason nobody can see.
+    final DateTime fixed = DateTime.fromMillisecondsSinceEpoch(1700000000 * 1000);
     final AppState state = AppState(FakeCore(
+      nowSeconds: 1700000000,
       elevated: elevated,
       taskExists: taskExists,
       apps: <Map<String, dynamic>>[
@@ -114,7 +118,7 @@ void main() {
           'enabled': true,
         },
       ],
-    ));
+    ), clock: () => fixed);
     await state.loadStatus();
     await state.refresh();
     state.localeCode = locale;

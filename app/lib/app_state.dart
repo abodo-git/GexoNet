@@ -10,9 +10,13 @@ import 'core/network_core.dart';
 
 /// Everything the screens read, refreshed from the core.
 class AppState extends ChangeNotifier {
-  AppState(this.core);
+  AppState(this.core, {DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
 
   final NetworkCore core;
+
+  /// The clock the windows are measured against. Injected so a test can pin it
+  /// and a golden image does not change with the time of day.
+  final DateTime Function() _clock;
 
   LiveSnapshot snapshot = LiveSnapshot.empty;
   List<AppUsage> apps = const <AppUsage>[];
@@ -190,8 +194,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> refresh() async {
     try {
-      final int now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      final DateTime today = DateTime.now();
+      final DateTime clockNow = _clock();
+      final int now = clockNow.millisecondsSinceEpoch ~/ 1000;
+      final DateTime today = clockNow;
       final int dayStart =
           DateTime(today.year, today.month, today.day).millisecondsSinceEpoch ~/ 1000;
       final int monthStart =

@@ -13,6 +13,7 @@ class FakeCore implements NetworkCore {
     this.taskExists = true,
     this.startError,
     this.limitEvents = const <Map<String, dynamic>>[],
+    this.nowSeconds,
   });
 
   final List<Map<String, dynamic>> apps;
@@ -22,6 +23,9 @@ class FakeCore implements NetworkCore {
   bool taskExists;
   final String? startError;
   final List<Map<String, dynamic>> limitEvents;
+
+  /// A fixed clock, so a golden image does not depend on when it was rendered.
+  final int? nowSeconds;
   final List<String> requests = <String>[];
   final Map<String, String> settings = <String, String>{};
   final StreamController<LiveSnapshot> _ticks = StreamController<LiveSnapshot>.broadcast();
@@ -93,7 +97,7 @@ class FakeCore implements NetworkCore {
           ],
         };
       case 'history.series':
-        final int now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        final int now = nowSeconds ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
         final int granularity = (params['granularity'] as int?) ?? 60;
         final int from = (params['from'] as int?) ?? (now - 1800);
         if (granularity >= 86400) {
@@ -197,8 +201,8 @@ class FakeCore implements NetworkCore {
   }
 
   /// The total the charts would report for this window, from the same hours.
-  static int _totalBetween(int from, int to) {
-    final int now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  int _totalBetween(int from, int to) {
+    final int now = nowSeconds ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final int span = to - from;
     if (span > 26 * 3600) {
       // A month-scale range: a steady figure, split by the same weights.
