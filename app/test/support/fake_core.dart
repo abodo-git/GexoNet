@@ -78,6 +78,30 @@ class FakeCore implements NetworkCore {
               },
           ],
         };
+      case 'history.by_app_hour':
+        /* The same hours, split by the same weights as the totals, and split by
+         * subtraction so the three programs add up to the hour exactly: two
+         * charts on one screen that disagree are worse than one chart. */
+        final int now = nowSeconds ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        final List<Map<String, dynamic>> hours = _hourly(now);
+        return <String, dynamic>{
+          'apps': <Map<String, dynamic>>[
+            for (int i = 0; i < apps.length && i < 3; ++i)
+              <String, dynamic>{
+                'app_id': apps[i]['app_id'],
+                'name': apps[i]['name'],
+                'bytes': hours.fold<int>(0,
+                    (int sum, Map<String, dynamic> h) => sum + _share(h['bytes'] as int, i)),
+                'points': <Map<String, dynamic>>[
+                  for (final Map<String, dynamic> h in hours)
+                    <String, dynamic>{
+                      'ts': h['ts'],
+                      'bytes': _share(h['bytes'] as int, i),
+                    },
+                ],
+              },
+          ],
+        };
       case 'limits.list':
         return <String, dynamic>{'limits': limits};
       case 'rules.list':
@@ -233,5 +257,13 @@ class FakeCore implements NetworkCore {
       total += point['bytes'] as int;
     }
     return total;
+  }
+
+  /// 60%, then 25%, then the remainder, so three shares of one hour add up to
+  /// the hour rather than to something near it.
+  static int _share(int bytes, int index) {
+    if (index == 0) return bytes * 60 ~/ 100;
+    if (index == 1) return bytes * 25 ~/ 100;
+    return bytes - bytes * 60 ~/ 100 - bytes * 25 ~/ 100;
   }
 }

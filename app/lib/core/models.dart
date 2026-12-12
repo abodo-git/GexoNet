@@ -2,6 +2,8 @@
 /// JSON and a missing field is a zero rather than a crash.
 library;
 
+import '../chart/minute_buckets.dart';
+
 class AppUsage {
   const AppUsage({required this.appId, required this.name, required this.bytes});
 
@@ -76,4 +78,20 @@ class RuleView {
         action: (json['action'] as num?)?.toInt() ?? 0,
         source: json['source'] as String? ?? 'manual',
       );
+}
+
+/// One program's traffic hour by hour over the last day. The total is the sum
+/// of the hours it carries, so a row cannot claim more than its own columns.
+class AppHourUsage {
+  const AppHourUsage({
+    required this.appId,
+    required this.name,
+    required this.bytes,
+    required this.hours,
+  });
+
+  final int appId;
+  final String name;
+  final int bytes;
+  final List<TrafficBucket> hours;
 }

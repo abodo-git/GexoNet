@@ -7,6 +7,7 @@ import '../core/models.dart';
 import '../format/units.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/gexo_colors.dart';
+import '../widgets/app_hour_chart.dart';
 import '../widgets/traffic_chart.dart';
 
 /// How much was used yesterday, over the last day and over the week, and on
@@ -104,6 +105,19 @@ class HistoryScreen extends StatelessWidget {
                   ],
                 ),
               )),
+        const SizedBox(height: 24),
+        Text(l10n.perProgramByHour,
+            style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
+        const SizedBox(height: 6),
+        if (state.appHours.isEmpty)
+          Text(l10n.noData,
+              style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12))
+        else
+          AppHourChart(
+            apps: state.appHours,
+            tickLabels: _hourTicks(state.appHours.first.hours, locale),
+            rtl: rtl,
+          ),
       ],
     );
   }

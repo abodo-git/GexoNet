@@ -19,6 +19,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "common/aggregator.h"
@@ -491,6 +492,53 @@ class Runtime {
     return out;
   }
 
+  /* Which program spent the bytes, hour by hour. The ranking is asked first,
+   * because the answer is the top few programs, not every program ever seen,
+   * and then one series per program at the same hour boundaries the 24-hour
+   * chart uses, so the two can be read against each other. */
+  std::string appHours(const char* params, std::string* error) {
+    if (!ensureDb(error)) return std::string();
+    const int64_t from = JsonInt(params, "from", 0);
+    const int64_t to = JsonInt(params, "to", nowSeconds());
+    const int64_t limit = JsonInt(params, "limit", 5);
+    const int64_t granularity = JsonInt(params, "granularity", 3600);
+    std::vector<AppTotal> tops;
+    if (!db_.topApps(from, to, static_cast<int>(limit), &tops, error)) return std::string();
+    db_.appNames(&tops, error);
+    std::string out = "{\"apps\":[";
+    for (size_t i = 0; i < tops.size(); ++i) {
+      std::vector<MinuteRow> rows;
+      if (!db_.appSeries(tops[i].app_id, from, to, granularity, &rows, error)) {
+        return std::string();
+      }
+      /* Sent and received are one number here: he asks what a program used. */
+      std::vector<std::pair<int64_t, uint64_t> > buckets;
+      for (size_t r = 0; r < rows.size(); ++r) {
+        if (!buckets.empty() && buckets.back().first == rows[r].ts_minute) {
+          buckets.back().second += rows[r].bytes;
+        } else {
+          buckets.push_back(std::make_pair(rows[r].ts_minute, rows[r].bytes));
+        }
+      }
+      char head[320];
+      std::snprintf(head, sizeof(head),
+                    "%s{\"app_id\":%u,\"name\":\"%s\",\"bytes\":%llu,\"points\":[",
+                    i ? "," : "", tops[i].app_id, JsonEscape(tops[i].name).c_str(),
+                    static_cast<unsigned long long>(tops[i].bytes));
+      out += head;
+      for (size_t b = 0; b < buckets.size(); ++b) {
+        char buf[128];
+        std::snprintf(buf, sizeof(buf), "%s{\"ts\":%lld,\"bytes\":%llu}", b ? "," : "",
+                      static_cast<long long>(buckets[b].first),
+                      static_cast<unsigned long long>(buckets[b].second));
+        out += buf;
+      }
+      out += "]}";
+    }
+    out += "]}";
+    return out;
+  }
+
  private:
   static constexpr uint32_t kAggregateApp = 0;
 
@@ -846,6 +894,10 @@ char* gexonet_query(const char* method, const char* params_json) {
   }
   if (m == "settings.get") {
     const std::string json = Runtime::instance().settingsGet(params_json, &error);
+    return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
+  }
+  if (m == "history.by_app_hour") {
+    const std::string json = Runtime::instance().appHours(params_json, &error);
     return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
   }
   if (m == "history.series") {

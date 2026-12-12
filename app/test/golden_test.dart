@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/chart/minute_buckets.dart';
+import 'package:gexonet/widgets/app_hour_chart.dart';
 import 'package:gexonet/core/network_core.dart';
 import 'package:gexonet/app_state.dart';
 import 'package:gexonet/main.dart';
@@ -228,8 +229,11 @@ void main() {
     await tester.pumpAndSettle();
     // Tall enough to show the per-program list under the charts: a render that
     // cuts it off is not evidence that it is there.
-    tester.view.physicalSize = const Size(900, 980);
+    tester.view.physicalSize = const Size(900, 1240);
     await tester.pumpAndSettle();
+    // The per-program hours are the last section; if the render does not show
+    // them, the picture is not evidence that they are drawn.
+    expect(find.byType(AppHourChart), findsOneWidget);
     await expectLater(find.byType(GexoNetApp), matchesGoldenFile('goldens/history.png'));
   });
 
