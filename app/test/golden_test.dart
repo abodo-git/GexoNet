@@ -199,6 +199,10 @@ void main() {
     await pumpShell(tester, 'en');
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
+    // Tall enough to show the per-program list under the charts: a render that
+    // cuts it off is not evidence that it is there.
+    tester.view.physicalSize = const Size(900, 980);
+    await tester.pumpAndSettle();
     await expectLater(find.byType(GexoNetApp), matchesGoldenFile('goldens/history.png'));
   });
 
