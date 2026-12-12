@@ -400,6 +400,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Measuring. No traffic has been recorded yet, so these figures will stay at zero until something uses the network.'**
   String get waitingForTraffic;
+
+  /// No description provided for @lastHalfHour.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 minutes'**
+  String get lastHalfHour;
 }
 
 class _AppLocalizationsDelegate

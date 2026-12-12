@@ -108,32 +108,11 @@ class _WidgetCardState extends State<WidgetCard> {
         'history.series',
         <String, Object?>{'from': now - 1800, 'to': now + 60, 'granularity': 60},
       );
-      final List<dynamic> points = (reply['points'] as List<dynamic>?) ?? <dynamic>[];
-      final Map<int, List<int>> bySecond = <int, List<int>>{};
-      for (final dynamic raw in points) {
-        final Map<String, dynamic> point = raw as Map<String, dynamic>;
-        final int ts = (point['ts'] as num?)?.toInt() ?? 0;
-        final int dir = (point['dir'] as num?)?.toInt() ?? 0;
-        final int bytes = (point['bytes'] as num?)?.toInt() ?? 0;
-        final List<int> pair = bySecond.putIfAbsent(ts, () => <int>[0, 0]);
-        pair[dir == 1 ? 1 : 0] += bytes;
-      }
-      final List<TrafficPoint> traffic = bySecond.entries
-          .map((MapEntry<int, List<int>> e) =>
-              TrafficPoint(e.key, e.value[0], e.value[1]))
-          .toList(growable: false);
-      return bucketize(
-        traffic,
-        nowSecond: now,
-        spec: const ChartSpec(window: Duration(minutes: 30), bucket: Duration(minutes: 1)),
-      );
+      return bucketsFromSeries(reply, nowSecond: now);
     } catch (_) {
       return _buckets;
     }
   }
-
-  /// The recent minutes as columns: the whole point of the rectangle, and the
-  /// reason it is not just two numbers.
 
   @override
   Widget build(BuildContext context) {

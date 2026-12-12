@@ -101,5 +101,6 @@
   "startFailedHint": "Nothing is being counted. The details are in gexonet.log in your GexoNet data folder.",
   "relaunchFailed": "Windows did not start it with the rights it needs. Right-click the GexoNet shortcut and choose Run as administrator.",
   "quit": "Quit",
-  "waitingForTraffic": "Measuring. No traffic has been recorded yet, so these figures will stay at zero until something uses the network."
+  "waitingForTraffic": "Measuring. No traffic has been recorded yet, so these figures will stay at zero until something uses the network.",
+  "lastHalfHour": "Last 30 minutes"
 }

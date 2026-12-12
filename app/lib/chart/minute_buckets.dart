@@ -109,3 +109,27 @@ double _pow10(int exponent) {
   }
   return v;
 }
+
+/// Turns the core's minute rows (`{"ts": seconds, "dir": 0|1, "bytes": n}`)
+/// into the buckets the columns are drawn from. One place, so the rectangle and
+/// the dashboard cannot disagree about the same half hour.
+List<TrafficBucket> bucketsFromSeries(
+  Map<String, dynamic> reply, {
+  required int nowSecond,
+  ChartSpec spec = const ChartSpec(window: Duration(minutes: 30), bucket: Duration(minutes: 1)),
+}) {
+  final List<dynamic> points = (reply['points'] as List<dynamic>?) ?? <dynamic>[];
+  final Map<int, List<int>> bySecond = <int, List<int>>{};
+  for (final dynamic raw in points) {
+    final Map<String, dynamic> point = raw as Map<String, dynamic>;
+    final int ts = (point['ts'] as num?)?.toInt() ?? 0;
+    final int dir = (point['dir'] as num?)?.toInt() ?? 0;
+    final int bytes = (point['bytes'] as num?)?.toInt() ?? 0;
+    final List<int> pair = bySecond.putIfAbsent(ts, () => <int>[0, 0]);
+    pair[dir == 1 ? 1 : 0] += bytes;
+  }
+  final List<TrafficPoint> traffic = bySecond.entries
+      .map((MapEntry<int, List<int>> e) => TrafficPoint(e.key, e.value[0], e.value[1]))
+      .toList(growable: false);
+  return bucketize(traffic, nowSecond: nowSecond, spec: spec);
+}
