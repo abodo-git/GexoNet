@@ -303,6 +303,15 @@ jobs:
           # asked for, fetched by curl.exe so the record can credit one program.
           $payload = 3000000
           $file = Join-Path $env:RUNNER_TEMP "gexonet-payload.bin"
+          # Physical adapters that are up, read one by one and by name: a sum
+          # over a pipeline returned nothing twice, which made the delta look
+          # like the whole counter.
+          $phys = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Status -eq 'Up' } | ForEach-Object { $_.Name })
+          $wireBefore = 0.0
+          foreach ($n in $phys) {
+            $wireBefore += [double](Get-NetAdapterStatistics -Name $n -ErrorAction SilentlyContinue).ReceivedBytes
+          }
           $started = Get-Date
           # Rate-limited on purpose: a transfer that lasts ten seconds keeps the
           # downloader process alive across the core's name lookups, so the
@@ -312,9 +321,12 @@ jobs:
           # Completion, not start: a transfer that spans a minute boundary is
           # only fully written once the minute holding its END has closed.
           $finished = Get-Date
-          $wireAfter = [double](((Get-NetAdapter -Physical | Where-Object Status -eq 'Up' |
-            Get-NetAdapterStatistics | Measure-Object -Property ReceivedBytes -Sum).Sum) ?? 0)
+          $wireAfter = 0.0
+          foreach ($n in $phys) {
+            $wireAfter += [double](Get-NetAdapterStatistics -Name $n -ErrorAction SilentlyContinue).ReceivedBytes
+          }
           $wireDelta = $wireAfter - $wireBefore
+          Write-Host "adapters: $($phys -join ', '); received before $wireBefore, after $wireAfter"
           $got = 0
           if (Test-Path $file) { $got = (Get-Item $file).Length }
           Write-Host "curl exit $curlCode, downloaded $got of $payload bytes, adapter received $wireDelta bytes across the transfer"
