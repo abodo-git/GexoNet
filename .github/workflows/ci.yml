@@ -326,10 +326,12 @@ jobs:
           # byte payload, and only the split says whether the wire really saw
           # twice the payload or whether the sum did.
           $wireDelta = 0.0
+          $wireDeltas = @()
           foreach ($n in $phys) {
             $after = [double](Get-NetAdapterStatistics -Name $n -ErrorAction SilentlyContinue).ReceivedBytes
             $delta = $after - [double]$wireBefore[$n]
             Write-Host "adapter $n received $delta bytes across the transfer"
+            $wireDeltas += $delta
             $wireDelta += $delta
           }
           $got = 0
@@ -441,8 +443,13 @@ jobs:
           Write-Host "Proven, attributed: $got bytes fetched by curl.exe are credited to curl.exe by name ($named), and the row did not grow with no transfer in flight."
           # Reported, never enforced: does the record hold what crossed the wire,
           # or twice it? This is the question the green gate must not answer.
-          $ratio = if ($wireDelta -gt 0) { [math]::Round($counted / $wireDelta, 2) } else { -1 }
-          Write-Host "wire comparison: adapter $wireDelta bytes, record $counted bytes for the window, ratio $ratio"
+          # Like for like: the transfer's own row against one adapter's delta.
+          # Summing adapters counts a paired interface twice - Ethernet 3 and 4
+          # each saw the same 3 MB - and the record's window covers minutes
+          # while the adapter delta covers ten seconds.
+          $singleWire = if ($wireDeltas.Count -gt 0) { ($wireDeltas | Measure-Object -Minimum).Minimum } else { 0 }
+          $ratio = if ($singleWire -gt 0) { [math]::Round($named / $singleWire, 2) } else { -1 }
+          Write-Host "wire comparison: one adapter saw $singleWire bytes, curl.exe's own row holds $named, ratio $ratio (a paired interface makes the sum $wireDelta, which counts the transfer twice)"
           exit 0
 
       - name: Build the installer
