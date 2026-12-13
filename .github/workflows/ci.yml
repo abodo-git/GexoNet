@@ -304,7 +304,10 @@ jobs:
           $payload = 3000000
           $file = Join-Path $env:RUNNER_TEMP "gexonet-payload.bin"
           $started = Get-Date
-          & curl.exe -sS -f -o $file "https://speed.cloudflare.com/__down?bytes=$payload"
+          # Rate-limited on purpose: a transfer that lasts ten seconds keeps the
+          # downloader process alive across the core's name lookups, so the
+          # flow can be credited to it by name instead of to a bucket.
+          & curl.exe -sS -f --limit-rate 300k -o $file "https://speed.cloudflare.com/__down?bytes=$payload"
           $curlCode = $LASTEXITCODE
           # Completion, not start: a transfer that spans a minute boundary is
           # only fully written once the minute holding its END has closed.
@@ -345,7 +348,12 @@ jobs:
           # Why the bytes went unattributed: the counters the core publishes say
           # whether name lookups failed (process gone) or never ran.
           $pyLive = 'import sqlite3,sys;c=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True);v=c.execute("SELECT value FROM settings WHERE key=?",(sys.argv[2],)).fetchone();print(v[0] if v else "")'
-          & python -c $pyLive $db live
+          $live = & python -c $pyLive $db live
+          if (-not $live) {
+            Write-Host "::error::No published counters in the record, so the reason traffic went unattributed cannot be read. Failing rather than printing a verdict."
+            exit 1
+          }
+          Write-Host "published counters: $live"
 
           New-ItemProperty -Path "HKCU:\Software\GexoNet" -Name "rectangle_visible" `
             -Value 1 -PropertyType DWord -Force | Out-Null
@@ -390,18 +398,27 @@ jobs:
           $named = [int]$second.named
           $unattributed = [int]$second.unattributed
           $counted = $named + $unattributed
-          if ($named -ge $got) {
-            Write-Host "Proven, attributed: $got bytes fetched by curl.exe with the rectangle hidden are credited to curl.exe ($named)."
-          } elseif ($counted -ge $got) {
-            Write-Host "Proven, counted: $got bytes fetched by curl.exe with the rectangle hidden are in the record, $named of them credited to curl.exe and the rest under the unattributed row ($unattributed), because the process finished between two name lookups."
-          } else {
-            Write-Host "::error::Accounting mismatch: $got bytes fetched by curl.exe, $counted counted for it and for unattributed traffic together."
+          # The verdict is about this transfer's own row, never about the whole
+          # runner: an aggregate can be green because something else moved bytes.
+          if ($named -lt [int]($got * 0.9)) {
+            Write-Host "::error::Not attributed: $got bytes fetched by curl.exe, $named credited to curl.exe by name. The aggregate is $counted, which cannot show that this transfer was counted, let alone counted once."
             exit 1
           }
-          if ($counted -gt (3 * $got)) {
-            Write-Host "::error::Accounting mismatch: $counted counted for a $got byte transfer, far more than the transfer explains."
+          if ($named -gt (2 * $got)) {
+            Write-Host "::error::Counting suspect: $got bytes fetched by curl.exe, $named credited to it, more than the transfer explains."
             exit 1
           }
+          # Control: no transfer, same wait, same read. A row that grows on its
+          # own would make the check above meaningless.
+          $controlBefore = $named
+          Start-Sleep -Seconds 12
+          $control = & python -c $py $db "curl.exe" $lo $hi | ConvertFrom-Json
+          Write-Host "control: named was $controlBefore, after 12 idle seconds it is $($control.named)"
+          if ([int]$control.named -ne $controlBefore) {
+            Write-Host "::error::Control failed: curl.exe's row grew with no transfer in flight."
+            exit 1
+          }
+          Write-Host "Proven, attributed: $got bytes fetched by curl.exe are credited to curl.exe by name ($named), and the row did not grow with no transfer in flight."
           exit 0
 
       - name: Build the installer
