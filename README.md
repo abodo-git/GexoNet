@@ -35,3 +35,7 @@ cmake --build build -j
 On Windows use `-G "Visual Studio 17 2022" -A x64` and run the same three binaries from `build\Release`. `gx_probe.exe --seconds 60` prints per-process bytes, the adapter delta, lost events, CPU and working set, which is how the measurement gate is checked; `tools/check_gate.py` compares that report against a known payload size.
 
 CI runs the three suites on Linux and on Windows, and a Windows job produces the measurement numbers.
+
+## The two published plan pages
+
+The engineering page (https://files.instinct.com/599mrtibox00) and the interface page (https://files.instinct.com/jsf7lcj5cjto) are hosted Files. Their sources are in this repository, under `docs/pages/engineering` and `docs/pages/interface`, and `docs/pages/HANDOVER.md` records how each one is built and published, with the file IDs and the operation numbering. Edit the page here and publish from this source; do not rebuild it somewhere else.
