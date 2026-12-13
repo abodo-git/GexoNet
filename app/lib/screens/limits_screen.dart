@@ -21,12 +21,17 @@ class LimitsScreen extends StatelessWidget {
       children: <Widget>[
         Row(
           children: <Widget>[
-            Text(l10n.limits,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(color: GexoColors.primaryText)),
-            const Spacer(),
+            // The heading takes what is left of the row instead of its natural
+            // width, so Windows' largest text size wraps it rather than pushing
+            // the add button off the edge.
+            Expanded(
+              child: Text(l10n.limits,
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(color: GexoColors.primaryText)),
+            ),
+            const SizedBox(width: 12),
             FilledButton.icon(
               onPressed: () => _addDialog(context),
               icon: const Icon(Icons.add, size: 18),

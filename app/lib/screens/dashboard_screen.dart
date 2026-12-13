@@ -27,20 +27,43 @@ class DashboardScreen extends StatelessWidget {
         if (state.elevated)
           Row(
             children: <Widget>[
-              _figure(context, state.liveIsStale ? const Formatted('—', '') : formatBitsPerSecond(state.snapshot.downBps), l10n.liveDown,
-                  GexoColors.down),
-              const SizedBox(width: 24),
-              _figure(context, state.liveIsStale ? const Formatted('—', '') : formatBitsPerSecond(state.snapshot.upBps), l10n.liveUp,
-                  GexoColors.up),
-              const Spacer(),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: <Widget>[
-                  Text(l10n.todayBytes(formatBytes(state.todayBytes).toString()),
-                      style: const TextStyle(color: GexoColors.primaryText)),
-                  Text(l10n.monthBytes(formatBytes(state.monthBytes).toString()),
-                      style: const TextStyle(color: GexoColors.secondaryText)),
-                ],
+              /* The two live figures reflow into a column when the window is
+               * narrow or Windows' text size is large, instead of running off
+               * the right edge: at 150 percent they did not fit beside the
+               * totals and the row overflowed. The totals keep the right edge
+               * they had, because the expanded area still takes what is left. */
+              Expanded(
+                flex: 3,
+                child: Wrap(
+                  spacing: 24,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    _figure(context, state.liveIsStale ? const Formatted('—', '') : formatBitsPerSecond(state.snapshot.downBps), l10n.liveDown,
+                        GexoColors.down),
+                    _figure(context, state.liveIsStale ? const Formatted('—', '') : formatBitsPerSecond(state.snapshot.upBps), l10n.liveUp,
+                        GexoColors.up),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              // The totals take a share of the row rather than whatever width
+              // their text happens to want: at Windows' larger text sizes that
+              // text was wide enough to squeeze the two figures beside it into
+              // a strip too narrow to draw, and the row overflowed.
+              Flexible(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: <Widget>[
+                    Text(l10n.todayBytes(formatBytes(state.todayBytes).toString()),
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(color: GexoColors.primaryText)),
+                    Text(l10n.monthBytes(formatBytes(state.monthBytes).toString()),
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(color: GexoColors.secondaryText)),
+                  ],
+                ),
               ),
             ],
           ),

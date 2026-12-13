@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/app_state.dart';
 import 'package:gexonet/core/models.dart';
+import 'package:gexonet/format/units.dart';
 import 'package:gexonet/l10n/app_localizations.dart';
+import 'package:gexonet/l10n/app_localizations_en.dart';
 import 'package:gexonet/main.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:gexonet/theme/gexo_colors.dart';
@@ -140,6 +142,129 @@ void main() {
     expect(closeButton, findsOneWidget,
         reason: 'the close button must expose its label, not just its icon');
     handle.dispose();
+  });
+
+  testWidgets('every screen survives the text sizes Windows offers',
+      (WidgetTester tester) async {
+    /* Windows' text size slider runs from 100 to 225 percent and scales every
+     * label in the app, not only the rectangle. Each screen is built at each
+     * size with twelve programs and forty budgets behind it, because the rows
+     * that overflow are the ones with content in them. */
+    for (final double scale in <double>[1.0, 1.25, 1.5, 1.75, 2.0, 2.25]) {
+      final AppState state = AppState(FakeCore(
+        nowSeconds: DateTime(2026, 12, 11, 14, 30).millisecondsSinceEpoch ~/ 1000,
+        apps: List<Map<String, dynamic>>.generate(
+            12,
+            (int i) => <String, dynamic>{
+                  'app_id': i + 1,
+                  'name': 'program-number-$i.exe',
+                  'bytes': 1000000000 * (i + 1),
+                }),
+        limits: List<Map<String, dynamic>>.generate(
+            40,
+            (int i) => <String, dynamic>{
+                  'id': i + 1,
+                  'scope': 1,
+                  'app_id': i + 1,
+                  'period': i % 2,
+                  'bytes': (i + 1) * 500000000,
+                  'warn_percent': 80,
+                  'on_reach': 1,
+                  'anchor_day': 1,
+                  'enabled': true,
+                }),
+      ));
+      await state.loadStatus();
+      await state.refresh();
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(GexoNetApp(state: state));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull,
+          reason: 'the first screen must not overflow at text scale $scale');
+
+      for (final String tab in <String>['Limits', 'Access', 'History', 'Rectangle']) {
+        // The rail label and, once a screen is open, its own heading share the
+        // same word; the rail's is the first of them.
+        await tester.tap(find.text(tab).first);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull,
+            reason: 'the $tab screen must not overflow at text scale $scale');
+      }
+
+      // The settings screen, measured rather than only checked: the row grows
+      // with the text, and the rail's own controls have to stay clickable.
+      expect(find.byType(SwitchListTile), findsWidgets,
+          reason: 'the switches still have to be on the screen');
+      final Size row = tester.getSize(find.byType(SwitchListTile).first);
+      // The last switch is below the fold at the larger sizes, so it has to be
+      // reachable by scrolling rather than only present in the widget list.
+      final String lastSwitch = AppLocalizationsEn().stayAfterExit;
+      await tester.scrollUntilVisible(find.text(lastSwitch), 200,
+          maxScrolls: 40, scrollable: find.byType(Scrollable).first);
+      expect(find.text(lastSwitch), findsOneWidget,
+          reason: 'the last settings switch has to be reachable at $scale');
+      final Size quit = tester.getSize(find.widgetWithText(TextButton, 'Quit'));
+      // ignore: avoid_print
+      print('text scale $scale: settings row ${row.width}x${row.height}, '
+          'quit button ${quit.width}x${quit.height}');
+      expect(quit.height, greaterThanOrEqualTo(24.0),
+          reason: 'the rail buttons still have to be clickable at $scale');
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      state.dispose();
+    }
+  });
+
+  testWidgets('a long limits list builds, and the last budget can be reached',
+      (WidgetTester tester) async {
+    // The core puts no cap on how many budgets a user can have, and an app
+    // budget per program grows the list one row at a time. These two cases are
+    // a year of per-app budgets and a shorter list at Windows' 150 percent.
+    for (final (double scale, int count) in <(double, int)>[(1.0, 200), (1.5, 40)]) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final List<Map<String, dynamic>> rows = List<Map<String, dynamic>>.generate(
+          count,
+          (int i) => <String, dynamic>{
+                'id': i + 1,
+                'scope': i % 4 == 0 ? 0 : 1,
+                'app_id': i + 1,
+                'period': i % 2,
+                'bytes': (i + 1) * 500000000,
+                'warn_percent': 80,
+                'on_reach': i % 3,
+                'anchor_day': 1 + (i % 28),
+                'enabled': true,
+              });
+      final AppState state = AppState(FakeCore(
+        nowSeconds: DateTime(2026, 12, 11, 14, 30).millisecondsSinceEpoch ~/ 1000,
+        limits: rows,
+      ));
+      await state.loadStatus();
+      await state.refresh();
+      await tester.pumpWidget(GexoNetApp(state: state));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Limits'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull,
+          reason: 'the limits screen must not overflow at text scale $scale');
+
+      final int builtFirst = find.byType(ListTile).evaluate().length;
+      final String last = AppLocalizationsEn()
+          .limitSummary('Monthly', formatBytes(count * 500000000).toString());
+      await tester.scrollUntilVisible(find.text(last), 400,
+          maxScrolls: 400, scrollable: find.byType(Scrollable).first);
+      expect(find.text(last), findsOneWidget,
+          reason: 'the last of $count budgets has to be reachable by scrolling');
+      // ignore: avoid_print
+      print('limits at text scale $scale: $count budgets, $builtFirst rows built '
+          'before scrolling, last row reachable');
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      state.dispose();
+    }
   });
 
   testWidgets('a long history list builds without breaking', (WidgetTester tester) async {

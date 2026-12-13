@@ -34,20 +34,23 @@ class RulesScreen extends StatelessWidget {
           style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12),
         ),
         const SizedBox(height: 8),
-        Row(
+        /* A wrap rather than a row: the button's label is a full sentence, and
+         * at Windows' larger text sizes it and the refusal notice together are
+         * wider than the window, which drew one of them off the edge. */
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
             OutlinedButton.icon(
               onPressed: () => state.revertRules(),
               icon: const Icon(Icons.layers_clear, size: 18),
               label: Text(l10n.removeAllRules),
             ),
-            const SizedBox(width: 12),
             if (state.lastRuleErrorKey != null)
-              Expanded(
-                child: Text(
-                  l10n.ruleRefused,
-                  style: const TextStyle(color: Color(0xFFE57373), fontSize: 12),
-                ),
+              Text(
+                l10n.ruleRefused,
+                style: const TextStyle(color: Color(0xFFE57373), fontSize: 12),
               ),
           ],
         ),
