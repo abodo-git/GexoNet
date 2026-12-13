@@ -67,6 +67,9 @@ if(WIN32)
   # topmost frameless windows it owns.
   add_executable(gx_window_probe tools/gx_window_probe.cpp)
   target_link_libraries(gx_window_probe PRIVATE user32)
+  # The probe reads the published counters with the same key matcher the tests
+  # cover, instead of its own copy of that logic.
+  target_include_directories(gx_window_probe PRIVATE src)
 
   # Exercises the logon task the installer creates, which is the only elevated
   # way the meter starts.
@@ -111,6 +114,7 @@ add_executable(gx_tests
   tests/framework.cpp
   tests/main.cpp
   tests/test_aggregator.cpp
+  tests/test_json_field.cpp
   tests/test_etw_decode.cpp
   tests/test_limits.cpp
   tests/test_pid_registry.cpp
