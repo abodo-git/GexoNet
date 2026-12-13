@@ -218,42 +218,42 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get rectangle => 'Rectangle';
+  String get rectangle => 'Live usage';
 
   @override
   String get alwaysOnTop => 'Always on top';
 
   @override
-  String get alwaysOnTopBody => 'The rectangle stays above other windows.';
+  String get alwaysOnTopBody => 'Live usage stays above other windows.';
 
   @override
   String get onDesktop => 'On the desktop';
 
   @override
   String get onDesktopBody =>
-      'The rectangle sits behind your windows, with the desktop icons.';
+      'Live usage sits behind your windows, with the desktop icons.';
 
   @override
   String get clickThrough => 'Ignore the mouse';
 
   @override
   String get clickThroughBody =>
-      'Clicks pass through the rectangle, so it never gets in the way. While this is on, press Ctrl+Alt+L to give the rectangle its mouse back.';
+      'Clicks pass through it, so it never gets in the way. While this is on, press Ctrl+Alt+L to give it its mouse back.';
 
   @override
   String get hideInFullscreen => 'Hide in fullscreen';
 
   @override
   String get hideInFullscreenBody =>
-      'The rectangle hides for a fullscreen game or video and comes back after. Measurement carries on either way.';
+      'Live usage hides for a fullscreen game or video and comes back after. Measurement carries on either way.';
 
   @override
   String get rectangleHotkeys =>
-      'Ctrl+Alt+L gives the rectangle its mouse back. Ctrl+Alt+G brings this window back after you close it.';
+      'Ctrl+Alt+L gives live usage its mouse back. Ctrl+Alt+G brings this window back after you close it.';
 
   @override
   String get clickThroughTaken =>
-      'Ctrl+Alt+L is already taken by another program, so use this switch to give the rectangle its mouse back.';
+      'Ctrl+Alt+L is already taken by another program, so use this switch to give live usage its mouse back.';
 
   @override
   String get rectangleHotkeysTaken =>
@@ -319,29 +319,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get showAll => 'Show all';
 
   @override
-  String get stayAfterExit => 'Exit keeps the rectangle running';
+  String get stayAfterExit => 'Exit keeps live usage running';
 
   @override
   String get stayAfterExitBody =>
-      'Applies to Exit in the tray menu. Off: Exit stops the meter and closes the rectangle. On: Exit leaves both running, and Stop monitoring and exit is the way out. Quit in this window always stops everything.';
+      'Applies to Exit in the tray menu. Off: Exit stops the meter and closes live usage. On: Exit leaves both running, and Stop monitoring and exit is the way out. Quit in this window always stops everything.';
 
   @override
   String get rectangleHotkeysNoStay =>
-      'Ctrl+Alt+L gives the rectangle its mouse back. Quit stops the meter and closes the rectangle.';
+      'Ctrl+Alt+L gives live usage its mouse back. Quit stops the meter and closes live usage.';
 
   @override
-  String get showRectangle => 'Show the rectangle';
+  String get showRectangle => 'Show live usage';
 
   @override
   String get showRectangleBody =>
       'Off hides it. The meter keeps counting either way, and this switch brings it back.';
 
   @override
-  String get hideRectangle => 'Hide the rectangle';
+  String get hideRectangle => 'Hide live usage';
 
   @override
   String get quitStopsMeter =>
-      'Quit stops measuring and closes the rectangle, whatever the Exit setting says.';
+      'Quit stops measuring and closes live usage, whatever the Exit setting says.';
 
   @override
   String notSaved(Object bytes) {

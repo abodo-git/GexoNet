@@ -464,7 +464,7 @@ abstract class AppLocalizations {
   /// No description provided for @rectangle.
   ///
   /// In en, this message translates to:
-  /// **'Rectangle'**
+  /// **'Live usage'**
   String get rectangle;
 
   /// No description provided for @alwaysOnTop.
@@ -476,7 +476,7 @@ abstract class AppLocalizations {
   /// No description provided for @alwaysOnTopBody.
   ///
   /// In en, this message translates to:
-  /// **'The rectangle stays above other windows.'**
+  /// **'Live usage stays above other windows.'**
   String get alwaysOnTopBody;
 
   /// No description provided for @onDesktop.
@@ -488,7 +488,7 @@ abstract class AppLocalizations {
   /// No description provided for @onDesktopBody.
   ///
   /// In en, this message translates to:
-  /// **'The rectangle sits behind your windows, with the desktop icons.'**
+  /// **'Live usage sits behind your windows, with the desktop icons.'**
   String get onDesktopBody;
 
   /// No description provided for @clickThrough.
@@ -500,7 +500,7 @@ abstract class AppLocalizations {
   /// No description provided for @clickThroughBody.
   ///
   /// In en, this message translates to:
-  /// **'Clicks pass through the rectangle, so it never gets in the way. While this is on, press Ctrl+Alt+L to give the rectangle its mouse back.'**
+  /// **'Clicks pass through it, so it never gets in the way. While this is on, press Ctrl+Alt+L to give it its mouse back.'**
   String get clickThroughBody;
 
   /// No description provided for @hideInFullscreen.
@@ -512,19 +512,19 @@ abstract class AppLocalizations {
   /// No description provided for @hideInFullscreenBody.
   ///
   /// In en, this message translates to:
-  /// **'The rectangle hides for a fullscreen game or video and comes back after. Measurement carries on either way.'**
+  /// **'Live usage hides for a fullscreen game or video and comes back after. Measurement carries on either way.'**
   String get hideInFullscreenBody;
 
   /// The two keys that undo the two ways this screen can leave him stuck.
   ///
   /// In en, this message translates to:
-  /// **'Ctrl+Alt+L gives the rectangle its mouse back. Ctrl+Alt+G brings this window back after you close it.'**
+  /// **'Ctrl+Alt+L gives live usage its mouse back. Ctrl+Alt+G brings this window back after you close it.'**
   String get rectangleHotkeys;
 
   /// No description provided for @clickThroughTaken.
   ///
   /// In en, this message translates to:
-  /// **'Ctrl+Alt+L is already taken by another program, so use this switch to give the rectangle its mouse back.'**
+  /// **'Ctrl+Alt+L is already taken by another program, so use this switch to give live usage its mouse back.'**
   String get clickThroughTaken;
 
   /// No description provided for @rectangleHotkeysTaken.
@@ -596,25 +596,25 @@ abstract class AppLocalizations {
   /// No description provided for @stayAfterExit.
   ///
   /// In en, this message translates to:
-  /// **'Exit keeps the rectangle running'**
+  /// **'Exit keeps live usage running'**
   String get stayAfterExit;
 
   /// No description provided for @stayAfterExitBody.
   ///
   /// In en, this message translates to:
-  /// **'Applies to Exit in the tray menu. Off: Exit stops the meter and closes the rectangle. On: Exit leaves both running, and Stop monitoring and exit is the way out. Quit in this window always stops everything.'**
+  /// **'Applies to Exit in the tray menu. Off: Exit stops the meter and closes live usage. On: Exit leaves both running, and Stop monitoring and exit is the way out. Quit in this window always stops everything.'**
   String get stayAfterExitBody;
 
   /// No description provided for @rectangleHotkeysNoStay.
   ///
   /// In en, this message translates to:
-  /// **'Ctrl+Alt+L gives the rectangle its mouse back. Quit stops the meter and closes the rectangle.'**
+  /// **'Ctrl+Alt+L gives live usage its mouse back. Quit stops the meter and closes live usage.'**
   String get rectangleHotkeysNoStay;
 
   /// No description provided for @showRectangle.
   ///
   /// In en, this message translates to:
-  /// **'Show the rectangle'**
+  /// **'Show live usage'**
   String get showRectangle;
 
   /// No description provided for @showRectangleBody.
@@ -626,13 +626,13 @@ abstract class AppLocalizations {
   /// No description provided for @hideRectangle.
   ///
   /// In en, this message translates to:
-  /// **'Hide the rectangle'**
+  /// **'Hide live usage'**
   String get hideRectangle;
 
   /// No description provided for @quitStopsMeter.
   ///
   /// In en, this message translates to:
-  /// **'Quit stops measuring and closes the rectangle, whatever the Exit setting says.'**
+  /// **'Quit stops measuring and closes live usage, whatever the Exit setting says.'**
   String get quitStopsMeter;
 
   /// No description provided for @notSaved.

@@ -335,7 +335,7 @@ void main() {
     await tester.pumpWidget(GexoNetApp(state: state));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Rectangle'));
+    await tester.tap(find.text('Live usage'));
     await tester.pumpAndSettle();
     expect(find.text('Always on top'), findsOneWidget);
     expect(find.text('On the desktop'), findsOneWidget);
@@ -359,25 +359,25 @@ void main() {
     await state.refresh();
     await tester.pumpWidget(GexoNetApp(state: state));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rectangle'));
+    await tester.tap(find.text('Live usage'));
     await tester.pumpAndSettle();
 
     // On by default, and the switch is the way back from the card's close
     // button, so it has to reach the runner as a saved value.
     final SwitchListTile tile = tester.widget<SwitchListTile>(
-        find.widgetWithText(SwitchListTile, 'Show the rectangle'));
+        find.widgetWithText(SwitchListTile, 'Show live usage'));
     expect(tile.value, isTrue);
     expect(find.textContaining('The meter keeps counting either way'),
         findsOneWidget);
 
-    await tester.tap(find.text('Show the rectangle'));
+    await tester.tap(find.text('Show live usage'));
     await tester.pumpAndSettle();
     expect(core.settings['rectangle_visible'], isFalse,
         reason: 'the switch has to reach the runner, which hides the window');
     expect(
         tester
             .widget<SwitchListTile>(
-                find.widgetWithText(SwitchListTile, 'Show the rectangle'))
+                find.widgetWithText(SwitchListTile, 'Show live usage'))
             .value,
         isFalse);
     state.dispose();
@@ -423,7 +423,7 @@ void main() {
     await state.refresh();
     await tester.pumpWidget(GexoNetApp(state: state));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rectangle'));
+    await tester.tap(find.text('Live usage'));
     await tester.pumpAndSettle();
 
     bool valueOf(String title) =>
@@ -447,7 +447,7 @@ void main() {
     await state.refresh();
     await tester.pumpWidget(GexoNetApp(state: state));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rectangle'));
+    await tester.tap(find.text('Live usage'));
     await tester.pumpAndSettle();
 
     // With the mouse ignored there is nothing on the rectangle left to click,
@@ -472,7 +472,7 @@ void main() {
     await state.refresh();
     await tester.pumpWidget(GexoNetApp(state: state));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rectangle'));
+    await tester.tap(find.text('Live usage'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('already taken'), findsOneWidget);
@@ -492,20 +492,22 @@ void stayAfterExitTests() {
     await state.refresh();
     await tester.pumpWidget(GexoNetApp(state: state));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rectangle'));
+    await tester.tap(find.text('Live usage'));
     await tester.pumpAndSettle();
 
     SwitchListTile tileOf(String title) =>
         tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title));
 
-    // Off by default: closing the window closes the app.
-    expect(tileOf('Exit keeps the rectangle running').value, isFalse);
-
-    // The fifth switch is below the fold of the test's window; scroll to it the
-    // way a person would.
-    await tester.ensureVisible(find.text('Exit keeps the rectangle running'));
+    // The last switch is below the fold of the test's window; scroll to it the
+    // way a person would. Reading it before scrolling reads a tile that was
+    // never built, which is a test artefact rather than a default.
+    await tester.ensureVisible(find.text('Exit keeps live usage running'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Exit keeps the rectangle running'));
+
+    // Off by default: closing the window closes the app.
+    expect(tileOf('Exit keeps live usage running').value, isFalse);
+
+    await tester.tap(find.text('Exit keeps live usage running'));
     await tester.pumpAndSettle();
     expect(core.settings['stay_after_exit'], isTrue,
         reason: 'the choice has to reach the runner, which reads it on close');

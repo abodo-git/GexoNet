@@ -138,6 +138,13 @@ class AppState extends ChangeNotifier {
           'top_app_bps': snapshot.topAppBps,
           'events': snapshot.events,
           'bytes': todayBytes,
+          // The day's two directions, apart. The strip shows a down total and
+          // an up total, never one sum: a single number cannot tell him whether
+          // he is downloading or uploading, which is the only thing a total on
+          // that window is for. Read from the same daily series the History
+          // chart draws, so the two screens cannot disagree.
+          'today_down_bytes': todayDownBytes,
+          'today_up_bytes': todayUpBytes,
           // The naming counters travel with the published figures so the
           // packaging check can read them from the record it already opens.
           'name_cache_hits': snapshot.nameCacheHits,
@@ -391,6 +398,13 @@ class AppState extends ChangeNotifier {
        * adapter counted that no program claimed, and a headline that disagrees
        * with the chart underneath it is a screen nobody can trust. */
       yesterdayBytes = last7Days.length >= 2 ? last7Days[last7Days.length - 2].total : 0;
+      /* Today's own bucket, split by direction. Same series as yesterday, so a
+       * total on the strip and a column on the History chart are the same
+       * number seen twice. */
+      final TrafficBucket todayBucket =
+          last7Days.isEmpty ? const TrafficBucket(startSecond: 0, down: 0, up: 0) : last7Days.last;
+      todayDownBytes = todayBucket.down;
+      todayUpBytes = todayBucket.up;
       yesterdayStartSecond = last7Days.length >= 2
           ? last7Days[last7Days.length - 2].startSecond
           : dayStartSeconds;
@@ -436,6 +450,11 @@ class AppState extends ChangeNotifier {
 
   int todayBytes = 0;
   int monthBytes = 0;
+
+  /// Today's totals, each direction on its own. Summing them is what the strip
+  /// used to show; two directions cannot be read out of one number.
+  int todayDownBytes = 0;
+  int todayUpBytes = 0;
 
   /// Null when the budget was stored, or the core's own sentence saying which
   /// field it refused and what the range is. The caller shows that sentence and

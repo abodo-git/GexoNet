@@ -108,7 +108,7 @@ void main() {
     /* The label that used to sit on the close button is gone with the button.
      * What remains must not announce a control: a screen reader on the strip
      * should find numbers and one program, not buttons. */
-    expect(find.bySemanticsLabel(RegExp('Hide the rectangle')), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('Hide live usage')), findsNothing);
     handle.dispose();
   });
 
@@ -151,7 +151,7 @@ void main() {
       expect(tester.takeException(), isNull,
           reason: 'the first screen must not overflow at text scale $scale');
 
-      for (final String tab in <String>['Limits', 'Access', 'History', 'Rectangle']) {
+      for (final String tab in <String>['Limits', 'Access', 'History', 'Live usage']) {
         // The rail label and, once a screen is open, its own heading share the
         // same word; the rail's is the first of them.
         await tester.tap(find.text(tab).first);

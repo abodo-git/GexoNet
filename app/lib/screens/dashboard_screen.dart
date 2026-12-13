@@ -198,11 +198,28 @@ class DashboardScreen extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: <Widget>[
-        Text(value.value,
-            textDirection: TextDirection.ltr,
-            style: TextStyle(color: colour, fontSize: 26, fontWeight: FontWeight.w600)),
-        const SizedBox(width: 4),
-        Text(value.unit, style: TextStyle(color: colour, fontSize: 12)),
+        /* The figure itself gives way before the row leaves the window: at 225
+         * percent text in Arabic the number and its unit alone were wider than
+         * the space the rail leaves, and the label under it was already the
+         * flexible part. A number that is scaled down is still readable; a row
+         * that overflows is not. */
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: <Widget>[
+                Text(value.value,
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(color: colour, fontSize: 26, fontWeight: FontWeight.w600)),
+                const SizedBox(width: 4),
+                Text(value.unit, style: TextStyle(color: colour, fontSize: 12)),
+              ],
+            ),
+          ),
+        ),
         const SizedBox(width: 6),
         /* The word under the figure is the only part of this row that can give:
          * it wraps onto a second line instead of pushing the row past the edge

@@ -26,6 +26,9 @@ class TrafficCard extends StatelessWidget {
     this.peakLabel = '',
     this.downLabel = '',
     this.upLabel = '',
+    this.todayLabel = '',
+    this.todayDownBytes = 0,
+    this.todayUpBytes = 0,
     this.stale = false,
     this.bucketSeconds = 5,
   });
@@ -44,6 +47,13 @@ class TrafficCard extends StatelessWidget {
   /// no words are two figures.
   final String downLabel;
   final String upLabel;
+
+  /// Today's totals, one per direction. Two numbers, never their sum: a single
+  /// total cannot say which way the bytes went, and that is the only reason to
+  /// put a day's total on this window at all.
+  final String todayLabel;
+  final int todayDownBytes;
+  final int todayUpBytes;
   final bool compact;
 
   /// True when the figures are not current. The rectangle reads what the
@@ -104,12 +114,19 @@ class TrafficCard extends StatelessWidget {
            * gets what is left, and below a floor of a few pixels it is not drawn
            * at all rather than drawn as a smear. */
           const double chartFloor = 24.0;
-          final double rowsHeight = (compact ? 64.0 : 82.0) * textScale;
+          final double rowsHeight = (compact ? 70.0 : 90.0) * textScale;
           final bool roomForChart =
               !bounded || constraints.maxHeight - rowsHeight >= chartFloor;
           return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: bounded ? MainAxisSize.max : MainAxisSize.min,
+          /* With the chart gone the card would keep its rows at the top and
+           * leave a band of nothing under them, which is the empty space he
+           * asked not to leave. The figures stay at the top and the program
+           * line goes to the bottom edge, so the height is used rather than
+           * left blank. */
+          mainAxisAlignment:
+              roomForChart ? MainAxisAlignment.start : MainAxisAlignment.spaceBetween,
           children: <Widget>[
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -119,7 +136,8 @@ class TrafficCard extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerStart,
-                    child: _live(down, GexoColors.down, compact, downLabel),
+                    child: _live(down, GexoColors.down, compact, downLabel,
+                        todayDownBytes, rtl),
                   ),
                 ),
                 SizedBox(width: compact ? 6 : 10),
@@ -127,7 +145,8 @@ class TrafficCard extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerStart,
-                    child: _live(up, GexoColors.up, compact, upLabel),
+                    child: _live(up, GexoColors.up, compact, upLabel,
+                        todayUpBytes, rtl),
                   ),
                 ),
                 SizedBox(width: compact ? 6 : 10),
@@ -139,25 +158,33 @@ class TrafficCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: <Widget>[
-                        Text(
-                          '${formatBytes(snapshot.bytes)} ${totalLabel}',
-                          textDirection: TextDirection.ltr,
-                          style: TextStyle(
-                            color: GexoColors.secondaryText,
-                            fontSize: compact ? 10 : 12,
-                          ),
-                        ),
                         if (peakBps > 0)
-                          Text(
-                            // The formatted value already carries its unit;
-                            // adding the axis unit again printed "0 bps bps".
-                            '${formatBitsPerSecond(peakBps).value} '
-                            '${formatBitsPerSecond(peakBps).unit} $peakLabel',
-                            textDirection: TextDirection.ltr,
-                            style: TextStyle(
-                              color: GexoColors.secondaryText,
-                              fontSize: compact ? 10 : 12,
-                            ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+                            children: <Widget>[
+                              Text(
+                                // The formatted value already carries its unit;
+                                // adding the axis unit again printed "0 bps bps".
+                                '${formatBitsPerSecond(peakBps).value} '
+                                '${formatBitsPerSecond(peakBps).unit}',
+                                textDirection: TextDirection.ltr,
+                                style: TextStyle(
+                                  color: GexoColors.secondaryText,
+                                  fontSize: compact ? 10 : 12,
+                                ),
+                              ),
+                              if (peakLabel.isNotEmpty) ...<Widget>[
+                                const SizedBox(width: 4),
+                                Text(
+                                  peakLabel,
+                                  style: TextStyle(
+                                    color: GexoColors.secondaryText,
+                                    fontSize: compact ? 10 : 12,
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                       ],
                     ),
@@ -222,7 +249,8 @@ class TrafficCard extends StatelessWidget {
     );
   }
 
-  Widget _live(Formatted value, Color colour, bool compact, String label) {
+  Widget _live(Formatted value, Color colour, bool compact, String label,
+      int todayBytes, bool rtl) {
     // A value and its unit are one Latin run: it reads number then unit in both
     // languages, and only its position in the card flips with the direction.
     return Directionality(
@@ -259,6 +287,35 @@ class TrafficCard extends StatelessWidget {
           textDirection: TextDirection.ltr,
           style: TextStyle(color: colour, fontSize: compact ? 9 : 10),
         ),
+      if (todayLabel.isNotEmpty) ...<Widget>[
+        const SizedBox(height: 1),
+        /* The day's total for this direction, under the figure it belongs to.
+         * Position and colour already say which direction it is, so the word
+         * only has to say "today". */
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+          children: <Widget>[
+            Text(
+              formatBytes(todayBytes).toString(),
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                color: GexoColors.secondaryText,
+                fontSize: compact ? 9 : 10,
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              todayLabel,
+              style: TextStyle(
+                color: GexoColors.secondaryText,
+                fontSize: compact ? 9 : 10,
+              ),
+            ),
+          ],
+        ),
+      ],
       ],
       ),
     );

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/l10n/app_localizations.dart';
 import 'package:gexonet/chart/minute_buckets.dart';
 import 'package:gexonet/core/network_core.dart';
+import 'package:gexonet/format/units.dart';
 import 'package:gexonet/widgets/traffic_card.dart';
 import 'package:gexonet/app_state.dart';
 import 'package:gexonet/widget_view.dart';
@@ -79,6 +80,35 @@ void main() {
     final CustomPaint chart = tester.widgetList<CustomPaint>(find.byType(CustomPaint))
         .firstWhere((CustomPaint p) => p.painter != null);
     expect(chart.painter, isNotNull);
+  });
+
+  testWidgets('the strip carries today\'s down total and today\'s up total, apart',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 42500000,
+      'up_bps': 3100000,
+      'top_app_bps': 18400000,
+      'events': 1200,
+      // The old combined total, which must not be what the strip draws.
+      'bytes': 3000000000,
+      'today_down_bytes': 2600000000,
+      'today_up_bytes': 400000000,
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      'top_name': 'chrome.exe',
+      'last_app_name': 'chrome.exe',
+      'last_app_bps': 500000,
+    });
+    await pumpWidgetCard(tester, core);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Two figures, each with the word that says it is today's.
+    expect(find.text(formatBytes(2600000000).toString()), findsOneWidget);
+    expect(find.text(formatBytes(400000000).toString()), findsOneWidget);
+    expect(find.text('Today'), findsNWidgets(2));
+    // And not the sum of them: one number cannot say which way the bytes went.
+    expect(find.text('3.0 GB'), findsNothing);
+    expect(find.textContaining('3.0 GB Today'), findsNothing);
   });
 
   testWidgets('with nothing published it draws zeroes and does not crash',
@@ -313,5 +343,14 @@ void lastAppTests() {
       expect(published.containsKey(key), isTrue,
           reason: 'the published figures have to carry $key');
     }
+    /* And the day's two directions, apart and both present: the strip shows a
+     * down total and an up total, so a direction missing from this copy is a
+     * zero drawn on the window he reads. */
+    expect(published['today_down_bytes'], state.todayDownBytes);
+    expect(published['today_up_bytes'], state.todayUpBytes);
+    expect(state.todayDownBytes, greaterThan(0));
+    expect(state.todayUpBytes, greaterThan(0));
+    expect(state.todayDownBytes, greaterThan(state.todayUpBytes),
+        reason: 'the fake core sends nine tenths of the traffic down');
   });
 }

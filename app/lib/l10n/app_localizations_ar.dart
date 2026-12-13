@@ -218,41 +218,42 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get rectangle => 'المستطيل';
+  String get rectangle => 'المباشر';
 
   @override
   String get alwaysOnTop => 'دائمًا في المقدمة';
 
   @override
-  String get alwaysOnTopBody => 'يبقى المستطيل فوق النوافذ الأخرى.';
+  String get alwaysOnTopBody => 'يبقى «المباشر» فوق النوافذ الأخرى.';
 
   @override
   String get onDesktop => 'على سطح المكتب';
 
   @override
-  String get onDesktopBody => 'يجلس المستطيل خلف نوافذك مع أيقونات سطح المكتب.';
+  String get onDesktopBody =>
+      'يجلس «المباشر» خلف نوافذك مع أيقونات سطح المكتب.';
 
   @override
   String get clickThrough => 'تجاهل الفأرة';
 
   @override
   String get clickThroughBody =>
-      'تمر النقرات عبر المستطيل فلا يعترض طريقك. ما دام هذا الخيار مفعّلًا، اضغط Ctrl+Alt+L لتعيد الفأرة إلى المستطيل.';
+      'تمر النقرات من خلاله فلا يعترض طريقك. ما دام هذا الخيار مفعّلًا، اضغط Ctrl+Alt+L لتعيد إليه الفأرة.';
 
   @override
   String get hideInFullscreen => 'الإخفاء في وضع ملء الشاشة';
 
   @override
   String get hideInFullscreenBody =>
-      'يختفي المستطيل عند تشغيل لعبة أو فيديو بملء الشاشة ويعود بعدها. القياس يستمر في الحالتين.';
+      'يختفي «المباشر» عند تشغيل لعبة أو فيديو بملء الشاشة ويعود بعدها. القياس يستمر في الحالتين.';
 
   @override
   String get rectangleHotkeys =>
-      'Ctrl+Alt+L يعيد الفأرة إلى المستطيل، وCtrl+Alt+G يعيد هذه النافذة بعد إغلاقها.';
+      'Ctrl+Alt+L يعيد الفأرة إلى «المباشر»، وCtrl+Alt+G يعيد هذه النافذة بعد إغلاقها.';
 
   @override
   String get clickThroughTaken =>
-      'المفتاح Ctrl+Alt+L مستخدم من برنامج آخر، استخدم هذا الخيار لتعيد الفأرة إلى المستطيل.';
+      'المفتاح Ctrl+Alt+L مستخدم من برنامج آخر، استخدم هذا الخيار لتعيد الفأرة إلى «المباشر».';
 
   @override
   String get rectangleHotkeysTaken =>
@@ -324,29 +325,29 @@ class AppLocalizationsAr extends AppLocalizations {
   String get showAll => 'عرض الكل';
 
   @override
-  String get stayAfterExit => '«إنهاء» يُبقي المستطيل يعمل';
+  String get stayAfterExit => '«إنهاء» يُبقي «المباشر» يعمل';
 
   @override
   String get stayAfterExitBody =>
-      'يخصّ «إنهاء» في قائمة شريط المهام. مغلق: يوقف القياس ويُغلق المستطيل. مفتوح: يتركهما يعملان، و«إيقاف المراقبة والإنهاء» هو المخرج. زر «إنهاء» في هذه النافذة يوقف كل شيء دائمًا.';
+      'يخصّ «إنهاء» في قائمة شريط المهام. مغلق: يوقف القياس ويُغلق «المباشر». مفتوح: يتركهما يعملان، و«إيقاف المراقبة والإنهاء» هو المخرج. زر «إنهاء» في هذه النافذة يوقف كل شيء دائمًا.';
 
   @override
   String get rectangleHotkeysNoStay =>
-      'Ctrl+Alt+L يعيد الفأرة إلى المستطيل. و«إنهاء» يوقف القياس ويُغلق المستطيل.';
+      'Ctrl+Alt+L يعيد الفأرة إلى «المباشر». و«إنهاء» يوقف القياس ويُغلقه.';
 
   @override
-  String get showRectangle => 'إظهار المستطيل';
+  String get showRectangle => 'إظهار المباشر';
 
   @override
   String get showRectangleBody =>
-      'مغلق: يختفي المستطيل. العدّاد يستمر في الحالتين، وهذا المفتاح يعيده.';
+      'مغلق: يختفي «المباشر». العدّاد يستمر في الحالتين، وهذا المفتاح يعيده.';
 
   @override
-  String get hideRectangle => 'إخفاء المستطيل';
+  String get hideRectangle => 'إخفاء المباشر';
 
   @override
   String get quitStopsMeter =>
-      '«إنهاء» يوقف القياس ويُغلق المستطيل، مهما كان إعداد «إنهاء» في شريط المهام.';
+      '«إنهاء» يوقف القياس ويُغلق «المباشر»، مهما كان إعداد «إنهاء» في شريط المهام.';
 
   @override
   String notSaved(Object bytes) {

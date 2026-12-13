@@ -119,7 +119,7 @@ const Map<String, IconData> kScreens = <String, IconData>{
   'Limits': Icons.data_usage,
   'Access': Icons.shield_outlined,
   'History': Icons.bar_chart,
-  'Rectangle': Icons.crop_square,
+  'Live usage': Icons.crop_square,
 };
 
 double _channel(double v) =>
@@ -354,7 +354,7 @@ void main() {
       'Limits',
       'Access',
       'History',
-      'Rectangle',
+      'Live usage',
     ]));
 
     /* The body of each screen, not only the rail. The dashboard has no control
@@ -364,7 +364,7 @@ void main() {
     expect(limitStops, contains('Add limit'));
     expect(limitStops, contains('Remove'));
     expect(accessStops, contains('Remove all GexoNet rules'));
-    expect(settingsStops, contains('Show the rectangle'));
+    expect(settingsStops, contains('Show live usage'));
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();

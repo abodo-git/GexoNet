@@ -67,6 +67,9 @@ class _WidgetCardState extends State<WidgetCard> {
   String _alertKind = '';
   DateTime? _alertUntil;
   int _lastEventId = 0;
+  /// Today's totals by direction, as last published.
+  int _todayDownBytes = 0;
+  int _todayUpBytes = 0;
   Timer? _poll;
 
   @override
@@ -148,6 +151,11 @@ class _WidgetCardState extends State<WidgetCard> {
                 (values['top_app_bps'] as num?)?.toDouble() ??
                 0,
           );
+          /* The day's two directions, published apart. Read with a zero
+           * fallback so an older dashboard that only published the sum leaves
+           * the strip drawing zeroes rather than throwing the figures away. */
+          _todayDownBytes = (values['today_down_bytes'] as num?)?.toInt() ?? 0;
+          _todayUpBytes = (values['today_up_bytes'] as num?)?.toInt() ?? 0;
         }
       });
     } catch (_) {
@@ -180,7 +188,14 @@ class _WidgetCardState extends State<WidgetCard> {
     final AppLocalizations? l10n = AppLocalizations.of(context);
     final bool alerting =
         _alertKind.isNotEmpty && _alertUntil != null && DateTime.now().isBefore(_alertUntil!);
-    return Directionality(
+    /* The window is drawn in the language the settings hold, so every word it
+     * carries comes from that language and not from the app's default. Without
+     * this the card read Up, Down, Today and Peak in an Arabic window: the
+     * delegates were there, but nothing told them which language to speak. */
+    return Localizations.override(
+      context: context,
+      locale: Locale(_locale),
+      child: Directionality(
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         backgroundColor: const Color(0xFF3A3F46),
@@ -211,6 +226,9 @@ class _WidgetCardState extends State<WidgetCard> {
           bucketSeconds: cardSpec.bucket.inSeconds,
           downLabel: l10n?.liveDown ?? '',
           upLabel: l10n?.liveUp ?? '',
+          todayLabel: l10n?.today ?? '',
+          todayDownBytes: _todayDownBytes,
+          todayUpBytes: _todayUpBytes,
           snapshot: _snapshot,
           rtl: rtl,
           compact: tight,
@@ -223,6 +241,7 @@ class _WidgetCardState extends State<WidgetCard> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

@@ -67,6 +67,13 @@ void main() {
                   snapshot: snapshot,
                   rtl: rtl,
                   compact: compact,
+                  downLabel: rtl ? 'تنزيل' : 'Down',
+                  upLabel: rtl ? 'رفع' : 'Up',
+                  totalLabel: rtl ? 'اليوم' : 'Today',
+                  peakLabel: rtl ? 'الذروة' : 'Peak',
+                  todayLabel: rtl ? 'اليوم' : 'Today',
+                  todayDownBytes: 2600000000,
+                  todayUpBytes: 400000000,
                 ),
               ),
             ),
@@ -206,6 +213,8 @@ void main() {
       'top_app_bps': 18400000,
       'events': 1200,
       'bytes': 3000000000,
+      'today_down_bytes': 2600000000,
+      'today_up_bytes': 400000000,
       // The rectangle treats an old publication as history and shows a dash, so
       // this golden is of the live case and the publication has to be live. It
       // is set in the future rather than at now, so the image does not depend on
@@ -238,6 +247,8 @@ void main() {
       'top_app_bps': 18400000,
       'events': 1200,
       'bytes': 3000000000,
+      'today_down_bytes': 2600000000,
+      'today_up_bytes': 400000000,
       'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
       'top_name': 'chrome.exe',
     });
@@ -253,7 +264,7 @@ void main() {
   testWidgets('golden rectangle settings', skip: !Platform.isLinux,
       (WidgetTester tester) async {
     await pumpShell(tester, 'en');
-    await tester.tap(find.text('Rectangle'));
+    await tester.tap(find.text('Live usage'));
     await tester.pumpAndSettle();
     await expectLater(
         find.byType(GexoNetApp), matchesGoldenFile('goldens/rectangle_settings.png'));
@@ -311,6 +322,33 @@ void main() {
   testWidgets('golden shell arabic', skip: !Platform.isLinux, (WidgetTester tester) async {
     await pumpShell(tester, 'ar');
     await expectLater(find.byType(GexoNetApp), matchesGoldenFile('goldens/shell_ar.png'));
+  });
+
+  /* The two ends of the drag range, in both languages: the smallest the window
+   * goes (180 by 100) and a wide one (520 by 150). These are the pictures the
+   * "readable at the minimum and wide" claim rests on. */
+  testWidgets('golden english minimum', skip: !Platform.isLinux, (WidgetTester tester) async {
+    await loadRealFonts();
+    await pump(tester, rtl: false, compact: true, w: 180, h: 100);
+    await expectLater(find.byType(TrafficCard), matchesGoldenFile('goldens/card_min_en.png'));
+  });
+
+  testWidgets('golden arabic minimum', skip: !Platform.isLinux, (WidgetTester tester) async {
+    await loadRealFonts();
+    await pump(tester, rtl: true, compact: true, w: 180, h: 100);
+    await expectLater(find.byType(TrafficCard), matchesGoldenFile('goldens/card_min_ar.png'));
+  });
+
+  testWidgets('golden english wide', skip: !Platform.isLinux, (WidgetTester tester) async {
+    await loadRealFonts();
+    await pump(tester, rtl: false, compact: false, w: 520, h: 150);
+    await expectLater(find.byType(TrafficCard), matchesGoldenFile('goldens/card_wide_en.png'));
+  });
+
+  testWidgets('golden arabic wide', skip: !Platform.isLinux, (WidgetTester tester) async {
+    await loadRealFonts();
+    await pump(tester, rtl: true, compact: false, w: 520, h: 150);
+    await expectLater(find.byType(TrafficCard), matchesGoldenFile('goldens/card_wide_ar.png'));
   });
 
   testWidgets('golden arabic compact', skip: !Platform.isLinux, (WidgetTester tester) async {
