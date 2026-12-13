@@ -116,6 +116,19 @@ TEST(abi_a_limit_field_out_of_range_is_refused_by_name) {
   CHECK_EQ(before, after);
 }
 
+/* A per-program budget with no program would be stored and would never fire,
+ * which is the worst shape here: the person set a limit and believes they are
+ * protected. Refused by name, and the same request with a program is stored. */
+TEST(abi_a_per_program_limit_needs_a_program) {
+  const std::string refused =
+      Take(gexonet_request("limits.upsert", "{\"scope\":1,\"bytes\":1000}"));
+  CHECK(refused.find("\"error\"") != std::string::npos);
+  CHECK(refused.find("app_id") != std::string::npos);
+  const std::string stored = Take(gexonet_request(
+      "limits.upsert", "{\"scope\":1,\"app_id\":7,\"bytes\":2000}"));
+  CHECK(stored.find("\"id\"") != std::string::npos);
+}
+
 TEST(abi_settings_round_trip) {
   const std::string saved = Take(
       gexonet_request("settings.update", "{\"key\":\"language\",\"value\":\"ar\"}"));

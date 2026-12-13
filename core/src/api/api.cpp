@@ -385,6 +385,11 @@ class Runtime {
       return std::string("{\"error\":\"") + why + "\"}";
     };
     if (limit.scope != 0 && limit.scope != 1) return refuse("scope must be 0 or 1");
+    /* A limit on a program with no program is a budget that can never fire, and
+     * the person who set it believes they are covered. */
+    if (limit.scope == 1 && limit.app_id <= 0) {
+      return refuse("app_id must name a program when scope is 1");
+    }
     if (limit.period != 0 && limit.period != 1) return refuse("period must be 0 or 1");
     if (limit.warn_percent < 1 || limit.warn_percent > 100) {
       return refuse("warn_percent must be between 1 and 100");

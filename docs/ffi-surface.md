@@ -40,6 +40,10 @@ what each handler does with the value it gets.
   difference between a warning at 80 percent and one that never fires.
   `core/tests/test_abi.cpp` drives each field through the ABI and then checks
   the stored list is byte for byte what it was before the attempts.
+- A per-program budget is refused when it names no program: `scope` 1 with an
+  `app_id` of zero is a limit that could never fire, and the person who set it
+  would believe they were covered. The reply names `app_id`, and the same
+  request with a program id is stored.
 - A finder matches the first occurrence of the key name anywhere in the string.
   A nested object carrying the same key name would win over the outer one. No
   request on this surface sends nested objects today, and the comment in the
@@ -98,8 +102,9 @@ still there with the typed number in it, and that nothing was stored.
 
 ## Still unchecked
 
-- `app_id` is not checked against `scope`: a limit on a program with no program
-  id would be stored and would not fire. Next unit.
+- Nothing else on this surface is unchecked. The two things found and fixed
+  here were a stored value nobody chose (the four fields, then `scope`) and a
+  per-program budget with no program.
 - `config_json` on `gexonet_start` is reserved, not unfinished: the only caller
   (`app/lib/core/ffi_core.dart`) passes the literal `{}` and the core reads it as
   `(void)config_json`. It stays where it is, so the day a setting has to reach
