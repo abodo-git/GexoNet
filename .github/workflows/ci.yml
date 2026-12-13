@@ -499,6 +499,13 @@ jobs:
           $hi = [int]((Get-Date $t1).ToUniversalTime().Subtract([datetime]"1970-01-01").TotalSeconds) + 120
           $rec = & python -c $py $db $lo $hi | ConvertFrom-Json
           Write-Host "record for the period: total $($rec.total), unattributed $($rec.unattributed)"
+          if ($rec.total -gt 0) {
+            Write-Host "unattributed share: $([math]::Round(100.0 * $rec.unattributed / $rec.total, 1)) percent"
+          }
+          # Whether the name cache did the work, or the lookups did.
+          $pyLive = 'import sqlite3,sys;c=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True);v=c.execute("SELECT value FROM settings WHERE key=?",(sys.argv[2],)).fetchone();print(v[0] if v else "")'
+          $liveNow = & python -c $pyLive $db live
+          Write-Host "published counters after the period: $liveNow"
           Write-Host "period was $($t0.ToString('HH:mm:ss')) to $($t1.ToString('HH:mm:ss'))"
           $ratio = if ($wire -gt 0) { [math]::Round($rec.total / $wire, 2) } else { -1 }
           Write-Host "period comparison: one adapter moved $wire bytes both ways, our record holds $($rec.total), ratio $ratio"

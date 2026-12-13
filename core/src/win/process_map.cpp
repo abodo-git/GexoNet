@@ -61,6 +61,21 @@ void ReadVersionStrings(const std::wstring& path, std::string* description,
 
 }  // namespace
 
+std::vector<uint32_t> ListProcessIds() {
+  std::vector<uint32_t> pids;
+  HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+  if (snapshot == INVALID_HANDLE_VALUE) return pids;
+  PROCESSENTRY32W entry;
+  entry.dwSize = sizeof(entry);
+  if (Process32FirstW(snapshot, &entry)) {
+    do {
+      pids.push_back(static_cast<uint32_t>(entry.th32ProcessID));
+    } while (Process32NextW(snapshot, &entry));
+  }
+  CloseHandle(snapshot);
+  return pids;
+}
+
 bool queryProcess(uint32_t pid, ProcessInfo* out) {
   if (!out) return false;
   out->pid = pid;
@@ -110,6 +125,8 @@ bool queryProcess(uint32_t pid, ProcessInfo* out) {
 #else
 
 namespace gx {
+std::vector<uint32_t> ListProcessIds() { return std::vector<uint32_t>(); }
+
 bool queryProcess(uint32_t pid, ProcessInfo* out) {
   if (out) out->pid = pid;
   return false;

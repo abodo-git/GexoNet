@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace gx {
 
@@ -19,6 +20,10 @@ struct ProcessInfo {
 /* Fills out for one pid. Returns false when the process has already exited or
  * cannot be opened; that is a normal race, not an error. */
 bool queryProcess(uint32_t pid, ProcessInfo* out);
+
+/* Every live pid, cheaply, so a poller can notice a process while it is still
+ * alive. Names are resolved separately, only for pids not seen before. */
+std::vector<uint32_t> ListProcessIds();
 
 }  // namespace gx
 

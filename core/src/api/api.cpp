@@ -235,6 +235,7 @@ class Runtime {
     }
     running_.store(true);
     ticker_ = std::thread([this] { tickLoop(); });
+    name_poller_ = std::thread([this] { namePollLoop(); });
     return 0;
   }
 
@@ -242,6 +243,7 @@ class Runtime {
     std::lock_guard<std::mutex> lock(start_mutex_);
     if (!running_.exchange(false)) return;
     etw_.stop();
+    if (name_poller_.joinable()) name_poller_.join();
     if (ticker_.joinable()) ticker_.join();
     flushClosedMinutes(nowSeconds());
   }
@@ -265,7 +267,7 @@ class Runtime {
                                                             : std::string();
     const double last_app_bps =
         last_app_id_ != 0 ? rates_.rate(last_app_id_, Direction::Down, now, 3) : 0.0;
-    char buf[1024];
+    char buf[1280];
     std::snprintf(buf, sizeof(buf),
                   "{\"down_bps\":%.0f,\"up_bps\":%.0f,\"top_app_id\":%u,"
                   "\"top_app_name\":\"%s\","
@@ -275,6 +277,7 @@ class Runtime {
                   "\"persist_failures\":%llu,\"unsaved_bytes\":%llu,"
                   "\"discarded_bytes\":%llu,"
                   "\"name_lookups_ok\":%llu,\"name_lookups_failed\":%llu,"
+                  "\"name_cache_hits\":%llu,\"name_cache_size\":%llu,"
                   "\"unattributed_events\":%llu,\"unattributed_bytes\":%llu,"
                   "\"etw_ended\":%s,"
                   "\"last_app_name\":\"%s\",\"last_app_bps\":%.0f}",
@@ -291,6 +294,8 @@ class Runtime {
                   static_cast<unsigned long long>(aggregator_.discardedBytes()),
                   static_cast<unsigned long long>(name_lookups_ok_),
                   static_cast<unsigned long long>(name_lookups_failed_),
+                  static_cast<unsigned long long>(name_cache_hits_),
+                  static_cast<unsigned long long>(name_cache_.size()),
                   static_cast<unsigned long long>(unattributed_events_),
                   static_cast<unsigned long long>(unattributed_bytes_),
                   stats.ended ? "true" : "false",
@@ -618,8 +623,19 @@ class Runtime {
     if (apps_.find(e.pid) == apps_.end() && name_attempts_[e.pid] < 8) {
       ++name_attempts_[e.pid];
       ProcessInfo info;
-      if (gx::queryProcess(e.pid, &info)) {
+      bool have = false;
+      /* The poller sees processes while they are alive, so a short-lived one is
+       * named from the cache even when its events arrive after it exited. */
+      const auto cached = name_cache_.find(e.pid);
+      if (cached != name_cache_.end()) {
+        info = cached->second;
+        have = true;
+        ++name_cache_hits_;
+      } else if (gx::queryProcess(e.pid, &info)) {
+        have = true;
         ++name_lookups_ok_;
+      }
+      if (have) {
         apps_.emplace(e.pid, info);
         /* One row per program, so history survives the process exiting. */
         gx::AppRecord record;
@@ -778,6 +794,28 @@ class Runtime {
     }
   }
 
+  /* Names, while the processes that own them are still alive. A transfer event
+   * can arrive after its process exited, and then nothing can ask Windows for
+   * the name; this cache is the answer, and it costs one snapshot every 300 ms
+   * plus a name lookup only for pids not seen before. */
+  void namePollLoop() {
+    while (running_.load()) {
+      const std::vector<uint32_t> pids = gx::ListProcessIds();
+      for (uint32_t pid : pids) {
+        if (pid == 0 || pid == 4) continue;
+        {
+          std::lock_guard<std::mutex> lock(data_mutex_);
+          if (apps_.count(pid) || name_cache_.count(pid)) continue;
+        }
+        gx::ProcessInfo info;
+        if (!gx::queryProcess(pid, &info)) continue;
+        std::lock_guard<std::mutex> lock(data_mutex_);
+        name_cache_[pid] = info;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    }
+  }
+
   void tickLoop() {
     int tick = 0;
     while (running_.load()) {
@@ -821,10 +859,13 @@ class Runtime {
   std::map<int64_t, gx::LimitState> limit_states_;
   uint64_t persist_failures_ = 0;
   uint64_t name_lookups_ok_ = 0;
+  uint64_t name_cache_hits_ = 0;
   uint64_t name_lookups_failed_ = 0;
   uint64_t unattributed_events_ = 0;
   uint64_t unattributed_bytes_ = 0;
   std::thread ticker_;
+  std::thread name_poller_;
+  std::map<uint32_t, gx::ProcessInfo> name_cache_;
   GxEventCallback cb_ = nullptr;
   void* user_ = nullptr;
 };
