@@ -344,8 +344,8 @@ jobs:
           Write-Host "record: named=$($second.named) ($($second.named_row -join ':')) unattributed=$($second.unattributed)"
           # Why the bytes went unattributed: the counters the core publishes say
           # whether name lookups failed (process gone) or never ran.
-          $pyLive = 'import sqlite3,sys,json;c=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True);v=c.execute("SELECT value FROM settings WHERE key=\"live\"").fetchone();print(v[0] if v else "")'
-          & python -c $pyLive $db
+          $pyLive = 'import sqlite3,sys;c=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True);v=c.execute("SELECT value FROM settings WHERE key=?",(sys.argv[2],)).fetchone();print(v[0] if v else "")'
+          & python -c $pyLive $db live
 
           New-ItemProperty -Path "HKCU:\Software\GexoNet" -Name "rectangle_visible" `
             -Value 1 -PropertyType DWord -Force | Out-Null
