@@ -48,6 +48,19 @@ class WidgetGeometry {
                               const std::vector<MonitorRect>& monitors);
   static WidgetPlacement resize(const WidgetPlacement& p, int32_t dw, int32_t dh,
                                 const std::vector<MonitorRect>& monitors);
+
+  /* Which side of the rectangle a person is holding. The width is the only
+   * thing they can drag: the height follows the content, so a drag on the left
+   * keeps the right edge where it is and a drag on the right keeps the left
+   * edge, and neither touches the height. In Arabic the same two edges are the
+   * same two edges, which is why nothing here reads a direction. */
+  enum class WidthEdge { Left, Right };
+
+  /* The rectangle at a new width, dragged from `edge`, kept inside the monitor
+   * it is on and between the widths the layout can still read at. */
+  static WidgetPlacement resizeFromEdge(const WidgetPlacement& p, WidthEdge edge,
+                                        int32_t new_width,
+                                        const std::vector<MonitorRect>& monitors);
 };
 
 }  // namespace gx

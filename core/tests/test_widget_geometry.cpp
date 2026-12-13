@@ -95,3 +95,66 @@ TEST(geometry_survives_no_monitors_at_all) {
   CHECK_EQ(restored.width, 320);
   CHECK_EQ(restored.height, 190);
 }
+
+/* Dragging a side changes the width and nothing else. The height is the
+ * content's, so a width drag that moved it would fight the layout, and the
+ * edges are the two edges whatever language the window is in. */
+TEST(width_drag_from_the_right_keeps_the_left_edge_where_it_is) {
+  const std::vector<MonitorRect> monitors{Mon(0, 0, 1366, 728)};
+  const WidgetPlacement wider =
+      WidgetGeometry::resizeFromEdge(At(100, 200, 320, 190), WidgetGeometry::WidthEdge::Right,
+                                     520, monitors);
+  CHECK_EQ(wider.x, 100);
+  CHECK_EQ(wider.width, 520);
+  CHECK_EQ(wider.height, 190);
+  CHECK_EQ(wider.y, 200);
+}
+
+TEST(width_drag_from_the_left_keeps_the_right_edge_where_it_is) {
+  const std::vector<MonitorRect> monitors{Mon(0, 0, 1366, 728)};
+  const WidgetPlacement wider =
+      WidgetGeometry::resizeFromEdge(At(400, 200, 320, 190), WidgetGeometry::WidthEdge::Left,
+                                     520, monitors);
+  /* Right edge was 720; it stays 720, so x moves left to 200. */
+  CHECK_EQ(wider.x, 720 - 520);
+  CHECK_EQ(wider.width, 520);
+  CHECK_EQ(wider.height, 190);
+  /* Dragged further than the screen allows, it stops at the edge rather than
+   * walking off it, and the right edge is what gives. */
+  const WidgetPlacement off =
+      WidgetGeometry::resizeFromEdge(At(100, 200, 320, 190), WidgetGeometry::WidthEdge::Left,
+                                     520, monitors);
+  CHECK_EQ(off.x, 0);
+  CHECK_EQ(off.width, 520);
+}
+
+TEST(width_drag_stops_at_the_minimum_the_layout_still_reads) {
+  const std::vector<MonitorRect> monitors{Mon(0, 0, 1366, 728)};
+  const WidgetPlacement narrow =
+      WidgetGeometry::resizeFromEdge(At(100, 200, 320, 190), WidgetGeometry::WidthEdge::Right,
+                                     40, monitors);
+  CHECK_EQ(narrow.width, WidgetGeometry::kMinWidth);
+  CHECK_EQ(narrow.height, 190);
+}
+
+TEST(width_drag_stops_at_the_screen_it_is_on) {
+  /* A narrow second monitor: the rectangle may fill it and no more, even though
+   * the layout's own maximum is wider. */
+  const std::vector<MonitorRect> monitors{Mon(0, 0, 1920, 1040), Mon(1920, 0, 800, 600)};
+  const WidgetPlacement wide =
+      WidgetGeometry::resizeFromEdge(At(2000, 100, 320, 190), WidgetGeometry::WidthEdge::Right,
+                                     1500, monitors);
+  CHECK_EQ(wide.width, 800);
+  CHECK(wide.x + wide.width <= 1920 + 800);
+}
+
+TEST(width_drag_never_changes_the_height) {
+  const std::vector<MonitorRect> monitors{Mon(0, 0, 1366, 728)};
+  const WidgetPlacement p = At(100, 200, 320, 190);
+  for (int32_t w : {180, 240, 500, 900}) {
+    CHECK_EQ(WidgetGeometry::resizeFromEdge(p, WidgetGeometry::WidthEdge::Left, w, monitors).height,
+             190);
+    CHECK_EQ(WidgetGeometry::resizeFromEdge(p, WidgetGeometry::WidthEdge::Right, w, monitors).height,
+             190);
+  }
+}

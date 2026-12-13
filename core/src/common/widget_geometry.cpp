@@ -35,6 +35,22 @@ WidgetPlacement FitInside(const WidgetPlacement& p, const MonitorRect& m) {
   return out;
 }
 
+/* The monitor the rectangle is mostly on: the one whose work area it overlaps
+ * most, and the first one when it overlaps none of them. */
+MonitorRect MonitorFor(const std::vector<MonitorRect>& monitors, const WidgetPlacement& p) {
+  if (monitors.empty()) return MonitorRect();
+  MonitorRect best = monitors.front();
+  int64_t best_area = VisibleArea(p, best);
+  for (const MonitorRect& m : monitors) {
+    const int64_t area = VisibleArea(p, m);
+    if (area > best_area) {
+      best = m;
+      best_area = area;
+    }
+  }
+  return best;
+}
+
 }  // namespace
 
 WidgetPlacement WidgetGeometry::clampSize(const WidgetPlacement& p) {
@@ -91,6 +107,32 @@ WidgetPlacement WidgetGeometry::resize(const WidgetPlacement& p, int32_t dw, int
   out.width += dw;
   out.height += dh;
   out = clampSize(out);
+  return restore(out, monitors);
+}
+
+WidgetPlacement WidgetGeometry::resizeFromEdge(const WidgetPlacement& p, WidthEdge edge,
+                                              int32_t new_width,
+                                              const std::vector<MonitorRect>& monitors) {
+  WidgetPlacement out = clampSize(p);
+  const MonitorRect monitor = MonitorFor(monitors, out);
+  /* Never wider than the screen it sits on: a rectangle dragged past the edge of
+   * the display is a rectangle with half its numbers off the screen. */
+  const int32_t widest = std::min(kMaxWidth, monitor.width > 0 ? monitor.width : kMaxWidth);
+  const int32_t width = std::clamp(new_width, kMinWidth, std::max(kMinWidth, widest));
+  const int32_t right = out.x + out.width;
+  const int32_t monitor_left = monitor.width > 0 ? monitor.x : out.x;
+  const int32_t monitor_right = monitor.width > 0 ? monitor.x + monitor.width : right;
+  out.width = width;
+  if (edge == WidthEdge::Left) {
+    /* The right edge stays where it was, pulled inside the monitor if the drag
+     * started with it already past the edge. */
+    out.x = std::max(std::min(right, monitor_right) - width, monitor_left);
+  } else {
+    /* The left edge stays where it was, and the new right edge cannot leave the
+     * monitor. */
+    out.x = std::max(std::min(out.x, monitor_right - width), monitor_left);
+  }
+  /* The height is the content's, not the drag's. */
   return restore(out, monitors);
 }
 

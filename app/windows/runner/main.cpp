@@ -2,10 +2,14 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 #include <shellapi.h>
+#include <windowsx.h>
 
+#include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <cwchar>
 #include <cstring>
+#include <vector>
 #include <string>
 
 #include "flutter_window.h"
@@ -16,6 +20,100 @@
 
 /* Starts the rectangle in its own process; defined below. */
 HANDLE StartWidgetProcess();
+
+namespace {
+
+/* The rectangle has no frame, so Windows has nothing to grab and the hit test is
+ * the frame. Six pixels in from the left and right sides is the width handle:
+ * the system draws the resize cursor there and runs the drag itself. The top and
+ * bottom bands answer HTBORDER, which is a place that does nothing, because the
+ * height follows the content and is not his to drag. Everywhere else stays a
+ * client area, so the card's own close button and links keep their clicks
+ * instead of turning the body into a title bar.
+ *
+ * Both edges work, so the side a person grabs is the side the edge is on,
+ * whichever direction the window is reading in. */
+constexpr int kWidthHandle = 6;
+WNDPROC g_widget_previous_proc = nullptr;
+
+bool ClickThroughOn(HWND window) {
+  return (::GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TRANSPARENT) != 0;
+}
+
+gx::WidgetPlacement PlacementOfWindow(HWND window) {
+  RECT rect = {};
+  ::GetWindowRect(window, &rect);
+  gx::WidgetPlacement p;
+  p.x = rect.left;
+  p.y = rect.top;
+  p.width = rect.right - rect.left;
+  p.height = rect.bottom - rect.top;
+  return p;
+}
+
+/* Saves where it is and how wide it is, keeping the switches it was given: the
+ * placement read back carries them, and a drag must not reset a preference. */
+void SaveWindowPlacement(HWND window) {
+  const std::vector<gx::MonitorRect> monitors = overlay::QueryMonitorRects();
+  gx::WidgetPlacement saved = overlay::LoadPlacement(monitors);
+  const gx::WidgetPlacement now = gx::WidgetGeometry::restore(PlacementOfWindow(window), monitors);
+  saved.x = now.x;
+  saved.y = now.y;
+  saved.width = now.width;
+  saved.height = now.height;
+  overlay::SavePlacement(saved);
+}
+
+LRESULT CALLBACK WidgetWindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
+  switch (message) {
+    case WM_NCHITTEST: {
+      /* Ignoring the mouse is the one mode where the window must not answer at
+       * all, or the width handle would take clicks it promised to pass on. */
+      if (ClickThroughOn(window)) return HTTRANSPARENT;
+      const POINT cursor{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
+      RECT rect = {};
+      ::GetWindowRect(window, &rect);
+      if (cursor.y >= rect.top && cursor.y < rect.bottom) {
+        if (std::abs(cursor.x - rect.left) <= kWidthHandle) return HTLEFT;
+        if (std::abs(cursor.x - (rect.right - 1)) <= kWidthHandle) return HTRIGHT;
+      }
+      if (cursor.x >= rect.left && cursor.x < rect.right &&
+          (std::abs(cursor.y - rect.top) <= kWidthHandle ||
+           std::abs(cursor.y - (rect.bottom - 1)) <= kWidthHandle)) {
+        return HTBORDER;
+      }
+      break;
+    }
+    case WM_SIZING: {
+      RECT* proposed = reinterpret_cast<RECT*>(lparam);
+      const int edge = static_cast<int>(wparam);
+      if (edge != WMSZ_LEFT && edge != WMSZ_RIGHT) return TRUE;
+      RECT current = {};
+      ::GetWindowRect(window, &current);
+      const std::vector<gx::MonitorRect> monitors = overlay::QueryMonitorRects();
+      const gx::WidgetPlacement resized = gx::WidgetGeometry::resizeFromEdge(
+          PlacementOfWindow(window),
+          edge == WMSZ_LEFT ? gx::WidgetGeometry::WidthEdge::Left
+                            : gx::WidgetGeometry::WidthEdge::Right,
+          proposed->right - proposed->left, monitors);
+      proposed->left = resized.x;
+      proposed->right = resized.x + resized.width;
+      /* The height is not part of the drag. */
+      proposed->top = current.top;
+      proposed->bottom = current.bottom;
+      return TRUE;
+    }
+    case WM_EXITSIZEMOVE: {
+      SaveWindowPlacement(window);
+      break;
+    }
+    default:
+      break;
+  }
+  return ::CallWindowProcW(g_widget_previous_proc, window, message, wparam, lparam);
+}
+
+}  // namespace
 
 namespace {
 
@@ -168,6 +266,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   if (widget_mode) {
     HWND handle = window.GetHandle();
     overlay::ApplyFramelessStyles(handle);
+    /* The hit test above becomes the frame the styles just removed. */
+    g_widget_previous_proc = reinterpret_cast<WNDPROC>(::SetWindowLongPtrW(
+        handle, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(WidgetWindowProc)));
     overlay::SetAlwaysOnTop(handle, placement.always_on_top);
     overlay::SetOnDesktop(handle, placement.on_desktop);
     overlay::SetClickThrough(handle, placement.click_through);
