@@ -31,6 +31,7 @@
 #include "store/db.h"
 #include "common/limits.h"
 #include "common/local_day.h"
+#include "common/file_paths.h"
 #include "common/local_time.h"
 #include "win/etw_consumer.h"
 #include "win/desktop_settings.h"
@@ -207,26 +208,6 @@ std::string DefaultDbPath() {
   const char* home = std::getenv("HOME");
   if (home && *home) return std::string(home) + "/.gexonet/gexonet.db";
   return std::string("gexonet.db");
-#endif
-}
-
-void EnsureParentDirectory(const std::string& path) {
-  const size_t slash = path.find_last_of("/\\");
-  if (slash == std::string::npos || slash == 0) return;
-#ifdef _WIN32
-  std::string dir = path.substr(0, slash);
-  for (size_t i = 1; i <= dir.size(); ++i) {
-    if (i == dir.size() || dir[i] == '\\' || dir[i] == '/') {
-      const std::string part = dir.substr(0, i);
-      if (!part.empty()) CreateDirectoryA(part.c_str(), nullptr);
-    }
-  }
-#else
-  const std::string dir = path.substr(0, slash);
-  std::string command = "mkdir -p '" + dir + "'";
-  if (std::system(command.c_str()) != 0) {
-    /* The open below reports the real error; this is best effort. */
-  }
 #endif
 }
 
@@ -638,7 +619,7 @@ class Runtime {
     std::lock_guard<std::mutex> lock(db_mutex_);
     if (db_.isOpen()) return true;
     db_path_ = DefaultDbPath();
-    EnsureParentDirectory(db_path_);
+    gx::EnsureParentDirectory(db_path_);
     if (!db_.open(db_path_, error)) return false;
     /* The version 3 migration removes rows, so the file is copied whole first,
      * once, before it runs. A migration that cannot prove its case leaves the

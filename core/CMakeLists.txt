@@ -10,6 +10,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(gx_logic STATIC
   src/common/aggregator.cpp
   src/common/etw_decode.cpp
+  src/common/file_paths.cpp
   src/common/local_day.cpp
   src/common/limits.cpp
   src/common/pid_registry.cpp
@@ -118,6 +119,7 @@ add_executable(gx_tests
   tests/test_json_field.cpp
   tests/test_transfer_sink.cpp
   tests/test_etw_decode.cpp
+  tests/test_file_paths.cpp
   tests/test_limits.cpp
   tests/test_pid_registry.cpp
   tests/test_name_attempt.cpp
