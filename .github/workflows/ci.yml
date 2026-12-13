@@ -122,6 +122,16 @@ jobs:
         env:
           TZ: UTC
         run: flutter test
+      - name: The calendar arithmetic, in a zone with a daylight-saving change
+        working-directory: app
+        # A day is 86400 seconds only where the offset never moves. The week
+        # window and yesterday's list used to subtract seconds, which is an hour
+        # out twice a year in Cairo; this runs the same tests where that shows.
+        # It is here rather than in the Windows job because the TZ variable is
+        # how a shell asks for a zone, and PowerShell does not take it.
+        env:
+          TZ: Africa/Cairo
+        run: flutter test test/calendar_test.dart
 
   windows-app:
     name: Build the Flutter app (Windows)
@@ -145,12 +155,6 @@ jobs:
       - name: Test
         working-directory: app
         run: flutter test
-      - name: The calendar arithmetic, in a zone with a daylight-saving change
-        working-directory: app
-        # A day is 86400 seconds only where the offset never moves. The week
-        # window and yesterday's list used to subtract seconds, which is an hour
-        # out twice a year in Cairo; this runs the same tests where that shows.
-        run: TZ=Africa/Cairo flutter test test/calendar_test.dart
       - name: Build the Windows runner
         working-directory: app
         run: flutter build windows --debug
