@@ -452,6 +452,59 @@ jobs:
           Write-Host "wire comparison: one adapter saw $singleWire bytes, curl.exe's own row holds $named, ratio $ratio (a paired interface makes the sum $wireDelta, which counts the transfer twice)"
           exit 0
 
+      - name: Totals for a period, against the wire and against Windows' own record
+        shell: pwsh
+        run: |
+          # Reports, never gates: the question is whether a user comparing our
+          # total with Windows' own data usage would see numbers they can
+          # reconcile, and the answer needs numbers, not a pass.
+          $PSNativeCommandUseErrorActionPreference = $false
+          $app = (Resolve-Path ".\app\build\windows\x64\runner\Release\gexonet.exe").Path
+          $db = Join-Path $env:LOCALAPPDATA "GexoNet\gexonet.db"
+
+          # Can this machine's own usage record be read at all? Windows' Data
+          # usage screen is fed by SRUM, which is an ESE database; if we cannot
+          # read it here, the comparison is a device check and must be said so.
+          $sru = "C:\Windows\System32\sru\SRUDB.dat"
+          Write-Host "windows usage store present: $(Test-Path $sru) at $sru"
+
+          New-Item -ItemType Directory -Force -Path (Split-Path $db) | Out-Null
+          $phys = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Status -eq 'Up' } | ForEach-Object { $_.Name })
+          $before = @{}
+          foreach ($n in $phys) {
+            $st = Get-NetAdapterStatistics -Name $n -ErrorAction SilentlyContinue
+            $before[$n] = @([double]$st.ReceivedBytes, [double]$st.SentBytes)
+          }
+          $t0 = Get-Date
+          $proc = Start-Process -FilePath $app -PassThru
+          Start-Sleep -Seconds 180
+          $t1 = Get-Date
+          $wireTotals = @()
+          foreach ($n in $phys) {
+            $st = Get-NetAdapterStatistics -Name $n -ErrorAction SilentlyContinue
+            $in = [double]$st.ReceivedBytes - $before[$n][0]
+            $out = [double]$st.SentBytes - $before[$n][1]
+            Write-Host "adapter $n over the period: received $in, sent $out, both $($in + $out)"
+            $wireTotals += ($in + $out)
+          }
+          # Both directions, as our record counts them, and the smaller adapter
+          # because a paired interface reports the same bytes twice.
+          $wire = if ($wireTotals.Count -gt 0) { ($wireTotals | Measure-Object -Minimum).Minimum } else { 0 }
+          Stop-Process -Name gexonet -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 8
+
+          $py = 'import sqlite3,sys,json;db,lo,hi=sys.argv[1:4];c=sqlite3.connect("file:"+db+"?mode=ro",uri=True);t=c.execute("SELECT COALESCE(SUM(bytes),0) FROM samples_minute WHERE ts_minute>=? AND ts_minute<=?",(int(lo),int(hi))).fetchone()[0];u=c.execute("SELECT COALESCE(SUM(bytes),0) FROM samples_minute WHERE app_id=0 AND ts_minute>=? AND ts_minute<=?",(int(lo),int(hi))).fetchone()[0];print(json.dumps({"total":t,"unattributed":u}))'
+          $lo = [int]((Get-Date $t0).ToUniversalTime().Subtract([datetime]"1970-01-01").TotalSeconds)
+          $hi = [int]((Get-Date $t1).ToUniversalTime().Subtract([datetime]"1970-01-01").TotalSeconds) + 120
+          $rec = & python -c $py $db $lo $hi | ConvertFrom-Json
+          Write-Host "record for the period: total $($rec.total), unattributed $($rec.unattributed)"
+          Write-Host "period was $($t0.ToString('HH:mm:ss')) to $($t1.ToString('HH:mm:ss'))"
+          $ratio = if ($wire -gt 0) { [math]::Round($rec.total / $wire, 2) } else { -1 }
+          Write-Host "period comparison: one adapter moved $wire bytes both ways, our record holds $($rec.total), ratio $ratio"
+          Write-Host "Note: a paired interface reports the same bytes on each adapter, so the smallest per-adapter delta is the one compared. Loopback traffic and anything a virtual adapter carries are not on these counters."
+          exit 0
+
       - name: Build the installer
         run: |
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\gexonet.iss
