@@ -308,9 +308,9 @@ jobs:
           # like the whole counter.
           $phys = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue |
                     Where-Object { $_.Status -eq 'Up' } | ForEach-Object { $_.Name })
-          $wireBefore = 0.0
+          $wireBefore = @{}
           foreach ($n in $phys) {
-            $wireBefore += [double](Get-NetAdapterStatistics -Name $n -ErrorAction SilentlyContinue).ReceivedBytes
+            $wireBefore[$n] = [double](Get-NetAdapterStatistics -Name $n -ErrorAction SilentlyContinue).ReceivedBytes
           }
           $started = Get-Date
           # Rate-limited on purpose: a transfer that lasts ten seconds keeps the
@@ -321,12 +321,17 @@ jobs:
           # Completion, not start: a transfer that spans a minute boundary is
           # only fully written once the minute holding its END has closed.
           $finished = Get-Date
-          $wireAfter = 0.0
+          # Per adapter, because a sum over two adapters can count one transfer
+          # twice: on this runner the pair moved 6,072,089 bytes for a 3,000,000
+          # byte payload, and only the split says whether the wire really saw
+          # twice the payload or whether the sum did.
+          $wireDelta = 0.0
           foreach ($n in $phys) {
-            $wireAfter += [double](Get-NetAdapterStatistics -Name $n -ErrorAction SilentlyContinue).ReceivedBytes
+            $after = [double](Get-NetAdapterStatistics -Name $n -ErrorAction SilentlyContinue).ReceivedBytes
+            $delta = $after - [double]$wireBefore[$n]
+            Write-Host "adapter $n received $delta bytes across the transfer"
+            $wireDelta += $delta
           }
-          $wireDelta = $wireAfter - $wireBefore
-          Write-Host "adapters: $($phys -join ', '); received before $wireBefore, after $wireAfter"
           $got = 0
           if (Test-Path $file) { $got = (Get-Item $file).Length }
           Write-Host "curl exit $curlCode, downloaded $got of $payload bytes, adapter received $wireDelta bytes across the transfer"
