@@ -363,9 +363,14 @@ jobs:
             $dbs = Get-ChildItem -Path "$env:SystemDrive\Users\*\AppData\Local\GexoNet\gexonet.db" `
                      -ErrorAction SilentlyContinue
             if (-not $dbs) { Write-Host "no gexonet.db found under any user profile" }
+            # Bytes with no program row are the difference between "counted but
+            # not credited" and "not counted": the left join shows the ids the
+            # right join hides.
+            $pyRaw = 'import sqlite3,sys,json;db,lo,hi=sys.argv[1:4];c=sqlite3.connect("file:"+db+"?mode=ro",uri=True);rows=c.execute("SELECT m.app_id,SUM(m.bytes),a.exe_path,a.display_name FROM samples_minute m LEFT JOIN apps a ON a.id=m.app_id WHERE m.ts_minute>=? AND m.ts_minute<=? GROUP BY m.app_id ORDER BY 2 DESC LIMIT 6",(int(lo),int(hi))).fetchall();print(json.dumps({"by_app_id":rows}))'
             foreach ($d in $dbs) {
               Write-Host "db $($d.FullName) size $($d.Length) written $($d.LastWriteTime)"
               & python -c $pyStats $d.FullName $lo $hi
+              & python -c $pyRaw $d.FullName $lo $hi
             }
             Write-Host "::error::Flush timeout: the record still has no row for curl.exe after the minute closed. The bundle above says whether capture was inactive, which database exists, and what it recorded."
             exit 1
