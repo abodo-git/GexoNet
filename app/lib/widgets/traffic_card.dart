@@ -169,10 +169,14 @@ class TrafficCard extends StatelessWidget {
                     label: closeLabel,
                     child: Tooltip(
                       message: closeLabel,
+                      // The glyph stays small; the target does not. At 17x17 it
+                      // was under the 24x24 a mouse target needs, and it is the
+                      // one control on the card a person aims at.
                       child: InkWell(
                         onTap: onClose,
-                        child: Padding(
-                          padding: const EdgeInsets.all(2),
+                        child: SizedBox(
+                          width: 24,
+                          height: 24,
                           child: Icon(Icons.close,
                               size: compact ? 11 : 13,
                               color: GexoColors.secondaryText),

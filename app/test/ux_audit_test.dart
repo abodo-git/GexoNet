@@ -3,7 +3,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gexonet/app_state.dart';
+import 'package:gexonet/core/models.dart';
 import 'package:gexonet/l10n/app_localizations.dart';
+import 'package:gexonet/main.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:gexonet/theme/gexo_colors.dart';
 import 'package:gexonet/widget_view.dart';
@@ -73,6 +76,54 @@ void main() {
         reason: 'the rectangle must not throw a layout overflow');
   });
 
+  testWidgets('the small controls are big enough to hit', (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: WidgetCard(core: core),
+    ));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // Microsoft's own desktop guidance is 24x24 for a mouse target and 32x32
+    // for touch; 48x48 is the Material figure. The rectangle is a mouse-first
+    // control, so 24x24 is the bar, measured on the tappable area rather than
+    // on the glyph drawn inside it.
+    final Size closeSize = tester.getSize(find.byType(InkWell).first);
+    // ignore: avoid_print
+    print('close button tap target: ${closeSize.width}x${closeSize.height}');
+    expect(closeSize.width, greaterThanOrEqualTo(24.0));
+    expect(closeSize.height, greaterThanOrEqualTo(24.0));
+  });
+
+  testWidgets('the card survives the text sizes Windows offers',
+      (WidgetTester tester) async {
+    for (final double scale in <double>[1.25, 1.5]) {
+      final FakeCore core = FakeCore();
+      core.settings['live'] = jsonEncode(<String, dynamic>{
+        'down_bps': 42500000,
+        'up_bps': 3100000,
+        'top_app_bps': 18400000,
+        'events': 1200,
+        'bytes': 3000000000,
+        'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
+        'top_name': 'chrome.exe',
+      });
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (BuildContext context, Widget? child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: WidgetCard(core: core),
+      ));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(tester.takeException(), isNull,
+          reason: 'the rectangle must not overflow at text scale $scale');
+    }
+  });
+
   testWidgets('the close button says what it does to a screen reader',
       (WidgetTester tester) async {
     final FakeCore core = FakeCore();
@@ -89,6 +140,24 @@ void main() {
     expect(closeButton, findsOneWidget,
         reason: 'the close button must expose its label, not just its icon');
     handle.dispose();
+  });
+
+  testWidgets('a long history list builds without breaking', (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.refresh();
+    // A year of browsing leaves hundreds of programs; the screen has to build
+    // with them rather than assume a handful.
+    state.apps = List<AppUsage>.generate(
+        400,
+        (int i) => AppUsage(
+            appId: i + 1, name: 'program-number-$i-with-a-long-name.exe', bytes: 1000000 * (i + 1)));
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull,
+        reason: 'a long program list must not throw or overflow');
+    state.dispose();
   });
 
   testWidgets('the Arabic build shows Latin numerals and reads right to left',
