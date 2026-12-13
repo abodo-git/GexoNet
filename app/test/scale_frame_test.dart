@@ -39,7 +39,12 @@ void main() {
         <String, dynamic>{'app_id': 2, 'name': 'steam.exe', 'bytes': 1200000000},
       ],
     );
-    final AppState state = AppState(core);
+    /* The clock is pinned for the same reason the core's is: today's totals come
+     * from a window that starts at local midnight, so a golden drawn against
+     * the wall clock changes every time the day or the hour moves — which is
+     * how this frame went red on CI at 0.24 percent. */
+    final AppState state =
+        AppState(core, clock: () => DateTime(2026, 12, 11, 14, 30));
     await state.loadStatus();
     await state.refresh();
     state.localeCode = 'ar';
