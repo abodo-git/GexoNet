@@ -26,11 +26,16 @@ The overflows that sweep found, and what fixed each:
 
 ## The window floor
 
-The dashboard window cannot be made smaller than 360x280 client (the frame and
-title bar are added for the DPI). That is measured, not chosen: at 100 percent
-text every screen fits at 320x240 and overflows at 300 wide, where the live
-figure row is the first thing to break. `accessibility_test.dart` builds every
-screen at the floor in both languages and fails if the layout stops fitting.
+The dashboard window cannot be made smaller than 360x440 client (the frame and
+title bar are added for the DPI). That is measured, not chosen, and the height
+is what binds rather than the width: at 100 percent text, 400 high overflows at
+every width tried and 420 is the first that holds, because the rail's five
+destinations and its two buttons need that much room; 300 wide is where the live
+figure row breaks. 360x440 leaves a little air on both.
+`accessibility_test.dart` builds every screen at the floor in both languages and
+fails if the layout stops fitting. My first pass at this measured width against a
+tall window and set 360x280, which failed as soon as the height was real: a floor
+measured on one axis at a time is not a measurement of the floor.
 
 The floor does not scale with the text. At 225 percent even 500 px wide
 overflows and 560 is the smallest that holds; a floor that scaled would be 720

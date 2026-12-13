@@ -10,7 +10,7 @@ namespace {
 /* The smallest window that still shows the layout. Measured, not chosen: see
  * the comment on WM_GETMINMAXINFO. */
 constexpr int kMinClientWidth = 360;
-constexpr int kMinClientHeight = 280;
+constexpr int kMinClientHeight = 440;
 
 /// Window attribute that enables dark mode window decorations.
 ///
@@ -203,13 +203,15 @@ Win32Window::MessageHandler(HWND hwnd,
       return 0;
     }
     /* The window has a floor, and the floor is measured rather than round: 360
-     * by 280 is the smallest size at which every screen lays out with no
-     * overflow at 100 percent text in both English and Arabic (320 by 240 fits
-     * with nothing to spare, and 300 wide overflows the live figure row), plus
-     * a little air. A window a person can drag smaller than the layout fits is
-     * the same defect as a row that overflows, reached by dragging instead of
-     * by text size. The Dart test accessibility_test.dart fails if the layout
-     * stops fitting at this size. */
+     * by 440 is the smallest size at which every screen lays out with no
+     * overflow at 100 percent text in both English and Arabic, plus a little
+     * air. The height is what binds, not the width: 400 high overflows at every
+     * width tried and 420 is the first that holds, because the rail's five
+     * destinations and its two buttons need that much; 300 wide is where the
+     * live figure row breaks, so 360 leaves a little air on both. A window a
+     * person can drag smaller than the layout fits is the same defect as a row
+     * that overflows, reached by dragging instead of by text size. The Dart
+     * test accessibility_test.dart fails if the layout stops fitting here. */
     case WM_GETMINMAXINFO: {
       auto info = reinterpret_cast<MINMAXINFO*>(lparam);
       const UINT dpi = GetDpiForWindow(hwnd);

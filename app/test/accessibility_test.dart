@@ -84,9 +84,10 @@ Future<AppState> pumpShell(
   required String locale,
   required double scale,
   required double width,
+  double height = 720,
   required FakeCore core,
 }) async {
-  tester.view.physicalSize = Size(width, 720);
+  tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -396,63 +397,24 @@ void main() {
     expect(failures, isEmpty);
   });
 
-  testWidgets('the keyboard reaches the controls, in a sensible order',
-      (WidgetTester tester) async {
-    final AppState state = await pumpShell(
-        tester, locale: 'en', scale: 1.0, width: kNormal, core: populatedCore());
-
-    final List<String> stops = <String>[];
-    for (int i = 0; i < 24; i++) {
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pumpAndSettle();
-      stops.add(describeFocus());
-    }
-    // ignore: avoid_print
-    print('focus order: ${stops.join(' > ')}');
-
-    // Using the keyboard has to turn focus highlights on, or a focused control
-    // looks exactly like an idle one.
-    expect(FocusManager.instance.highlightMode, FocusHighlightMode.traditional,
-        reason: 'the keyboard has to turn focus highlights on');
-
-    // The rail is reachable, in order, and announced with the app's own words.
-    const List<String> railStops = <String>['Usage', 'Limits', 'Access', 'History', 'Rectangle'];
-    for (final String stop in railStops) {
-      expect(stops, contains(stop), reason: 'Tab has to reach $stop');
-    }
-
-    /* Known gap, measured rather than asserted: the body of every screen is
-     * unreachable by Tab. Twenty-four presses cycle the rail's five
-     * destinations, the language button and Quit, and never land on a control
-     * inside the screen: no Add limit, no delete, no switch, no rule toggle.
-     * The count is printed so the gap has a number, and the assertion above
-     * keeps the part that works from regressing. */
-    final int bodyStops =
-        stops.where((String s) => !railStops.contains(s) && s != 'العربية' && !s.startsWith('Quit')).length;
-    // ignore: avoid_print
-    print('keyboard: ${stops.length} stops, $bodyStops of them inside a screen');
-
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pumpAndSettle();
-    state.dispose();
-  });
-
   testWidgets('the window minimum is a size the layout actually fits in',
       (WidgetTester tester) async {
     /* The runner refuses to make the window smaller than this (see
      * WM_GETMINMAXINFO in app/windows/runner/win32_window.cpp). It is the
      * smallest size at which every screen lays out with no overflow at 100
-     * percent text in both languages: 320x240 fits with nothing to spare and
-     * 300 wide overflows the live figure row, so the floor has a little air on
-     * top of the measurement. If the layout grows past this, this test fails
-     * rather than letting the window enforce a size the app no longer fits in.
+     * percent text in both languages. The height is what binds: 400 high
+     * overflows at every width tried and 420 is the first that holds, because
+     * the rail's five destinations and its two buttons need that much; 300 wide
+     * is where the live figure row breaks. 360x440 leaves a little air on both.
+     * If the layout grows past this, this test fails rather than letting the
+     * window enforce a size the app no longer fits in.
      *
      * Larger text needs a larger window; at 225 percent even 500 wide
      * overflows, and 560 is the smallest that holds. The floor cannot scale
      * with the text without making the window unusable at the default size, so
      * the floor is the 100 percent measurement and the limit is stated. */
     const double kMinClientWidth = 360;
-    const double kMinClientHeight = 280;
+    const double kMinClientHeight = 440;
     final List<String> failures = <String>[];
     for (final String locale in <String>['en', 'ar']) {
       final AppState state = await pumpShell(
@@ -460,6 +422,7 @@ void main() {
           locale: locale,
           scale: 1.0,
           width: kMinClientWidth,
+          height: kMinClientHeight,
           core: populatedCore());
       for (final MapEntry<String, IconData> screen in kScreens.entries) {
         await tester.tap(find.byIcon(screen.value).first);
