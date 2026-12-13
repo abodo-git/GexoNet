@@ -13,6 +13,8 @@
 #include <windows.h>
 #include <tlhelp32.h>
 
+#include "common/json_field.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -108,20 +110,6 @@ int CountProcesses(DWORD root) {
   return count;
 }
 
-/* The first number that follows a word in a JSON string, escaped or not. */
-long long NumberAfterWord(const std::string& json, const std::string& word) {
-  const size_t at = json.find(word);
-  if (at == std::string::npos) return -1;
-  size_t i = at + word.size();
-  while (i < json.size() && (json[i] < '0' || json[i] > '9')) ++i;
-  long long value = 0;
-  while (i < json.size() && json[i] >= '0' && json[i] <= '9') {
-    value = value * 10 + (json[i] - '0');
-    ++i;
-  }
-  return value;
-}
-
 /* Calls the core the way the app does, from the DLL beside the exe, so the
  * probe exercises the very commands the close button and the switch send
  * instead of imitating their effect. */
@@ -192,8 +180,8 @@ int RunVisibility(DWORD root, const std::string& exe, std::string* out) {
   const std::string live_before = core.Ask("settings.get", "{\"key\":\"live\"}");
   Sleep(6000);
   const std::string live_after = core.Ask("settings.get", "{\"key\":\"live\"}");
-  const long long bytes_before = NumberAfterWord(live_before, "bytes");
-  const long long bytes_after = NumberAfterWord(live_after, "bytes");
+  const long long bytes_before = gx::NumberAfterKey(live_before, "bytes");
+  const long long bytes_after = gx::NumberAfterKey(live_after, "bytes");
   /* The publish timestamp is the proof that the meter is still running: it
    * moves on every tick whether or not anything used the network. Byte growth
    * is reported beside it, but requiring it made this check depend on ambient
@@ -201,8 +189,8 @@ int RunVisibility(DWORD root, const std::string& exe, std::string* out) {
   /* The escaped key, not the bare letters: "ts" also matches the tail of
    * "events", and reading that gave a per-second event count instead of the
    * publish time. */
-  const long long ts_before = NumberAfterWord(live_before, "ts\\\":");
-  const long long ts_after = NumberAfterWord(live_after, "ts\\\":");
+  const long long ts_before = gx::NumberAfterKey(live_before, "ts");
+  const long long ts_after = gx::NumberAfterKey(live_after, "ts");
   const bool publisher_alive = ts_after > ts_before && ts_before > 0;
 
   /* What the Settings switch sends, twice. */
