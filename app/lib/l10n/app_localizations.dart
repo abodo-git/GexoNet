@@ -634,6 +634,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'GexoNet could not save what it counted: {bytes} is waiting to be written. It keeps trying; the record is behind until the write succeeds.'**
   String notSaved(Object bytes);
+
+  /// No description provided for @unattributed.
+  ///
+  /// In en, this message translates to:
+  /// **'Traffic whose program was not identified'**
+  String get unattributed;
 }
 
 class _AppLocalizationsDelegate

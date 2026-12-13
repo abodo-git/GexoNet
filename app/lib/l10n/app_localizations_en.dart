@@ -343,4 +343,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String notSaved(Object bytes) {
     return 'GexoNet could not save what it counted: $bytes is waiting to be written. It keeps trying; the record is behind until the write succeeds.';
   }
+
+  @override
+  String get unattributed => 'Traffic whose program was not identified';
 }

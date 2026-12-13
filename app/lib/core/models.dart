@@ -11,11 +11,17 @@ class AppUsage {
   final String name;
   final int bytes;
 
+  /// A row whose program could not be identified. The record keeps its bytes
+  /// under app id 0, and the window labels them in the user's language rather
+  /// than printing the English word "Unknown" in an Arabic build. It reads as a
+  /// category, not as a program called Unknown.
+  bool get isUnattributed => appId == 0;
+
   factory AppUsage.fromJson(Map<String, dynamic> json) => AppUsage(
         appId: (json['app_id'] as num?)?.toInt() ?? 0,
-        name: (json['name'] as String?)?.trim().isNotEmpty == true
-            ? json['name'] as String
-            : 'Unknown',
+        // Empty on purpose: the screen substitutes the localized label, so the
+        // data never carries a name it made up.
+        name: (json['name'] as String?)?.trim() ?? '',
         bytes: (json['bytes'] as num?)?.toInt() ?? 0,
       );
 }

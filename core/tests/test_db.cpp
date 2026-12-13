@@ -88,7 +88,9 @@ TEST(db_apps_upsert_by_path) {
   AppRecord again = App("C:\\Program Files\\App\\app.exe", "App renamed");
   CHECK(db.upsertApp(&again, &error));
   CHECK_EQ(again.id, first_id); /* same program, no duplicate row */
-  CHECK_EQ(db.rowCount("apps"), static_cast<int64_t>(1));
+  /* One real program plus the marker row id 0 that the unattributed bytes
+   * resolve against, and no duplicates of either. */
+  CHECK_EQ(db.rowCount("apps"), static_cast<int64_t>(2));
 }
 
 TEST(db_minute_rows_accumulate_on_conflict) {
@@ -286,4 +288,38 @@ TEST(db_pending_rows_from_a_failed_flush_are_stored_exactly_once) {
 
   /* Stored once: 700 down and 300 up, not twice either of them. */
   CHECK_EQ(db.totalBytes(minute, minute + 60), static_cast<uint64_t>(1000));
+}
+
+/* The list and the total come from the same rows. If they can ever disagree,
+ * a user reads a day total that no program explains, which is exactly what a
+ * wrong diagnosis of mine claimed had already happened. It had not; this keeps
+ * it that way. */
+TEST(db_program_list_adds_up_to_the_record_for_the_same_window) {
+  Database db;
+  std::string error;
+  CHECK(OpenFresh(&db, "tally", &error));
+  const int64_t minute = 1765450000 - (1765450000 % 60);
+
+  CHECK(db.writeMinuteRows(std::vector<MinuteRow>{Row(minute, 1, Direction::Down, 700),
+                                                  Row(minute, 0, Direction::Down, 5000),
+                                                  Row(minute, 0, Direction::Up, 1000)},
+                           &error));
+  std::vector<gx::AppTotal> tops;
+  CHECK(db.topApps(minute, minute + 60, 10, &tops, &error));
+  uint64_t listed = 0;
+  bool saw_unattributed = false;
+  for (const gx::AppTotal& t : tops) {
+    listed += t.bytes;
+    if (t.app_id == 0) saw_unattributed = true;
+  }
+  CHECK(saw_unattributed);
+  CHECK_EQ(listed, db.totalBytes(minute, minute + 60));
+
+  /* And the id resolves to a row, so a screen that looks it up is not blank. */
+  CHECK(db.appNames(&tops, &error));
+  bool resolved = false;
+  for (const gx::AppTotal& t : tops) {
+    if (t.app_id == 0) resolved = !t.name.empty();
+  }
+  CHECK(resolved);
 }

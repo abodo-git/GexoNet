@@ -348,4 +348,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String notSaved(Object bytes) {
     return 'لم يستطع GexoNet حفظ ما عَدّه: $bytes في انتظار الحفظ. سيظل يحاول، والسجل متأخر حتى تنجح الكتابة.';
   }
+
+  @override
+  String get unattributed => 'بيانات برنامج لم يُتعرَّف عليه';
 }

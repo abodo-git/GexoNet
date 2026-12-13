@@ -195,6 +195,7 @@ class _AppRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final double share = peak <= 0 ? 0 : app.bytes / peak;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
@@ -202,7 +203,10 @@ class _AppRow extends StatelessWidget {
         children: <Widget>[
           Expanded(
             flex: 3,
-            child: Text(app.name,
+            child: Text(
+                // A row with no program name is a category, not a program: it
+                // says so in the user's language.
+                app.isUnattributed ? l10n.unattributed : app.name,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: GexoColors.primaryText)),
           ),

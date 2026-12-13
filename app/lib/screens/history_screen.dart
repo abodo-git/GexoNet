@@ -109,7 +109,8 @@ class HistoryScreen extends StatelessWidget {
                 child: Row(
                   children: <Widget>[
                     Expanded(
-                      child: Text(app.name,
+                      child: Text(
+                          app.isUnattributed ? l10n.unattributed : app.name,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: GexoColors.primaryText)),
                     ),

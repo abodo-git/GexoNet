@@ -156,6 +156,17 @@ bool Database::migrate(std::string* error) {
   }
   if (!tableExists("schema_info")) return false;
 
+  /* Id 0 is where bytes land when an event's pid had no program name (the
+   * process started and exited between two lookups). It is not a program, but
+   * screens resolve an id to a row, so without one the unattributed bytes have
+   * nothing to show against. The path is a marker, not a name: the window
+   * prints a localized label for this id and never the marker. */
+  if (!exec("INSERT OR IGNORE INTO apps(id, exe_path, display_name, company, first_seen,"
+            " is_system) VALUES(0, '(unattributed)', '', '', 0, 0)",
+            error)) {
+    return false;
+  }
+
   sqlite3_stmt* st = nullptr;
   if (sqlite3_prepare_v2(db_, "SELECT version FROM schema_info", -1, &st, nullptr) != SQLITE_OK) {
     if (error) *error = SqlError(db_, "reading the schema version");

@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gexonet/core/models.dart';
 import 'package:gexonet/format/units.dart';
 
 void main() {
+  unattributedLabelTests();
   test('speeds scale in powers of 1000 and keep the unit separate', () {
     expect(formatBitsPerSecond(0), const Formatted('0', 'bps'));
     expect(formatBitsPerSecond(999), const Formatted('999', 'bps'));
@@ -26,5 +28,21 @@ void main() {
   test('trailing zeros are trimmed, not padded', () {
     expect(formatBitsPerSecond(2000000).value, '2');
     expect(formatBitsPerSecond(2500000).value, '2.5');
+  });
+}
+
+void unattributedLabelTests() {
+  test('a row with no program name is a category, not a program', () {
+    final AppUsage row =
+        AppUsage.fromJson(<String, dynamic>{'app_id': 0, 'bytes': 6059378, 'name': ''});
+    // The data carries no invented name; the screen supplies the localized
+    // label, so an Arabic build does not print the English word "Unknown".
+    expect(row.isUnattributed, isTrue);
+    expect(row.name, isEmpty);
+    expect(row.bytes, 6059378);
+    final AppUsage named =
+        AppUsage.fromJson(<String, dynamic>{'app_id': 7, 'bytes': 10, 'name': 'curl.exe'});
+    expect(named.isUnattributed, isFalse);
+    expect(named.name, 'curl.exe');
   });
 }
