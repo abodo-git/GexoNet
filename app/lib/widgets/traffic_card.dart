@@ -94,13 +94,19 @@ class TrafficCard extends StatelessWidget {
           final bool bounded = constraints.hasBoundedHeight;
           final double fixedChartHeight = compact ? 44 : 64;
           final double textScale = MediaQuery.textScalerOf(context).scale(1.0);
-          /* The program line is the one row the card can do without. At the
-           * smallest size the rectangle allows, with Windows' largest text, the
-           * three rows need more height than the window has; dropping this one
-           * leaves the figures and the chart, which are the reason it is on
-           * screen at all. */
-          final bool roomForProgram =
-              !bounded || constraints.maxHeight >= (compact ? 86.0 : 104.0) * textScale;
+          /* What gives way when the height is short, in order: the chart, never
+           * the program line. The line is the fact he asked the strip to carry;
+           * the chart is decoration. A card that can hide the line while keeping
+           * a bar chart is upside down, which is what it did at 180 by 100
+           * until the frames showed it.
+           *
+           * The figures and the line keep their natural height, so the chart
+           * gets what is left, and below a floor of a few pixels it is not drawn
+           * at all rather than drawn as a smear. */
+          const double chartFloor = 24.0;
+          final double rowsHeight = (compact ? 64.0 : 82.0) * textScale;
+          final bool roomForChart =
+              !bounded || constraints.maxHeight - rowsHeight >= chartFloor;
           return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: bounded ? MainAxisSize.max : MainAxisSize.min,
@@ -159,29 +165,30 @@ class TrafficCard extends StatelessWidget {
                 ),
               ],
             ),
-            SizedBox(height: compact ? 6 : 10),
-            if (bounded)
-              Expanded(
-                child: CustomPaint(
-                  painter: TrafficColumnPainter(buckets: ordered, maxTotal: peak),
-                  size: Size.infinite,
+            if (roomForChart) ...<Widget>[
+              SizedBox(height: compact ? 6 : 10),
+              if (bounded)
+                Expanded(
+                  child: CustomPaint(
+                    painter: TrafficColumnPainter(buckets: ordered, maxTotal: peak),
+                    size: Size.infinite,
+                  ),
+                )
+              else
+                SizedBox(
+                  height: fixedChartHeight,
+                  child: CustomPaint(
+                    painter: TrafficColumnPainter(buckets: ordered, maxTotal: peak),
+                    size: Size.infinite,
+                  ),
                 ),
-              )
-            else
-              SizedBox(
-                height: fixedChartHeight,
-                child: CustomPaint(
-                  painter: TrafficColumnPainter(buckets: ordered, maxTotal: peak),
-                  size: Size.infinite,
-                ),
-              ),
-            if (roomForProgram) SizedBox(height: compact ? 6 : 8),
+            ],
+            SizedBox(height: compact ? 6 : 8),
             /* One line: the last program to use the connection and what it is
              * doing. Not a list, not a truncated list, not "and four more".
              * Nothing here is a control: the strip displays, it does not take
              * clicks, and the body of the window passes the mouse through. */
-            if (roomForProgram)
-              Row(
+            Row(
                 children: <Widget>[
                   Flexible(
                     child: Text(
