@@ -67,7 +67,7 @@ struct LimitEventRow {
  * history. Every write of a minute's rows is one transaction. */
 class Database {
  public:
-  static constexpr int kSchemaVersion = 2;
+  static constexpr int kSchemaVersion = 3;
 
   Database();
   ~Database();
@@ -101,6 +101,10 @@ class Database {
                  std::vector<MinuteRow>* out, std::string* error) const;
 
   uint64_t totalBytes(int64_t from_ts, int64_t to_ts) const;
+
+  /* Flushes the write-ahead log so the database file on disk is whole. Called
+   * before the one-time backup a migration takes. */
+  bool checkpoint(std::string* error);
 
   /* Names for a set of app ids, so a list of numbers becomes a list of programs. */
   bool appNames(std::vector<AppTotal>* totals, std::string* error) const;

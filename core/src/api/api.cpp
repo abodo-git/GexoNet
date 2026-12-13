@@ -12,6 +12,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <fstream>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
@@ -24,6 +25,7 @@
 
 #include "common/aggregator.h"
 #include "common/rate_window.h"
+#include "common/transfer_sink.h"
 #include "store/db.h"
 #include "common/limits.h"
 #include "win/etw_consumer.h"
@@ -179,6 +181,15 @@ std::string JsonStr(const char* json, const char* key, const std::string& fallba
     ++at;
   }
   return out;
+}
+
+/* A whole-file copy, so a migration that removes rows can be undone by hand. */
+void CopyFileTo(const std::string& from, const std::string& to) {
+  std::ifstream in(from, std::ios::binary);
+  if (!in) return;
+  std::ofstream out(to, std::ios::binary | std::ios::trunc);
+  if (!out) return;
+  out << in.rdbuf();
 }
 
 std::string DefaultDbPath() {
@@ -583,7 +594,7 @@ class Runtime {
   }
 
  private:
-  static constexpr uint32_t kAggregateApp = 0;
+  static constexpr uint32_t kAggregateApp = gx::kMachineTotalApp;
 
   /* Seconds to add to UTC to get local time, so a daily budget resets at the
    * user's midnight rather than at UTC midnight. */
@@ -613,7 +624,20 @@ class Runtime {
     db_path_ = DefaultDbPath();
     EnsureParentDirectory(db_path_);
     if (!db_.open(db_path_, error)) return false;
-    if (!db_.migrate(error)) return false;
+    /* The version 3 migration removes rows, so the file is copied whole first,
+     * once, before it runs. A migration that cannot prove its case leaves the
+     * data alone and does not stop the app: the record keeps its old shape and
+     * the error says what did not reconcile. */
+    const int version = db_.schemaVersion();
+    if (version > 0 && version < 3) {
+      db_.checkpoint(nullptr);
+      CopyFileTo(db_path_, db_path_ + ".pre-v3.bak");
+    }
+    std::string migrate_error;
+    if (!db_.migrate(&migrate_error)) {
+      std::fprintf(stderr, "gexonet: migration skipped: %s\n",
+                   migrate_error.empty() ? "unknown reason" : migrate_error.c_str());
+    }
     return true;
   }
 
@@ -668,10 +692,9 @@ class Runtime {
     }
     /* Provisional app identity is the pid until the app table is fed from the
      * process map; every byte is also counted in the machine aggregate. */
-    aggregator_.add(ts_sec, app_id, e.dir, e.size);
-    aggregator_.add(ts_sec, kAggregateApp, e.dir, e.size);
-    rates_.add(ts_sec, app_id, e.dir, e.size);
-    rates_.add(ts_sec, kAggregateApp, e.dir, e.size);
+    /* Stored once, against the program that moved the bytes. The machine total
+     * exists only for the live rates. */
+    gx::RecordTransfer(&aggregator_, &rates_, ts_sec, app_id, e.dir, e.size);
   }
 
   void flushClosedMinutes(int64_t now) {

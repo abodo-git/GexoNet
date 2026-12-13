@@ -133,7 +133,7 @@ TEST(store_migrates_a_version_one_file_to_two) {
     std::string error;
     CHECK(db.open(path, &error));
     CHECK(db.migrate(&error));
-    CHECK_EQ(db.schemaVersion(), 2);
+    CHECK_EQ(db.schemaVersion(), Database::kSchemaVersion);
     LimitRecord limit;
     CHECK(db.upsertLimit(&limit, &error)); /* the new table exists */
   }

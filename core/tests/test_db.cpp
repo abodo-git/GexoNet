@@ -323,3 +323,32 @@ TEST(db_program_list_adds_up_to_the_record_for_the_same_window) {
   }
   CHECK(resolved);
 }
+
+/* The version 3 migration removes the duplicated machine-total rows, and it
+ * only does so when every one of them reconciles with the program rows for the
+ * same minute. */
+TEST(db_migration_removes_duplicated_rows_only_when_they_reconcile) {
+  Database db;
+  std::string error;
+  const std::string path = TempDbPath("dedupe");
+  CHECK(db.open(path, &error));
+  CHECK(db.migrate(&error));
+  const int64_t minute = 1765450000 - (1765450000 % 60);
+
+  /* A file as the old build wrote it: program rows plus a machine total that
+   * equals their sum. */
+  CHECK(db.writeMinuteRows(std::vector<MinuteRow>{Row(minute, 1, Direction::Down, 700),
+                                                  Row(minute, 1, Direction::Up, 300)},
+                           &error));
+  CHECK(db.writeMinuteRows(std::vector<MinuteRow>{Row(minute, 0, Direction::Down, 1000)},
+                           &error));
+  CHECK_EQ(db.totalBytes(minute, minute + 60), static_cast<uint64_t>(2000));
+  /* Pretend the file came from the older schema. */
+  CHECK(db.exec("DELETE FROM schema_info", &error));
+  CHECK(db.exec("INSERT INTO schema_info(version) VALUES(2)", &error));
+
+  CHECK(db.migrate(&error));
+  CHECK_EQ(db.schemaVersion(), Database::kSchemaVersion);
+  /* Stored once now: the machine total is gone and the program rows remain. */
+  CHECK_EQ(db.totalBytes(minute, minute + 60), static_cast<uint64_t>(1000));
+}

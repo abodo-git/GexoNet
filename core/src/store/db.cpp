@@ -2,6 +2,8 @@
 
 #include <sqlite3.h>
 
+#include <ctime>
+
 #include <cstdio>
 
 namespace gx {
@@ -146,6 +148,14 @@ bool Database::tableExists(const char* name) const {
   return found;
 }
 
+bool Database::checkpoint(std::string* error) {
+  if (!db_) {
+    if (error) *error = "database is not open";
+    return false;
+  }
+  return exec("PRAGMA wal_checkpoint(TRUNCATE)", error);
+}
+
 bool Database::migrate(std::string* error) {
   if (!db_) {
     if (error) *error = "database is not open";
@@ -183,6 +193,41 @@ bool Database::migrate(std::string* error) {
 
   /* Version 0 is a new file. Future versions add steps here, in order. */
   if (!exec("BEGIN IMMEDIATE", error)) return false;
+
+  /* Version 3: earlier builds stored every transfer twice, once against its
+   * program and once against the machine total under app id 0. Those rows are
+   * removed only where every one of them reconciles exactly with the program
+   * rows for the same minute; one minute that does not match stops the whole
+   * migration and leaves the data untouched, because guessing which side is
+   * right is not a repair. */
+  bool removed_duplicates = false;
+  if (current < 3) {
+    sqlite3_stmt* check = nullptr;
+    const char* check_sql =
+        "SELECT COUNT(*) FROM (SELECT m.ts_minute FROM samples_minute m"
+        " WHERE m.app_id = 0 AND m.bytes <> (SELECT COALESCE(SUM(x.bytes),0)"
+        " FROM samples_minute x WHERE x.ts_minute = m.ts_minute AND x.app_id <> 0))";
+    long long mismatched = -1;
+    if (sqlite3_prepare_v2(db_, check_sql, -1, &check, nullptr) == SQLITE_OK) {
+      if (sqlite3_step(check) == SQLITE_ROW) mismatched = sqlite3_column_int64(check, 0);
+    }
+    sqlite3_finalize(check);
+    if (mismatched == 0) {
+      if (!exec("DELETE FROM samples_minute WHERE app_id = 0", error) ||
+          !exec("DELETE FROM samples_hour", error) || !exec("DELETE FROM samples_day", error)) {
+        exec("ROLLBACK", nullptr);
+        return false;
+      }
+      removed_duplicates = true;
+    } else if (mismatched > 0) {
+      /* Reported, never repaired by force. */
+      exec("ROLLBACK", nullptr);
+      if (error) {
+        *error = "the stored minutes do not reconcile with the duplicated rows";
+      }
+      return false;
+    }
+  }
   if (!exec("DELETE FROM schema_info", error)) {
     exec("ROLLBACK", nullptr);
     return false;
@@ -192,6 +237,18 @@ bool Database::migrate(std::string* error) {
   if (!exec(sql, error) || !exec("COMMIT", error)) {
     exec("ROLLBACK", nullptr);
     return false;
+  }
+  if (removed_duplicates) {
+    /* The hour and day rollups were rebuilt from the doubled minutes, so they
+     * are derived again from the corrected ones. */
+    sqlite3_stmt* first = nullptr;
+    long long oldest = 0;
+    if (sqlite3_prepare_v2(db_, "SELECT COALESCE(MIN(ts_minute),0) FROM samples_minute", -1,
+                           &first, nullptr) == SQLITE_OK) {
+      if (sqlite3_step(first) == SQLITE_ROW) oldest = sqlite3_column_int64(first, 0);
+    }
+    sqlite3_finalize(first);
+    if (oldest > 0) rebuildRollups(oldest, static_cast<int64_t>(std::time(nullptr)), 0, nullptr);
   }
   return true;
 }

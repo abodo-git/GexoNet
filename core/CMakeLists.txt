@@ -115,6 +115,7 @@ add_executable(gx_tests
   tests/main.cpp
   tests/test_aggregator.cpp
   tests/test_json_field.cpp
+  tests/test_transfer_sink.cpp
   tests/test_etw_decode.cpp
   tests/test_limits.cpp
   tests/test_pid_registry.cpp
