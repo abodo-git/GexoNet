@@ -1,0 +1,43 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexonet/app_state.dart';
+import 'package:gexonet/layout/window_floor.dart';
+import 'package:gexonet/main.dart';
+
+import 'support/fake_core.dart';
+
+Future<void> loadRealFonts() async {
+  final FontLoader latin = FontLoader('GexoLatin')
+    ..addFont(rootBundle.load('assets/fonts/IBMPlexSans-Regular.ttf'));
+  final FontLoader arabic = FontLoader('GexoArabic')
+    ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-Regular.ttf'));
+  await latin.load();
+  await arabic.load();
+}
+
+void main() {
+  testWidgets('arabic at 225 percent, at the floor', (WidgetTester tester) async {
+    await loadRealFonts();
+    const double scale = 2.25;
+    tester.view.physicalSize = Size(windowFloorFor(scale).width, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final FakeCore core = FakeCore(
+      nowSeconds: DateTime(2026, 12, 11, 14, 30).millisecondsSinceEpoch ~/ 1000,
+      apps: <Map<String, dynamic>>[
+        <String, dynamic>{'app_id': 1, 'name': 'chrome.exe', 'bytes': 3100000000},
+        <String, dynamic>{'app_id': 2, 'name': 'steam.exe', 'bytes': 1200000000},
+      ],
+    );
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.refresh();
+    state.localeCode = 'ar';
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(GexoNetApp), matchesGoldenFile('goldens/shell_ar_225.png'));
+  });
+}

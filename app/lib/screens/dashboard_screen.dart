@@ -52,16 +52,28 @@ class DashboardScreen extends StatelessWidget {
               // text was wide enough to squeeze the two figures beside it into
               // a strip too narrow to draw, and the row overflowed.
               Flexible(
-                flex: 2,
+                flex: 5,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: <Widget>[
-                    Text(l10n.todayBytes(formatBytes(state.todayBytes).toString()),
-                        textAlign: TextAlign.end,
-                        style: const TextStyle(color: GexoColors.primaryText)),
-                    Text(l10n.monthBytes(formatBytes(state.monthBytes).toString()),
-                        textAlign: TextAlign.end,
-                        style: const TextStyle(color: GexoColors.secondaryText)),
+                    /* The figure and its unit are one Latin run, and the
+                     * Arabic word is its own run beside it. As one string the
+                     * bidi algorithm reordered them: the dashboard drew
+                     * «MB 738 اليوم», with the unit in front of the number it
+                     * belongs to. The strip has done it this way since it was
+                     * written, which is why its Arabic numbers never broke. */
+                    _labelled(
+                      formatBytes(state.todayBytes).toString(),
+                      l10n.today,
+                      const TextStyle(color: GexoColors.primaryText),
+                      rtl: l10n.localeName == 'ar',
+                    ),
+                    _labelled(
+                      formatBytes(state.monthBytes).toString(),
+                      l10n.thisMonth,
+                      const TextStyle(color: GexoColors.secondaryText),
+                      rtl: l10n.localeName == 'ar',
+                    ),
                   ],
                 ),
               ),
@@ -193,6 +205,32 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
+  /// A number with the word that says what it is, drawn as two runs so the
+  /// order is the same in both languages: the Latin figure first, then the word
+  /// in the reader's language. One string cannot do this, because the bidi
+  /// algorithm decides the order and puts the unit on the wrong side in Arabic.
+  Widget _labelled(String figure, String word, TextStyle style, {required bool rtl}) {
+    /* The word on its own line above the figure, both flush to the same edge.
+     * Side by side they fought for width and the word lost: «هذا الشهر» was
+     * broken into «هذا» and «الشهر» with the number wedged between them, which
+     * is a word that no longer says which period it means. The figure is still
+     * one unbreakable Latin run, so the number and its unit never reorder. */
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: <Widget>[
+        Text(word, style: style, textAlign: TextAlign.end),
+        Text(
+          figure,
+          textDirection: TextDirection.ltr,
+          maxLines: 1,
+          softWrap: false,
+          style: style,
+        ),
+      ],
+    );
+  }
+
   Widget _figure(BuildContext context, Formatted value, String label, Color colour) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -271,12 +309,24 @@ class _AppRow extends StatelessWidget {
               ),
             ),
           ),
-          SizedBox(
-            width: 90,
-            child: Text(
-              formatBytes(app.bytes).toString(),
-              textAlign: TextAlign.end,
-              style: const TextStyle(color: GexoColors.secondaryText),
+          /* The amount, as one unbreakable Latin run. In a fixed ninety pixels
+           * at 225 percent text it wrapped to "936" on one line and "MB" on the
+           * next, which reads as two numbers. It gives way by scaling down
+           * instead, the way the figures above it do. */
+          Flexible(
+            flex: 2,
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  formatBytes(app.bytes).toString(),
+                  textDirection: TextDirection.ltr,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: const TextStyle(color: GexoColors.secondaryText),
+                ),
+              ),
             ),
           ),
         ],

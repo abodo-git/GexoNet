@@ -146,7 +146,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get usage => 'الاستهلاك';
+  String get usage => 'البرامج';
 
   @override
   String get access => 'الوصول';
@@ -187,7 +187,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'القياس يعمل. لم يُسجَّل أي استهلاك بعد، لذلك ستبقى هذه الأرقام صفرًا حتى يستخدم شيء الشبكة.';
 
   @override
-  String get lastHalfHour => 'آخر ٣٠ دقيقة';
+  String get lastHalfHour => 'آخر 30 دقيقة';
 
   @override
   String get limitWarn => 'أنت قريب من حدٍّ حددته.';
@@ -204,10 +204,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get history => 'السجل';
 
   @override
-  String get last24Hours => 'آخر ٢٤ ساعة';
+  String get last24Hours => 'آخر 24 ساعة';
 
   @override
-  String get last7Days => 'آخر ٧ أيام';
+  String get last7Days => 'آخر 7 أيام';
 
   @override
   String get yesterday => 'أمس';

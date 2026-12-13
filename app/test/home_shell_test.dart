@@ -143,7 +143,10 @@ void main() {
     /* The rail's word for the strip is «الاستهلاك»; its screen header carries
      * the full «الاستهلاك المباشر». Both words are asserted so a rename in one
      * place cannot leave the other behind. */
-    expect(find.text('الاستهلاك'), findsWidgets);
+    // The per-program screen is «البرامج» and the strip is «الاستهلاك المباشر»:
+    // two screens, two names, no word standing for both.
+    expect(find.text('البرامج'), findsOneWidget);
+    expect(find.text('الاستهلاك المباشر'), findsOneWidget);
     expect(find.text('الحدود'), findsOneWidget);
     expect(find.textContaining('البرامج اليوم'), findsOneWidget);
     expect(find.textContaining('اليوم'), findsWidgets);

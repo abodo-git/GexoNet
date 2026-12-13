@@ -10,6 +10,7 @@ import 'package:gexonet/app_state.dart';
 import 'package:gexonet/l10n/app_localizations.dart';
 import 'package:gexonet/l10n/app_localizations_ar.dart';
 import 'package:gexonet/l10n/app_localizations_en.dart';
+import 'package:gexonet/layout/window_floor.dart';
 import 'package:gexonet/main.dart';
 import 'package:gexonet/theme/gexo_colors.dart';
 import 'package:gexonet/widget_view.dart';
@@ -259,8 +260,11 @@ void main() {
     final List<String> failures = <String>[];
     int checked = 0;
     for (final String locale in <String>['en', 'ar']) {
-      for (final double width in <double>[kNarrow, kNormal]) {
-        for (final double scale in kScales) {
+      /* At the floor the window actually allows at that text size, and at a
+       * comfortable width: green only at a width the user cannot be held to is
+       * green for the wrong reason. */
+      for (final double scale in kScales) {
+        for (final double width in <double>[windowFloorFor(scale).width, kNormal]) {
           final AppState state =
               await pumpShell(tester, locale: locale, scale: scale, width: width, core: populatedCore());
           for (final MapEntry<String, IconData> screen in kScreens.entries) {
@@ -413,8 +417,8 @@ void main() {
      * overflows, and 560 is the smallest that holds. The floor cannot scale
      * with the text without making the window unusable at the default size, so
      * the floor is the 100 percent measurement and the limit is stated. */
-    const double kMinClientWidth = 360;
-    const double kMinClientHeight = 440;
+    final double kMinClientWidth = windowFloorFor(1.0).width;
+    final double kMinClientHeight = windowFloorFor(1.0).height;
     final List<String> failures = <String>[];
     for (final String locale in <String>['en', 'ar']) {
       final AppState state = await pumpShell(
@@ -523,7 +527,11 @@ void main() {
     for (final String locale in <String>['en', 'ar']) {
       for (final double scale in kScales) {
         final AppState state = await pumpShell(
-            tester, locale: locale, scale: scale, width: kNarrow, core: firstRunCore());
+            tester,
+            locale: locale,
+            scale: scale,
+            width: windowFloorFor(scale).width,
+            core: firstRunCore());
         for (final MapEntry<String, IconData> screen in kScreens.entries) {
           await tester.tap(find.byIcon(screen.value).first);
           await tester.pumpAndSettle();

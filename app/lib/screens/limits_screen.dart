@@ -35,6 +35,10 @@ class LimitsScreen extends StatelessWidget {
             /* The button takes what is left rather than its natural width: at
              * 225 percent its label alone is wider than a narrow window, and
              * the header row overflowed by 48 pixels. */
+            /* The button takes what is left rather than its natural width: at
+             * 225 percent its label alone is wider than a narrow window, and
+             * the header row overflowed by 48 pixels. Its label wraps rather
+             * than being clipped or shrunk. */
             Flexible(
               child: FilledButton.icon(
                 onPressed: () => _addDialog(context),

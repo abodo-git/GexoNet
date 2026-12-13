@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app_state.dart';
 import 'core/ffi_core.dart';
 import 'core/network_core.dart';
 import 'l10n/app_localizations.dart';
+import 'layout/window_floor.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/rectangle_screen.dart';
@@ -96,6 +98,33 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
+  /// The floor last asked for, so the runner is told once per change rather
+  /// than on every rebuild.
+  static double? _floorAskedWidth;
+
+  /// Ask the window for the minimum size the current text size needs.
+  void _requestWindowFloor(BuildContext context, double textScale) {
+    final ({double width, double height}) floor = windowFloorFor(textScale);
+    if (_floorAskedWidth == floor.width) return;
+    _floorAskedWidth = floor.width;
+    final double dpr = MediaQuery.devicePixelRatioOf(context);
+    /* In physical pixels, because that is what the window manager measures in:
+     * a minimum in logical pixels would be a different window on every screen
+     * scale. */
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) async {
+      try {
+        await _windowChannel.invokeMethod<void>('setMinSize', <String, double>{
+          'width': floor.width * dpr,
+          'height': floor.height * dpr,
+        });
+      } catch (_) {
+        // A runner without the channel (tests, another platform) keeps the
+        // layout it has; the floor is a guard, not a requirement.
+      }
+    });
+  }
+
+
   int _index = 0;
 
   @override
@@ -112,6 +141,12 @@ class _HomeShellState extends State<HomeShell> {
       listenable: widget.state,
       builder: (BuildContext context, Widget? _) {
         final AppLocalizations l10n = AppLocalizations.of(context)!;
+        /* The floor the window may be dragged to, from the text size. Sent to
+         * the runner, which enforces it in the window's own minimum-size
+         * message: a layout that is only correct at a size the user cannot go
+         * below is a layout with a promise behind it. */
+        final double textScale = MediaQuery.textScalerOf(context).scale(1.0);
+        _requestWindowFloor(context, textScale);
         /* The rectangle's "show all" asks for the usage list. Honour it in the
          * build rather than in a listener, so the window cannot paint the old
          * screen and then jump. */
@@ -130,12 +165,12 @@ class _HomeShellState extends State<HomeShell> {
                * costs the body a few pixels instead of losing its last letters.
                * Capped at two fifths of the window, because past that the
                * screen it navigates to is the thing being clipped. */
-              // Wide enough for the Arabic labels at 100 percent. At 225
-              // percent the longest name needs more than this and is clipped;
-              // widening the rail there pushes the screens past their own
-              // limits at 560 px, so the answer is a window minimum or an
-              // icon-only rail at large text, and that is his to choose.
-              minWidth: 132,
+              /* As wide as the longest label needs at the text size in force.
+               * A fixed 132 was right at 100 percent and cut «الاستهلاك
+               * المباشر» at 225, where it needs about 234. The window's
+               * minimum follows this width (see window_floor.dart), so the
+               * rail can take what it needs without squeezing the body. */
+              minWidth: railWidthFor(textScale),
               selectedIndex: _index,
               onDestinationSelected: (int i) => setState(() => _index = i),
               labelType: NavigationRailLabelType.all,
@@ -183,7 +218,7 @@ class _HomeShellState extends State<HomeShell> {
                 NavigationRailDestination(
                     icon: const Icon(Icons.bar_chart), label: Text(l10n.history)),
                 NavigationRailDestination(
-                    icon: const Icon(Icons.crop_square), label: Text(l10n.rectangle)),
+                    icon: const Icon(Icons.crop_square), label: Text(l10n.rectangleTitle)),
               ],
             ),
             const VerticalDivider(width: 1),
@@ -207,3 +242,6 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 }
+
+/// The runner's own window messages: the minimum size the app may be dragged to.
+const MethodChannel _windowChannel = MethodChannel('gexonet/window');

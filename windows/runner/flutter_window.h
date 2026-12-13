@@ -2,7 +2,9 @@
 #define RUNNER_FLUTTER_WINDOW_H_
 
 #include <flutter/dart_project.h>
+#include <flutter/encodable_value.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter/method_channel.h>
 
 #include <memory>
 
@@ -28,6 +30,16 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  /* The smallest the window may be dragged to, in physical pixels. Zero means
+   * no minimum, which is what the strip wants: it is a 180 by 100 overlay and a
+   * floor there would be a window that cannot be made small. */
+  int min_width_ = 0;
+  int min_height_ = 0;
+
+  // Asks for that minimum, from the text size the app is drawn at.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      window_channel_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_
