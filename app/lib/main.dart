@@ -146,8 +146,15 @@ class _HomeShellState extends State<HomeShell> {
                         // to leave the app running, so it says so.
                         TextButton(
                           onPressed: widget.state.quit,
+                          /* The button says Quit and does more than quit, so
+                           * the tooltip explains it on hover. The explanation
+                           * is not the button's name: a screen reader announcing
+                           * a whole sentence for a control whose visible word is
+                           * Quit is a label from the wrong source. The name is
+                           * the word, the explanation stays a tooltip. */
                           child: Tooltip(
                             message: l10n.quitStopsMeter,
+                            excludeFromSemantics: true,
                             child: Text(l10n.quit),
                           ),
                         ),
@@ -170,7 +177,19 @@ class _HomeShellState extends State<HomeShell> {
               ],
             ),
             const VerticalDivider(width: 1),
-            Expanded(child: screens[_index]),
+            /* The body is its own traversal group. Without it the reading-order
+             * policy interleaves the rail's destinations with the body's
+             * controls by position, so Tab goes Usage, Add limit, Limits,
+             * Access, Remove, History... With it, Tab walks the rail and then
+             * the body: Usage, Limits, Access, History, Rectangle, the language
+             * button, Quit, then Add limit and Remove. Both reach everything;
+             * this one is the order a person expects. */
+            Expanded(
+              child: FocusTraversalGroup(
+                policy: ReadingOrderTraversalPolicy(),
+                child: screens[_index],
+              ),
+            ),
           ],
         ),
         );

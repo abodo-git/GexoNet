@@ -185,6 +185,15 @@ String describeFocus() {
 
   bool look(Element e) {
     final Widget widget = e.widget;
+    // The name a screen reader would say first: an explicit semantics label,
+    // then the visible word, and only then a tooltip's explanation.
+    if (widget is Semantics) {
+      final String? text = widget.properties.label;
+      if (text != null && text.isNotEmpty) {
+        label = text;
+        return false;
+      }
+    }
     if (widget is Text && (widget.data ?? '').isNotEmpty) {
       label = widget.data;
       return false;
@@ -192,13 +201,6 @@ String describeFocus() {
     if (widget is Tooltip && (widget.message ?? '').isNotEmpty) {
       label = widget.message;
       return false;
-    }
-    if (widget is Semantics) {
-      final String? text = widget.properties.label;
-      if (text != null && text.isNotEmpty) {
-        label = text;
-        return false;
-      }
     }
     return true;
   }
@@ -212,8 +214,37 @@ String describeFocus() {
     });
   }
 
-  down(focused);
-  if (label == null && look(focused)) focused.visitAncestorElements(look);
+  // Two passes, so a tooltip's explanation never wins over the visible word.
+  bool word(Element e) {
+    final Widget widget = e.widget;
+    if (widget is Semantics) {
+      final String? text = widget.properties.label;
+      if (text != null && text.isNotEmpty) {
+        label = text;
+        return false;
+      }
+    }
+    if (widget is Text && (widget.data ?? '').isNotEmpty) {
+      label = widget.data;
+      return false;
+    }
+    return true;
+  }
+
+  void downWord(Element e) {
+    if (label != null) return;
+    e.visitChildren((Element child) {
+      if (label != null) return;
+      if (word(child)) downWord(child);
+    });
+  }
+
+  downWord(focused);
+  if (label == null && word(focused)) focused.visitAncestorElements(word);
+  if (label == null) {
+    down(focused);
+    if (label == null && look(focused)) focused.visitAncestorElements(look);
+  }
   return label ?? '(unnamed)';
 }
 
@@ -252,6 +283,91 @@ void main() {
       print('  $failure');
     }
     expect(failures, isEmpty);
+  });
+
+  testWidgets('the size the window opens at holds at every text size',
+      (WidgetTester tester) async {
+    /* The dashboard opens at 1280x720 and does not remember a size (the runner
+     * creates it at that size every time), so the launch-broken case is a
+     * question about this one size. If a saved size is ever added, this is the
+     * test that has to grow with it. */
+    final List<String> failures = <String>[];
+    for (final String locale in <String>['en', 'ar']) {
+      for (final double scale in kScales) {
+        final AppState state = await pumpShell(
+            tester, locale: locale, scale: scale, width: 1280, core: populatedCore());
+        for (final MapEntry<String, IconData> screen in kScreens.entries) {
+          await tester.tap(find.byIcon(screen.value).first);
+          await tester.pumpAndSettle();
+          for (final String error in drainErrors(tester)) {
+            failures.add('$locale ${scale}x at 1280x720 $screen.key: $error');
+          }
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+        state.dispose();
+      }
+    }
+    expect(failures, isEmpty);
+  });
+
+  testWidgets('the keyboard reaches the controls, in a sensible order',
+      (WidgetTester tester) async {
+    final AppState state = await pumpShell(
+        tester, locale: 'en', scale: 1.0, width: kNormal, core: populatedCore());
+
+    /// Every stop the keyboard makes while the given screen is open.
+    Future<List<String>> stopsOn(IconData screen, {int presses = 12}) async {
+      await tester.tap(find.byIcon(screen).first);
+      await tester.pumpAndSettle();
+      final List<String> stops = <String>[];
+      for (int i = 0; i < presses; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+        stops.add(describeFocus());
+      }
+      return stops;
+    }
+
+    final List<String> usageStops = await stopsOn(Icons.speed);
+    final List<String> limitStops = await stopsOn(Icons.data_usage);
+    final List<String> accessStops = await stopsOn(Icons.shield_outlined);
+    final List<String> settingsStops = await stopsOn(Icons.crop_square);
+    // ignore: avoid_print
+    print('keyboard on Usage: ${usageStops.join(' > ')}');
+    // ignore: avoid_print
+    print('keyboard on Limits: ${limitStops.join(' > ')}');
+    // ignore: avoid_print
+    print('keyboard on Access: ${accessStops.join(' > ')}');
+    // ignore: avoid_print
+    print('keyboard on Rectangle: ${settingsStops.join(' > ')}');
+
+    // Using the keyboard has to turn focus highlights on, or a focused control
+    // looks exactly like an idle one.
+    expect(FocusManager.instance.highlightMode, FocusHighlightMode.traditional,
+        reason: 'the keyboard has to turn focus highlights on');
+
+    // The rail, in order, from a screen with nothing else to reach.
+    expect(usageStops, containsAllInOrder(<String>[
+      'Usage',
+      'Limits',
+      'Access',
+      'History',
+      'Rectangle',
+    ]));
+
+    /* The body of each screen, not only the rail. The dashboard has no control
+     * to reach, which is why it is the control for "the rail is all there is":
+     * every stop on it belongs to the rail. The other three have controls and
+     * the keyboard has to reach them. */
+    expect(limitStops, contains('Add limit'));
+    expect(limitStops, contains('Remove'));
+    expect(accessStops, contains('Remove all GexoNet rules'));
+    expect(settingsStops, contains('Show the rectangle'));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    state.dispose();
   });
 
   testWidgets('the size the window opens at holds at every text size',
@@ -402,6 +518,14 @@ void main() {
           }
         }
       }
+      /* Quit says Quit. The tooltip explains what it does, and an explanation
+       * is not a name: a screen reader reading a whole sentence for a button
+       * labelled Quit is the label coming from the wrong source. */
+      expect(find.bySemanticsLabel(RegExp('^${RegExp.escape(l10n.quit)}\$')), findsWidgets,
+          reason: '$locale: the Quit button has to announce its own word');
+      expect(find.bySemanticsLabel(RegExp(RegExp.escape(l10n.quitStopsMeter))), findsNothing,
+          reason: '$locale: a tooltip explanation must not become a control name');
+
       // The controls whose wording matters are the app's own, not a fallback.
       for (final String word in <String>[
         l10n.usage,
