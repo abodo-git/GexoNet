@@ -257,6 +257,43 @@ jobs:
           }
           exit 0
 
+      - name: A second launch does not start a second meter
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $app = (Resolve-Path ".\app\build\windows\x64\runner\Release\gexonet.exe").Path
+          New-Item -Path "HKCU:\Software\GexoNet" -Force | Out-Null
+          New-ItemProperty -Path "HKCU:\Software\GexoNet" -Name "rectangle_visible" `
+            -Value 1 -PropertyType DWord -Force | Out-Null
+          New-ItemProperty -Path "HKCU:\Software\GexoNet" -Name "stay_after_exit" `
+            -Value 0 -PropertyType DWord -Force | Out-Null
+          # The dashboard plus the rectangle it starts are both gexonet.exe, so
+          # the count is compared with itself rather than with one.
+          $first = Start-Process -FilePath $app -PassThru
+          Start-Sleep -Seconds 12
+          $before = @(Get-Process -Name gexonet -ErrorAction SilentlyContinue).Count
+          $second = Start-Process -FilePath $app -PassThru
+          $exited = $second.WaitForExit(20000)
+          Start-Sleep -Seconds 4
+          $after = @(Get-Process -Name gexonet -ErrorAction SilentlyContinue).Count
+          $second.Refresh()
+          $code = if ($exited) { $second.ExitCode } else { -1 }
+          Write-Host "processes before the second launch: $before, after: $after; second launch exited: $exited with $code"
+          Stop-Process -Name gexonet -Force -ErrorAction SilentlyContinue
+          if ($before -lt 1) {
+            Write-Host "::error::The first launch left nothing running, so a second one cannot be judged."
+            exit 1
+          }
+          if ($after -ne $before) {
+            Write-Host "::error::A second launch started a second meter: $before processes were running, $after are. Two meters writing one record would double every total."
+            exit 1
+          }
+          if (-not $exited) {
+            Write-Host "::error::The second launch did not exit, so a second meter is still running."
+            exit 1
+          }
+          Write-Host "Proven: a second launch exits and leaves one meter running."
+
       - name: A known payload, credited to the program that fetched it
         shell: pwsh
         run: |

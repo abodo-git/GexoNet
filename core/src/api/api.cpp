@@ -25,6 +25,7 @@
 
 #include "common/aggregator.h"
 #include "common/rate_window.h"
+#include "common/name_attempt.h"
 #include "common/pid_registry.h"
 #include "common/transfer_sink.h"
 #include "store/db.h"
@@ -672,11 +673,23 @@ class Runtime {
           name_cache_.erase(e.pid);
           pid_app_.erase(e.pid);
           name_attempts_.erase(e.pid);
+          name_attempted_ms_.erase(e.pid);
           ++pid_reuses_;
         }
       }
     }
-    if (apps_.find(e.pid) == apps_.end() && name_attempts_[e.pid] < 8) {
+    const int64_t now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                               std::chrono::steady_clock::now().time_since_epoch())
+                               .count();
+    const auto last_try = name_attempted_ms_.find(e.pid);
+    const int64_t last_ms = last_try == name_attempted_ms_.end() ? 0 : last_try->second;
+    if (apps_.find(e.pid) == apps_.end() &&
+        gx::ShouldAttemptName(name_attempts_[e.pid], last_ms, now_ms)) {
+      /* Tried and failed a moment ago is not the same as given up on: the
+       * attempt is throttled by time, so a program that becomes readable is
+       * named, and one that never is keeps being tried rather than spending
+       * the rest of its life in the unattributed row. */
+      name_attempted_ms_[e.pid] = now_ms;
       ++name_attempts_[e.pid];
       ProcessInfo info;
       bool have = false;
@@ -911,6 +924,9 @@ class Runtime {
   int64_t last_app_ts_ = 0; /* app row to display name */
   std::map<uint32_t, ProcessInfo> apps_;
   std::map<uint32_t, int> name_attempts_;
+  /* When each unresolved pid was last tried, so the retry is throttled by time
+   * rather than given up on after a fixed number of tries. */
+  std::map<uint32_t, int64_t> name_attempted_ms_;
   std::map<int64_t, gx::LimitState> limit_states_;
   uint64_t persist_failures_ = 0;
   uint64_t name_lookups_ok_ = 0;

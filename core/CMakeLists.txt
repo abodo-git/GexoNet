@@ -119,6 +119,7 @@ add_executable(gx_tests
   tests/test_etw_decode.cpp
   tests/test_limits.cpp
   tests/test_pid_registry.cpp
+  tests/test_name_attempt.cpp
   tests/test_rate_window.cpp
   tests/test_speed_meter.cpp
   tests/test_widget_geometry.cpp
