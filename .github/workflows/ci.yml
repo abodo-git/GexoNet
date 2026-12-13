@@ -378,10 +378,6 @@ jobs:
           Write-Host "published counters: $live"
           $liveJson = $live | ConvertFrom-Json
 
-          New-ItemProperty -Path "HKCU:\Software\GexoNet" -Name "rectangle_visible" `
-            -Value 1 -PropertyType DWord -Force | Out-Null
-          Stop-Process -Name gexonet -Force -ErrorAction SilentlyContinue
-
           if ($second.rows -eq 0) {
             # Before blaming attribution, say which of the three it is: capture
             # inactive, a different database than the widget writes, or no
@@ -421,6 +417,15 @@ jobs:
           $named = [int]$second.named
           $unattributed = [int]$second.unattributed
           $counted = $named + $unattributed
+          Write-Host "window total: $counted bytes against a $got-byte payload, of which $unattributed carry no program"
+          # A transfer counted twice, once against curl.exe and once with no
+          # program at all, passes a gate that only looks at the named row. The
+          # whole window has to fit the transfer, because this is the only
+          # traffic the step caused.
+          if ($counted -gt [int]($got * 1.15)) {
+            Write-Host "::error::Counting suspect: $got bytes fetched by curl.exe, but the window holds $counted bytes, $named of them credited to curl.exe and $unattributed with no program. One transfer cannot be both, so something was counted twice."
+            exit 1
+          }
           # The verdict is about this transfer's own row, never about the whole
           # runner: an aggregate can be green because something else moved bytes.
           if ($named -lt [int]($got * 0.9)) {
@@ -436,7 +441,7 @@ jobs:
             Write-Host "::error::Not attributed: $got bytes fetched by curl.exe, $named credited to curl.exe by name. The aggregate is $counted, which cannot show that this transfer was counted, let alone counted once."
             exit 1
           }
-          if ($named -gt (2 * $got)) {
+          if ($named -gt [int]($got * 1.15)) {
             Write-Host "::error::Counting suspect: $got bytes fetched by curl.exe, $named credited to it, more than the transfer explains."
             exit 1
           }
@@ -451,6 +456,60 @@ jobs:
             exit 1
           }
           Write-Host "Proven, attributed: $got bytes fetched by curl.exe are credited to curl.exe by name ($named), and the row did not grow with no transfer in flight."
+
+          # A second transfer of the same size, and what the row does with it.
+          # One transfer cannot tell a record that counts it once from one that
+          # counts it twice: the doubled row still contains the payload. Two
+          # transfers can, because a doubling shows up as a row that grew by
+          # twice what was fetched.
+          $before2 = @{}
+          foreach ($n in $phys) {
+            $before2[$n] = [double](Get-NetAdapterStatistics -Name $n -ErrorAction SilentlyContinue).ReceivedBytes
+          }
+          & curl.exe -sS -f --limit-rate 300k -o $file "https://speed.cloudflare.com/__down?bytes=$payload"
+          $curl2 = $LASTEXITCODE
+          $finished2 = Get-Date
+          $got2 = 0
+          if (Test-Path $file) { $got2 = (Get-Item $file).Length }
+          $wire2 = @()
+          foreach ($n in $phys) {
+            $wire2 += ([double](Get-NetAdapterStatistics -Name $n -ErrorAction SilentlyContinue).ReceivedBytes - [double]$before2[$n])
+          }
+          if ($curl2 -ne 0 -or $got2 -lt $payload) {
+            Write-Host "::error::The second payload failed or came up short ($got2 of $payload, curl exit $curl2), so the duplicate check is not being judged."
+            exit 1
+          }
+          $minuteEnd2 = $finished2.AddSeconds(60 - $finished2.Second).AddSeconds(6)
+          $wait2 = [int]($minuteEnd2 - (Get-Date)).TotalSeconds
+          if ($wait2 -lt 0) { $wait2 = 0 }
+          Start-Sleep -Seconds $wait2
+          $lo2 = [int]((Get-Date $started).ToUniversalTime().Subtract([datetime]"1970-01-01").TotalSeconds) - 60
+          $hi2 = [int]((Get-Date $finished2).ToUniversalTime().Subtract([datetime]"1970-01-01").TotalSeconds) + 60
+          $third = & python -c $py $db "curl.exe" $lo2 $hi2 | ConvertFrom-Json
+          Start-Sleep -Seconds 6
+          $fourth = & python -c $py $db "curl.exe" $lo2 $hi2 | ConvertFrom-Json
+          $growth = [int]$fourth.named - $named
+          $growthAll = ([int]$fourth.named + [int]$fourth.unattributed) - $counted
+          $wire2min = if ($wire2.Count -gt 0) { ($wire2 | Measure-Object -Minimum).Minimum } else { 0 }
+          Write-Host "second transfer: fetched $got2, one adapter saw $wire2min; curl.exe's row grew by $growth, the whole window by $growthAll"
+          if ($growth -gt [int]($got2 * 1.15)) {
+            Write-Host "::error::Counted twice: a second $got2-byte transfer grew curl.exe's row by $growth. One transfer cannot add two transfers' worth of bytes to one program."
+            exit 1
+          }
+          if ($growthAll -gt [int]($got2 * 1.15)) {
+            Write-Host "::error::Counted twice: a second $got2-byte transfer grew the window by $growthAll, counting the same bytes more than once across rows."
+            exit 1
+          }
+          if ($growth -lt [int]($got2 * 0.85)) {
+            Write-Host "::error::Not counted: a second $got2-byte transfer grew curl.exe's row by only $growth."
+            exit 1
+          }
+          # The app has now measured both transfers; stop it before the
+          # reported wire comparison, which reads only what is already stored.
+          New-ItemProperty -Path "HKCU:\Software\GexoNet" -Name "rectangle_visible" `
+            -Value 1 -PropertyType DWord -Force | Out-Null
+          Stop-Process -Name gexonet -Force -ErrorAction SilentlyContinue
+
           # Reported, never enforced: does the record hold what crossed the wire,
           # or twice it? This is the question the green gate must not answer.
           # Like for like: the transfer's own row against one adapter's delta.
