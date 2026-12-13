@@ -25,6 +25,10 @@ bool queryProcess(uint32_t pid, ProcessInfo* out);
  * alive. Names are resolved separately, only for pids not seen before. */
 std::vector<uint32_t> ListProcessIds();
 
+/* The creation time of one process, which is its identity: a pid alone can be
+ * reused by another program. Cheap - no image path, no version resource. */
+bool ProcessCreateTime(uint32_t pid, uint64_t* out);
+
 }  // namespace gx
 
 #endif

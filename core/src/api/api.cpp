@@ -25,6 +25,7 @@
 
 #include "common/aggregator.h"
 #include "common/rate_window.h"
+#include "common/pid_registry.h"
 #include "common/transfer_sink.h"
 #include "store/db.h"
 #include "common/limits.h"
@@ -288,7 +289,7 @@ class Runtime {
                   "\"persist_failures\":%llu,\"unsaved_bytes\":%llu,"
                   "\"discarded_bytes\":%llu,"
                   "\"name_lookups_ok\":%llu,\"name_lookups_failed\":%llu,"
-                  "\"name_cache_hits\":%llu,\"name_cache_size\":%llu,"
+                  "\"name_cache_hits\":%llu,\"name_cache_size\":%llu,\"pid_reuses\":%llu,"
                   "\"unattributed_events\":%llu,\"unattributed_bytes\":%llu,"
                   "\"etw_ended\":%s,"
                   "\"last_app_name\":\"%s\",\"last_app_bps\":%.0f}",
@@ -307,6 +308,7 @@ class Runtime {
                   static_cast<unsigned long long>(name_lookups_failed_),
                   static_cast<unsigned long long>(name_cache_hits_),
                   static_cast<unsigned long long>(name_cache_.size()),
+                  static_cast<unsigned long long>(pid_reuses_),
                   static_cast<unsigned long long>(unattributed_events_),
                   static_cast<unsigned long long>(unattributed_bytes_),
                   stats.ended ? "true" : "false",
@@ -644,6 +646,27 @@ class Runtime {
   void onTransfer(int64_t ts_sec, const NetEvent& e) {
     std::lock_guard<std::mutex> lock(data_mutex_);
     /* A process can be gone before the first lookup, so retry while it sends. */
+    /* A pid is not an identity. Windows reuses them, so a known pid is checked
+     * against the creation time of the process that owns it now - at most once
+     * every two seconds, because the check costs an open - and a different
+     * creation time means a different program that must not inherit the old
+     * one's row. */
+    const auto known = apps_.find(e.pid);
+    if (known != apps_.end()) {
+      const int64_t now_s = ts_sec;
+      const auto checked = identity_checked_.find(e.pid);
+      if (checked == identity_checked_.end() || now_s - checked->second >= 2) {
+        identity_checked_[e.pid] = now_s;
+        uint64_t create_time = 0;
+        if (gx::ProcessCreateTime(e.pid, &create_time) && create_time != known->second.create_time) {
+          apps_.erase(known);
+          name_cache_.erase(e.pid);
+          pid_app_.erase(e.pid);
+          name_attempts_.erase(e.pid);
+          ++pid_reuses_;
+        }
+      }
+    }
     if (apps_.find(e.pid) == apps_.end() && name_attempts_[e.pid] < 8) {
       ++name_attempts_[e.pid];
       ProcessInfo info;
@@ -883,12 +906,14 @@ class Runtime {
   uint64_t persist_failures_ = 0;
   uint64_t name_lookups_ok_ = 0;
   uint64_t name_cache_hits_ = 0;
+  uint64_t pid_reuses_ = 0;
   uint64_t name_lookups_failed_ = 0;
   uint64_t unattributed_events_ = 0;
   uint64_t unattributed_bytes_ = 0;
   std::thread ticker_;
   std::thread name_poller_;
   std::map<uint32_t, gx::ProcessInfo> name_cache_;
+  std::map<uint32_t, int64_t> identity_checked_;
   GxEventCallback cb_ = nullptr;
   void* user_ = nullptr;
 };

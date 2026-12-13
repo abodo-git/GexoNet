@@ -61,6 +61,18 @@ void ReadVersionStrings(const std::wstring& path, std::string* description,
 
 }  // namespace
 
+bool ProcessCreateTime(uint32_t pid, uint64_t* out) {
+  if (!out) return false;
+  HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+  if (!h) return false;
+  FILETIME created = {}, exited = {}, kernel = {}, user = {};
+  const bool ok = GetProcessTimes(h, &created, &exited, &kernel, &user) != 0;
+  CloseHandle(h);
+  if (!ok) return false;
+  *out = (static_cast<uint64_t>(created.dwHighDateTime) << 32) | created.dwLowDateTime;
+  return true;
+}
+
 std::vector<uint32_t> ListProcessIds() {
   std::vector<uint32_t> pids;
   HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -126,6 +138,7 @@ bool queryProcess(uint32_t pid, ProcessInfo* out) {
 
 namespace gx {
 std::vector<uint32_t> ListProcessIds() { return std::vector<uint32_t>(); }
+bool ProcessCreateTime(uint32_t, uint64_t*) { return false; }
 
 bool queryProcess(uint32_t pid, ProcessInfo* out) {
   if (out) out->pid = pid;

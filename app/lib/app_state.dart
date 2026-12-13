@@ -141,6 +141,7 @@ class AppState extends ChangeNotifier {
           // packaging check can read them from the record it already opens.
           'name_cache_hits': snapshot.nameCacheHits,
           'name_lookups_failed': snapshot.nameLookupsFailed,
+          'pid_reuses': snapshot.pidReuses,
           'unattributed_events': snapshot.unattributedEvents,
           'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
           // The most recent program, not the day's biggest: the rectangle shows

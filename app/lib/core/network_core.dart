@@ -18,6 +18,7 @@ class LiveSnapshot {
     required this.lateBytes,
     this.nameCacheHits = 0,
     this.nameLookupsFailed = 0,
+    this.pidReuses = 0,
     this.unattributedEvents = 0,
     this.persistFailures = 0,
     this.unsavedBytes = 0,
@@ -46,6 +47,10 @@ class LiveSnapshot {
   /// diagnostics do, and so does the packaging check.
   final int nameCacheHits;
   final int nameLookupsFailed;
+
+  /// Pids whose owner changed under a cached identity: a different process
+  /// reused the pid, and its bytes had to go to its own row.
+  final int pidReuses;
   final int unattributedEvents;
 
   final int persistFailures;
@@ -99,6 +104,7 @@ class LiveSnapshot {
         lateBytes: _int(json['late_bytes']),
         nameCacheHits: _int(json['name_cache_hits']),
         nameLookupsFailed: _int(json['name_lookups_failed']),
+        pidReuses: _int(json['pid_reuses']),
         unattributedEvents: _int(json['unattributed_events']),
         persistFailures: _int(json['persist_failures']),
         unsavedBytes: _int(json['unsaved_bytes']),

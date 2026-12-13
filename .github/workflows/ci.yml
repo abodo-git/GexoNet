@@ -512,6 +512,39 @@ jobs:
           Write-Host "Note: a paired interface reports the same bytes on each adapter, so the smallest per-adapter delta is the one compared. Loopback traffic and anything a virtual adapter carries are not on these counters."
           exit 0
 
+      - name: How often Windows reuses a pid
+        shell: pwsh
+        run: |
+          # The window a recycled pid can hand one program's bytes to another.
+          # Spawns short-lived processes and reports how many pids came back and
+          # how soon, which is what decides whether the identity check matters.
+          $PSNativeCommandUseErrorActionPreference = $false
+          $spawns = 600
+          $seen = @{}
+          $reused = 0
+          $minGap = -1.0
+          $first = Get-Date
+          for ($i = 0; $i -lt $spawns; $i++) {
+            $p = Start-Process -FilePath "cmd.exe" -ArgumentList "/c","exit" -PassThru -WindowStyle Hidden
+            $id = $p.Id
+            $now = Get-Date
+            if ($seen.ContainsKey($id)) {
+              $reused++
+              $gap = ($now - $seen[$id]).TotalSeconds
+              if ($minGap -lt 0 -or $gap -lt $minGap) { $minGap = $gap }
+            }
+            $seen[$id] = $now
+            $p.WaitForExit()
+          }
+          $elapsed = ((Get-Date) - $first).TotalSeconds
+          Write-Host "spawned $spawns processes in $([math]::Round($elapsed,1)) s; distinct pids $($seen.Count); pids reused $reused"
+          if ($reused -gt 0) {
+            Write-Host "shortest gap before a pid came back: $([math]::Round($minGap,2)) s"
+          } else {
+            Write-Host "no pid came back within $spawns spawns, so the window is wider than this test"
+          }
+          exit 0
+
       - name: Build the installer
         run: |
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\gexonet.iss
