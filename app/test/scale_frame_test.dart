@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,7 +19,12 @@ Future<void> loadRealFonts() async {
 }
 
 void main() {
-  testWidgets('arabic at 225 percent, at the floor', (WidgetTester tester) async {
+  /* Compared where it was made: Skia rasterises text differently on Windows and
+   * Linux, which is enough to fail a pixel test and not enough to be a
+   * regression. The same reason the goldens in golden_test.dart carry this
+   * skip, and forgetting it here is what turned the Windows job red. */
+  testWidgets('arabic at 225 percent, at the floor',
+      skip: !Platform.isLinux, (WidgetTester tester) async {
     await loadRealFonts();
     const double scale = 2.25;
     tester.view.physicalSize = Size(windowFloorFor(scale).width, 900);
