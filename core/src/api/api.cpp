@@ -30,6 +30,7 @@
 #include "common/transfer_sink.h"
 #include "store/db.h"
 #include "common/limits.h"
+#include "common/local_day.h"
 #include "common/local_time.h"
 #include "win/etw_consumer.h"
 #include "win/desktop_settings.h"
@@ -534,7 +535,18 @@ class Runtime {
     const int64_t to = JsonInt(params, "to", nowSeconds());
     const int64_t granularity = JsonInt(params, "granularity", 3600);
     std::vector<MinuteRow> rows;
-    if (!db_.appSeries(static_cast<uint32_t>(app_id), from, to, granularity, &rows, error)) {
+    if (granularity >= 86400) {
+      /* Days are local calendar days, not 86400-second blocks: a single offset
+       * applied to a week puts one boundary an hour out, and the chart then
+       * prints the same weekday twice. Read the hours and fold them into the
+       * days the user actually has. */
+      std::vector<MinuteRow> hours;
+      if (!db_.appSeries(static_cast<uint32_t>(app_id), from, to, 3600, &hours, error)) {
+        return std::string();
+      }
+      rows = gx::FoldIntoLocalDays(hours, gx::LocalDaysCovering(from, to));
+    } else if (!db_.appSeries(static_cast<uint32_t>(app_id), from, to, granularity, &rows,
+                              error)) {
       return std::string();
     }
     std::string out = "{\"points\":[";

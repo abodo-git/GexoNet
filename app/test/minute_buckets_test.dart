@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/chart/minute_buckets.dart';
 
 void main() {
+  _dayBucketTests();
   test('the peak is divided by the bucket size the data came in', () {
     // One column holding a whole minute of traffic: 1 MB in 60 seconds is
     // 133 kbit/s. Divided by five seconds it read as 1.6 Mbit/s, twelve times
@@ -69,5 +70,39 @@ void main() {
     expect(ticks.first, 0);
     expect(ticks.last, greaterThanOrEqualTo(98.9));
     expect(ticks, <double>[0, 40, 80, 120]);
+  });
+}
+
+/* A local day is not always 86400 seconds. When the caller hands over the real
+ * day starts, a row for the day after a daylight-saving change lands in that
+ * day rather than in the previous column, which is what put two "Thu" labels on
+ * the seven-day chart. */
+void _dayBucketTests() {
+  test('day buckets come from the caller, not from adding 86400', () {
+    // 26 Oct to 1 Nov 2026, with one 25-hour day in the middle.
+    final List<int> starts = <int>[
+      1792000000,
+      1792086400,
+      1792172800,
+      1792259200,
+      1792349200, // 25 hours after the day before
+      1792435600,
+      1792522000,
+    ];
+    final Map<String, dynamic> reply = <String, dynamic>{
+      'points': <Map<String, dynamic>>[
+        for (int i = 0; i < starts.length; ++i)
+          <String, dynamic>{'ts': starts[i], 'dir': 0, 'bytes': (i + 1) * 100},
+      ],
+    };
+    final List<TrafficBucket> buckets = bucketsFromRows(reply,
+        startSecond: starts.first, bucketSeconds: 86400, count: 7, starts: starts);
+    expect(buckets.length, 7);
+    for (int i = 0; i < 7; ++i) {
+      expect(buckets[i].startSecond, starts[i],
+          reason: 'bucket $i must start when its day starts');
+      expect(buckets[i].down, (i + 1) * 100,
+          reason: 'bucket $i must hold its own day, not the day before');
+    }
   });
 }

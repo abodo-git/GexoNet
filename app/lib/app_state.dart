@@ -359,9 +359,15 @@ class AppState extends ChangeNotifier {
        * or 25 hours long, and subtracting seconds put the week's first bucket
        * an hour off twice a year. */
       final int weekStart = startOfDaysAgoSeconds(today, 6);
+      /* The seven local day starts, in order. A day is not always 86400
+       * seconds, so the chart cannot work them out by adding up. */
+      final List<int> weekStarts = <int>[
+        for (int i = 6; i >= 0; --i) startOfDaysAgoSeconds(today, i),
+      ];
       final Map<String, dynamic> daily = await core.query('history.series',
           <String, Object?>{'from': weekStart, 'to': now + 60, 'granularity': 86400});
-      last7Days = bucketsFromRows(daily, startSecond: weekStart, bucketSeconds: 86400, count: 7);
+      last7Days = bucketsFromRows(daily,
+          startSecond: weekStart, bucketSeconds: 86400, count: 7, starts: weekStarts);
 
       final Map<String, dynamic> yesterday = await core.query('history.top_apps',
           <String, Object?>{

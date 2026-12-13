@@ -154,6 +154,7 @@ List<TrafficBucket> bucketsFromRows(
   required int startSecond,
   required int bucketSeconds,
   required int count,
+  List<int>? starts,
 }) {
   final List<int> down = List<int>.filled(count, 0);
   final List<int> up = List<int>.filled(count, 0);
@@ -163,7 +164,11 @@ List<TrafficBucket> bucketsFromRows(
     final int ts = (point['ts'] as num?)?.toInt() ?? 0;
     final int dir = (point['dir'] as num?)?.toInt() ?? 0;
     final int bytes = (point['bytes'] as num?)?.toInt() ?? 0;
-    final int index = (ts - startSecond) ~/ bucketSeconds;
+    /* When the caller knows the real bucket starts, use them: a local day is
+     * not always 86400 seconds, and dividing by a fixed width puts the row for
+     * the day after a change in the wrong column and labels it with the day
+     * before. */
+    final int index = starts != null ? starts.indexOf(ts) : (ts - startSecond) ~/ bucketSeconds;
     if (index < 0 || index >= count) continue;
     if (dir == 1) {
       up[index] += bytes;
@@ -174,7 +179,7 @@ List<TrafficBucket> bucketsFromRows(
   return List<TrafficBucket>.generate(
     count,
     (int i) => TrafficBucket(
-      startSecond: startSecond + i * bucketSeconds,
+      startSecond: starts != null && i < starts.length ? starts[i] : startSecond + i * bucketSeconds,
       down: down[i],
       up: up[i],
     ),

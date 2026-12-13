@@ -175,7 +175,17 @@ class FakeCore implements NetworkCore {
         final Map<int, int> buckets = <int, int>{};
         for (int ts = (from ~/ step) * step; ts < to; ts += step) {
           if (ts < from) continue;
-          final int bucket = (ts ~/ granularity) * granularity;
+          /* A day bucket is a local calendar day, the same rule the core uses:
+           * bucketing by 86400-second blocks puts a boundary an hour out on the
+           * two days a year the offset moves, and the chart then prints the same
+           * weekday twice. */
+          final int bucket;
+          if (granularity >= 86400) {
+            final DateTime at = DateTime.fromMillisecondsSinceEpoch(ts * 1000);
+            bucket = DateTime(at.year, at.month, at.day).millisecondsSinceEpoch ~/ 1000;
+          } else {
+            bucket = (ts ~/ granularity) * granularity;
+          }
           final int bytes = step == 3600 ? _hourBytes(ts) : _hourBytes(ts) ~/ 60;
           buckets[bucket] = (buckets[bucket] ?? 0) + bytes;
         }

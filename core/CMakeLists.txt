@@ -10,6 +10,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(gx_logic STATIC
   src/common/aggregator.cpp
   src/common/etw_decode.cpp
+  src/common/local_day.cpp
   src/common/limits.cpp
   src/common/pid_registry.cpp
   src/common/rate_window.cpp
@@ -121,6 +122,7 @@ add_executable(gx_tests
   tests/test_pid_registry.cpp
   tests/test_name_attempt.cpp
   tests/test_local_time.cpp
+  tests/test_local_day.cpp
   tests/test_rate_window.cpp
   tests/test_speed_meter.cpp
   tests/test_widget_geometry.cpp
