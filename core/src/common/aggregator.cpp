@@ -13,11 +13,19 @@ int64_t Aggregator::floorMinute(int64_t ts) const {
 }
 
 void Aggregator::add(int64_t ts_sec, uint32_t app_id, Direction dir, uint64_t bytes) {
-  const int64_t m = floorMinute(ts_sec);
+  int64_t m = floorMinute(ts_sec);
   if (m < drained_before_) {
+    /* An event for a minute that is already stored. Two things land here: an
+     * event that arrived a moment too late, and every event after the clock
+     * moved backwards, which is a daylight-saving change or a manual one. The
+     * minute cannot be reopened without storing those bytes twice, so they go
+     * into the oldest minute that is still open. The bytes are real and the
+     * total stays right; only the minute they are filed under is the nearest
+     * one still available. They are still counted as late, so the record says
+     * the clock moved rather than pretending the traffic arrived on time. */
     ++late_events_;
     late_bytes_ += bytes;
-    return;
+    m = drained_before_;
   }
   Key k{m, app_id, dir};
   auto it = rows_.find(k);

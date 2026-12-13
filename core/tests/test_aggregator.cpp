@@ -66,7 +66,12 @@ TEST(aggregator_drains_only_closed_minutes) {
   CHECK_EQ(a.bytesIn(1, Direction::Down, minute + 61), static_cast<uint64_t>(200));
 }
 
-TEST(aggregator_counts_late_events_instead_of_misfiling_them) {
+/* A late event is counted as late and is not misfiled into the closed minute;
+ * it is filed into the oldest minute still open, so its bytes are not lost.
+ * It used to be dropped: three late events on a runner run held 3,708 bytes
+ * that never reached the record, and a clock moving back an hour would have
+ * lost the whole hour. */
+TEST(aggregator_counts_late_events_and_keeps_their_bytes) {
   Aggregator a(60);
   const int64_t minute = 1765450000 - (1765450000 % 60);
   a.add(minute + 10, 1, Direction::Down, 100);
@@ -75,7 +80,83 @@ TEST(aggregator_counts_late_events_instead_of_misfiling_them) {
 
   CHECK_EQ(a.lateEvents(), static_cast<uint64_t>(1));
   CHECK_EQ(a.lateBytes(), static_cast<uint64_t>(999));
-  CHECK_EQ(a.bytesIn(1, Direction::Down, minute + 60), static_cast<uint64_t>(0));
+  /* Not in the closed minute, which is already stored... */
+  CHECK_EQ(a.bytesIn(1, Direction::Down, minute), static_cast<uint64_t>(0));
+  /* ...but in the oldest one still open, so the total keeps them. */
+  CHECK_EQ(a.bytesIn(1, Direction::Down, minute + 60), static_cast<uint64_t>(999));
+}
+
+/* A late event cannot reopen a minute that is already stored, but its bytes
+ * must not vanish either: the total a person reads has to include them. */
+TEST(aggregator_files_a_late_event_into_the_oldest_open_minute) {
+  Aggregator a(60);
+  const int64_t minute = 1765450000 - (1765450000 % 60);
+  a.add(minute + 10, 1, Direction::Down, 100);
+  const auto first = a.drainClosed(minute + 60);
+  CHECK_EQ(first.size(), static_cast<size_t>(1));
+
+  a.add(minute + 20, 1, Direction::Down, 999); /* arrived after the minute closed */
+  CHECK_EQ(a.lateEvents(), static_cast<uint64_t>(1));
+  CHECK_EQ(a.lateBytes(), static_cast<uint64_t>(999));
+  CHECK_EQ(a.bytesIn(1, Direction::Down, minute + 60), static_cast<uint64_t>(999));
+
+  /* Stored once: the minute that was already written is not written again. */
+  const auto second = a.drainClosed(minute + 120);
+  uint64_t stored = 0;
+  for (const MinuteRow& r : second) stored += r.bytes;
+  CHECK_EQ(stored, static_cast<uint64_t>(999));
+}
+
+/* DST ends, or someone sets the clock back an hour: the wall clock repeats and
+ * every event looks late. The record must not lose that hour. */
+TEST(aggregator_keeps_an_hour_of_traffic_when_the_clock_goes_back) {
+  Aggregator a(60);
+  const int64_t minute = 1765450000 - (1765450000 % 60);
+  a.add(minute, 3, Direction::Down, 500);
+  a.drainClosed(minute + 60);
+
+  const int64_t an_hour_back = minute - 3600;
+  for (int i = 0; i < 60; ++i) {
+    a.add(an_hour_back + i * 60 + 5, 3, Direction::Down, 100);
+  }
+  CHECK_EQ(a.lateBytes(), static_cast<uint64_t>(6000));
+
+  /* The hour is held in memory against the open minute and reaches the record
+   * on the next flush instead of being dropped. */
+  const auto rows = a.drainClosed(minute + 120);
+  uint64_t stored = 0;
+  for (const MinuteRow& r : rows) stored += r.bytes;
+  CHECK_EQ(stored, static_cast<uint64_t>(6000));
+}
+
+/* The machine sleeps at 23:00 and wakes at 07:00. Nothing crossed the wire in
+ * between, so nothing is invented for those hours: the minute that was open
+ * before sleep is flushed once, the gap holds no rows, and the first event
+ * after waking lands in its own minute rather than in the last one before the
+ * gap. */
+TEST(aggregator_a_sleep_leaves_no_rows_in_the_gap) {
+  Aggregator a(60);
+  const int64_t at_2300 = 1765450000 - (1765450000 % 60);
+  a.add(at_2300 + 10, 5, Direction::Down, 700);
+  a.add(at_2300 + 50, 5, Direction::Down, 300);
+
+  const int64_t at_0700 = at_2300 + 8 * 3600;
+  const auto closed = a.drainClosed(at_0700 + 30);
+  CHECK_EQ(closed.size(), static_cast<size_t>(1));
+  if (!closed.empty()) {
+    CHECK_EQ(closed[0].ts_minute, at_2300);
+    CHECK_EQ(closed[0].bytes, static_cast<uint64_t>(1000));
+  }
+  CHECK_EQ(a.liveRowCount(), static_cast<size_t>(0));
+
+  a.add(at_0700 + 40, 5, Direction::Down, 42);
+  const auto after = a.drainClosed(at_0700 + 120);
+  CHECK_EQ(after.size(), static_cast<size_t>(1));
+  if (!after.empty()) {
+    CHECK_EQ(after[0].ts_minute, at_0700);
+    CHECK_EQ(after[0].bytes, static_cast<uint64_t>(42));
+  }
+  CHECK_EQ(a.lateBytes(), static_cast<uint64_t>(0));
 }
 
 TEST(aggregator_handles_out_of_order_within_a_minute) {

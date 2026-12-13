@@ -98,3 +98,34 @@ TEST(limits_a_warning_percentage_of_zero_means_no_warning) {
   CHECK(LimitEvaluator::evaluate(r, 990, &state, kDec11Noon) == LimitVerdict::Ok);
   CHECK(LimitEvaluator::evaluate(r, 1000, &state, kDec11Noon) == LimitVerdict::Reached);
 }
+
+/* A daily budget that fired today has to fire again tomorrow. The state carries
+ * the period it belongs to, so crossing local midnight resets it; a state that
+ * only remembered "already fired" would stay quiet for ever. */
+TEST(limits_warn_fires_again_the_next_day) {
+  LimitRule r = Rule(1000, LimitPeriod::Day);
+  LimitState state;
+
+  /* 23:50 local, at the budget. */
+  const int64_t late_today = kDec11Noon + 11 * 3600 + 50 * 60;
+  CHECK(LimitEvaluator::evaluate(r, 900, &state, late_today) == LimitVerdict::Warn);
+  /* Same minute again: it does not fire twice. */
+  CHECK(LimitEvaluator::evaluate(r, 950, &state, late_today + 30) == LimitVerdict::Ok);
+
+  /* Ten minutes later, the next day, at the budget again. */
+  const int64_t just_past_midnight = late_today + 20 * 60;
+  CHECK(LimitEvaluator::evaluate(r, 900, &state, just_past_midnight) == LimitVerdict::Warn);
+}
+
+/* And a clock that goes backwards over the boundary must not leave the state
+ * pointing at tomorrow, or the budget would stay quiet until the next day. */
+TEST(limits_warn_survives_a_clock_that_goes_back_over_midnight) {
+  LimitRule r = Rule(1000, LimitPeriod::Day);
+  LimitState state;
+  const int64_t just_past_midnight = kDec11Noon + 12 * 3600 + 60;
+  CHECK(LimitEvaluator::evaluate(r, 900, &state, just_past_midnight) == LimitVerdict::Warn);
+  /* The clock is set back to the previous evening: the earlier period has its
+   * own state, and firing again there is right. */
+  const int64_t back_to_last_evening = just_past_midnight - 2 * 3600;
+  CHECK(LimitEvaluator::evaluate(r, 900, &state, back_to_last_evening) == LimitVerdict::Warn);
+}

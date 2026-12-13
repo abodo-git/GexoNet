@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'chart/minute_buckets.dart';
 import 'core/models.dart';
 import 'core/network_core.dart';
+import 'format/calendar.dart';
 
 /// Everything the screens read, refreshed from the core.
 class AppState extends ChangeNotifier {
@@ -353,15 +354,21 @@ class AppState extends ChangeNotifier {
         );
       }).toList(growable: false);
 
-      final DateTime midnight = DateTime(today.year, today.month, today.day);
-      final int dayStartSeconds = midnight.millisecondsSinceEpoch ~/ 1000;
-      final int weekStart = dayStartSeconds - 6 * 86400;
+      final int dayStartSeconds = startOfDaySeconds(today);
+      /* Calendar days, not 6 x 86400: a day with a daylight-saving change is 23
+       * or 25 hours long, and subtracting seconds put the week's first bucket
+       * an hour off twice a year. */
+      final int weekStart = startOfDaysAgoSeconds(today, 6);
       final Map<String, dynamic> daily = await core.query('history.series',
           <String, Object?>{'from': weekStart, 'to': now + 60, 'granularity': 86400});
       last7Days = bucketsFromRows(daily, startSecond: weekStart, bucketSeconds: 86400, count: 7);
 
       final Map<String, dynamic> yesterday = await core.query('history.top_apps',
-          <String, Object?>{'from': dayStartSeconds - 86400, 'to': dayStartSeconds, 'limit': 100});
+          <String, Object?>{
+            'from': startOfDaysAgoSeconds(today, 1),
+            'to': dayStartSeconds,
+            'limit': 100
+          });
       final List<dynamic> yesterdayRows =
           (yesterday['apps'] as List<dynamic>?) ?? <dynamic>[];
       yesterdayApps = yesterdayRows
