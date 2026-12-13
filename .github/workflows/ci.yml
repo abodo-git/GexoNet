@@ -302,6 +302,9 @@ jobs:
           $started = Get-Date
           & curl.exe -sS -f -o $file "https://speed.cloudflare.com/__down?bytes=$payload"
           $curlCode = $LASTEXITCODE
+          # Completion, not start: a transfer that spans a minute boundary is
+          # only fully written once the minute holding its END has closed.
+          $finished = Get-Date
           $got = 0
           if (Test-Path $file) { $got = (Get-Item $file).Length }
           Write-Host "curl exit $curlCode, downloaded $got of $payload bytes"
@@ -318,14 +321,16 @@ jobs:
           # The minute holding the transfer reaches the record only when the clock
           # passes the next minute boundary and the five-second flush writes it.
           # Wait for that, bounded, instead of guessing a duration.
-          $minuteEnd = $started.AddSeconds(60 - $started.Second).AddSeconds(6)
+          $minuteEnd = $finished.AddSeconds(60 - $finished.Second).AddSeconds(6)
           $wait = [int]($minuteEnd - (Get-Date)).TotalSeconds
           if ($wait -lt 0) { $wait = 0 }
-          Write-Host "waiting $wait s for the minute holding the transfer to close and flush"
+          Write-Host "curl ran $($started.ToString('HH:mm:ss')) to $($finished.ToString('HH:mm:ss')); waiting $wait s for the last minute it touched to close and flush"
           Start-Sleep -Seconds $wait
 
           $lo = [int]((Get-Date $started).ToUniversalTime().Subtract([datetime]"1970-01-01").TotalSeconds) - 60
-          $hi = [int]((Get-Date).ToUniversalTime().Subtract([datetime]"1970-01-01").TotalSeconds) + 60
+          # The window covers the whole transfer: a minute before it started to a
+          # minute after it finished, so both boundary minutes are inside it.
+          $hi = [int]((Get-Date $finished).ToUniversalTime().Subtract([datetime]"1970-01-01").TotalSeconds) + 60
 
           # Two reads a few seconds apart: a row that is still changing has not
           # finished flushing, and calling that a mismatch would be wrong.
