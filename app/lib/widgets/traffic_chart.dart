@@ -117,13 +117,24 @@ class TrafficChart extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
+                  /* Each tick takes an equal share of the axis and shrinks to
+                   * fit it. Seven day names in Arabic at Windows' larger text
+                   * sizes are wider than the chart: they used to run off its
+                   * edge, and the row overflowed by up to 511 pixels. */
                   for (final String label in tickLabels)
                     if (label.isNotEmpty)
-                      Text(label,
-                          style: const TextStyle(
-                              color: GexoColors.secondaryText, fontSize: 10))
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.center,
+                          child: Text(label,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                  color: GexoColors.secondaryText, fontSize: 10)),
+                        ),
+                      )
                     else
-                      const SizedBox.shrink(),
+                      const Expanded(child: SizedBox.shrink()),
                 ],
               ),
             ),

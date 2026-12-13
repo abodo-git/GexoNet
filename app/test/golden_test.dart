@@ -192,7 +192,9 @@ void main() {
 
   testWidgets('golden rectangle', skip: !Platform.isLinux, (WidgetTester tester) async {
     await loadRealFonts();
-    tester.view.physicalSize = const Size(360, 150);
+    // The size the rectangle opens at, so this picture is the thing a person
+    // sees rather than a fixture size nobody ever has.
+    tester.view.physicalSize = const Size(320, 190);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     // The fake's minute series is derived from its clock, so the clock is
@@ -219,6 +221,34 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 200));
     await expectLater(find.byType(WidgetCard), matchesGoldenFile('goldens/rectangle.png'));
+  });
+
+  testWidgets('golden rectangle at its minimum size', skip: !Platform.isLinux,
+      (WidgetTester tester) async {
+    await loadRealFonts();
+    // The smallest the window can be dragged to: 180 by 100, where the compact
+    // layout is the one that has to hold.
+    tester.view.physicalSize = const Size(180, 100);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final FakeCore core =
+        FakeCore(nowSeconds: DateTime(2026, 12, 11, 14, 30).millisecondsSinceEpoch ~/ 1000);
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 42500000,
+      'up_bps': 3100000,
+      'top_app_bps': 18400000,
+      'events': 1200,
+      'bytes': 3000000000,
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
+      'top_name': 'chrome.exe',
+    });
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: WidgetCard(core: core, clock: () => DateTime(2026, 12, 11, 14, 30)),
+    ));
+    await tester.pump(const Duration(milliseconds: 200));
+    await expectLater(find.byType(WidgetCard), matchesGoldenFile('goldens/rectangle_min.png'));
   });
 
   testWidgets('golden rectangle settings', skip: !Platform.isLinux,

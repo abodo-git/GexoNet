@@ -211,7 +211,14 @@ class _WidgetCardState extends State<WidgetCard> {
                 ),
               ),
             Expanded(
-              child: TrafficCard(
+              /* The card has had a compact layout since it was written and
+               * nothing ever asked for it, so a rectangle dragged to its
+               * smallest size drew the full layout and overflowed: 14 pixels at
+               * 100 percent text and 16 at 175. Compact is chosen by the room
+               * the window actually has, not by a constant. */
+              child: LayoutBuilder(builder: (BuildContext context, BoxConstraints constraints) {
+                final bool tight = constraints.maxWidth < 260 || constraints.maxHeight < 170;
+                return TrafficCard(
           buckets: _buckets,
           totalLabel: l10n?.today ?? '',
           peakLabel: l10n?.peak ?? '',
@@ -221,7 +228,7 @@ class _WidgetCardState extends State<WidgetCard> {
           snapshot: _snapshot,
           topProgramName: _topName,
           rtl: rtl,
-          compact: false,
+          compact: tight,
           // Five seconds: the dashboard publishes every second, so anything
           // older means it stopped, and the numbers are then history.
           stale: _publishedAt == null ||
@@ -230,7 +237,8 @@ class _WidgetCardState extends State<WidgetCard> {
           onShowAll: _openDashboard,
           closeLabel: l10n?.hideRectangle ?? '',
           onClose: _hideRectangle,
-              ),
+                );
+              }),
             ),
           ],
         ),

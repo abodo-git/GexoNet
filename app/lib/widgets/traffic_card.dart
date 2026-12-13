@@ -93,18 +93,25 @@ class TrafficCard extends StatelessWidget {
         ),
         padding: EdgeInsets.all(compact ? 8 : 12),
         child: LayoutBuilder(builder: (BuildContext context, BoxConstraints constraints) {
-          // The rectangle is user-resizable, so the chart takes whatever height
-          // is left instead of forcing the card past its own bounds.
-          final double chrome = (compact ? 8 : 12) * 2 +
-              (compact ? 30 : 40) +
-              (compact ? 20 : 24) +
-              (compact ? 18 : 26);
-          final double chartHeight = constraints.hasBoundedHeight
-              ? (constraints.maxHeight - chrome).clamp(16.0, 240.0)
-              : (compact ? 44 : 64);
+          /* The rectangle is user-resizable, so the chart takes whatever height
+           * is left rather than a height estimated from the rows above it. The
+           * old estimate was a fixed number of pixels for three lines of type,
+           * which stopped being true the moment Windows' text size grew: at 225
+           * percent the card was taller than the window it was drawn in. The
+           * chart is the flexible part and the rows keep their natural height. */
+          final bool bounded = constraints.hasBoundedHeight;
+          final double fixedChartHeight = compact ? 44 : 64;
+          final double textScale = MediaQuery.textScalerOf(context).scale(1.0);
+          /* The program line is the one row the card can do without. At the
+           * smallest size the rectangle allows, with Windows' largest text, the
+           * three rows need more height than the window has; dropping this one
+           * leaves the figures and the chart, which are the reason it is on
+           * screen at all. */
+          final bool roomForProgram =
+              !bounded || constraints.maxHeight >= (compact ? 86.0 : 104.0) * textScale;
           return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
+          mainAxisSize: bounded ? MainAxisSize.max : MainAxisSize.min,
           children: <Widget>[
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -188,17 +195,26 @@ class TrafficCard extends StatelessWidget {
               ],
             ),
             SizedBox(height: compact ? 6 : 10),
-            SizedBox(
-              height: chartHeight,
-              child: CustomPaint(
-                painter: TrafficColumnPainter(buckets: ordered, maxTotal: peak),
-                size: Size.infinite,
+            if (bounded)
+              Expanded(
+                child: CustomPaint(
+                  painter: TrafficColumnPainter(buckets: ordered, maxTotal: peak),
+                  size: Size.infinite,
+                ),
+              )
+            else
+              SizedBox(
+                height: fixedChartHeight,
+                child: CustomPaint(
+                  painter: TrafficColumnPainter(buckets: ordered, maxTotal: peak),
+                  size: Size.infinite,
+                ),
               ),
-            ),
-            SizedBox(height: compact ? 6 : 8),
+            if (roomForProgram) SizedBox(height: compact ? 6 : 8),
             // One program, not a list: the last one to use the connection, what
             // it is doing, and a way into the window. A list of programs inside
             // the rectangle needs a scrollbar and the card has no room for one.
+            if (roomForProgram)
             InkWell(
               onTap: onShowAll,
               child: Row(
@@ -227,11 +243,16 @@ class TrafficCard extends StatelessWidget {
                   ),
                   if (showAllLabel.isNotEmpty) ...<Widget>[
                     const SizedBox(width: 8),
-                    Text(
-                      showAllLabel,
-                      style: TextStyle(
-                        color: GexoColors.down,
-                        fontSize: compact ? 10 : 11,
+                    /* Flexible, because this label is a whole phrase and at
+                     * 225 percent it was wider than the line it sits on. */
+                    Flexible(
+                      child: Text(
+                        showAllLabel,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: GexoColors.down,
+                          fontSize: compact ? 10 : 11,
+                        ),
                       ),
                     ),
                   ],

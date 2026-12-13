@@ -204,7 +204,13 @@ class DashboardScreen extends StatelessWidget {
         const SizedBox(width: 4),
         Text(value.unit, style: TextStyle(color: colour, fontSize: 12)),
         const SizedBox(width: 6),
-        Text(label, style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
+        /* The word under the figure is the only part of this row that can give:
+         * it wraps onto a second line instead of pushing the row past the edge
+         * of a narrow window at a large text size. */
+        Flexible(
+          child: Text(label,
+              style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
+        ),
       ],
     );
   }

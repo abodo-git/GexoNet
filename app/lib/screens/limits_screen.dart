@@ -32,10 +32,15 @@ class LimitsScreen extends StatelessWidget {
                       ?.copyWith(color: GexoColors.primaryText)),
             ),
             const SizedBox(width: 12),
-            FilledButton.icon(
-              onPressed: () => _addDialog(context),
-              icon: const Icon(Icons.add, size: 18),
-              label: Text(l10n.addLimit),
+            /* The button takes what is left rather than its natural width: at
+             * 225 percent its label alone is wider than a narrow window, and
+             * the header row overflowed by 48 pixels. */
+            Flexible(
+              child: FilledButton.icon(
+                onPressed: () => _addDialog(context),
+                icon: const Icon(Icons.add, size: 18),
+                label: Text(l10n.addLimit),
+              ),
             ),
           ],
         ),
