@@ -198,8 +198,11 @@ int RunVisibility(DWORD root, const std::string& exe, std::string* out) {
    * moves on every tick whether or not anything used the network. Byte growth
    * is reported beside it, but requiring it made this check depend on ambient
    * traffic, and a quiet runner then failed a healthy build. */
-  const long long ts_before = NumberAfterWord(live_before, "ts");
-  const long long ts_after = NumberAfterWord(live_after, "ts");
+  /* The escaped key, not the bare letters: "ts" also matches the tail of
+   * "events", and reading that gave a per-second event count instead of the
+   * publish time. */
+  const long long ts_before = NumberAfterWord(live_before, "ts\\\":");
+  const long long ts_after = NumberAfterWord(live_after, "ts\\\":");
   const bool publisher_alive = ts_after > ts_before && ts_before > 0;
 
   /* What the Settings switch sends, twice. */
