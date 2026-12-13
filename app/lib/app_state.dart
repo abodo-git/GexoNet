@@ -398,13 +398,24 @@ class AppState extends ChangeNotifier {
        * adapter counted that no program claimed, and a headline that disagrees
        * with the chart underneath it is a screen nobody can trust. */
       yesterdayBytes = last7Days.length >= 2 ? last7Days[last7Days.length - 2].total : 0;
-      /* Today's own bucket, split by direction. Same series as yesterday, so a
-       * total on the strip and a column on the History chart are the same
-       * number seen twice. */
-      final TrafficBucket todayBucket =
-          last7Days.isEmpty ? const TrafficBucket(startSecond: 0, down: 0, up: 0) : last7Days.last;
-      todayDownBytes = todayBucket.down;
-      todayUpBytes = todayBucket.up;
+      /* Today's own totals, read from a window that starts at local midnight.
+       *
+       * They used to be the last bucket of the seven-day series, which is only
+       * today when today has traffic in it: on a day with nothing measured yet
+       * the series ends yesterday, and the strip then reported yesterday's
+       * total as today's. Asking for today explicitly makes an empty day a
+       * zero rather than the day before it. */
+      final Map<String, dynamic> todaySeries = await core.query('history.series',
+          <String, Object?>{'from': dayStartSeconds, 'to': now + 60, 'granularity': 86400});
+      final List<TrafficBucket> todayBuckets = bucketsFromRows(
+        todaySeries,
+        startSecond: dayStartSeconds,
+        bucketSeconds: 86400,
+        count: 1,
+        starts: <int>[dayStartSeconds],
+      );
+      todayDownBytes = todayBuckets.isEmpty ? 0 : todayBuckets.first.down;
+      todayUpBytes = todayBuckets.isEmpty ? 0 : todayBuckets.first.up;
       yesterdayStartSecond = last7Days.length >= 2
           ? last7Days[last7Days.length - 2].startSecond
           : dayStartSeconds;

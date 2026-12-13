@@ -54,3 +54,6 @@ void main() {
     expect(args['height'], 440);
   });
 }
+
+// A second group of assertions about today's totals, kept here so the file
+// named for the day boundary is the one that holds them.

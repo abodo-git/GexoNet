@@ -38,7 +38,10 @@ class WidgetApp extends StatelessWidget {
 /// The window and column width the rectangle draws, in one place: the query,
 /// the bucketizer and the peak's divisor all read it, so a change to one cannot
 /// leave the others describing different data.
-const ChartSpec cardSpec = ChartSpec(window: Duration(minutes: 30), bucket: Duration(minutes: 1));
+const ChartSpec cardSpec = ChartSpec(
+  window: Duration(minutes: 30),
+  bucket: Duration(minutes: 1),
+);
 
 class WidgetCard extends StatefulWidget {
   const WidgetCard({super.key, required this.core, this.clock});
@@ -57,16 +60,19 @@ class WidgetCard extends StatefulWidget {
 class _WidgetCardState extends State<WidgetCard> {
   LiveSnapshot _snapshot = LiveSnapshot.empty;
   List<TrafficBucket> _buckets = const <TrafficBucket>[];
+
   /// When the figures on screen were published by the dashboard. Older than a
   /// few seconds and they are history, not the current speed.
   DateTime? _publishedAt;
   String _locale = 'en';
+
   /// A budget that fired while he was looking at the rectangle has to say so
   /// here: the dashboard is usually closed, and an alert nobody sees did not
   /// happen.
   String _alertKind = '';
   DateTime? _alertUntil;
   int _lastEventId = 0;
+
   /// Today's totals by direction, as last published.
   int _todayDownBytes = 0;
   int _todayUpBytes = 0;
@@ -85,20 +91,24 @@ class _WidgetCardState extends State<WidgetCard> {
     super.dispose();
   }
 
-
   Future<void> _read() async {
     try {
-      final Map<String, dynamic> live =
-          await widget.core.query('settings.get', <String, Object?>{'key': 'live'});
+      final Map<String, dynamic> live = await widget.core.query(
+        'settings.get',
+        <String, Object?>{'key': 'live'},
+      );
       final Object? raw = live['value'];
-      final Map<String, dynamic> locale =
-          await widget.core.query('settings.get', <String, Object?>{'key': 'locale'});
+      final Map<String, dynamic> locale = await widget.core.query(
+        'settings.get',
+        <String, Object?>{'key': 'locale'},
+      );
       final List<TrafficBucket> buckets = await _readBuckets();
       final Map<String, dynamic> events = await widget.core.query(
         'limits.events',
         <String, Object?>{'limit': 1},
       );
-      final List<dynamic> rows = (events['events'] as List<dynamic>?) ?? <dynamic>[];
+      final List<dynamic> rows =
+          (events['events'] as List<dynamic>?) ?? <dynamic>[];
       if (rows.isNotEmpty) {
         final Map<String, dynamic> newest = rows.first as Map<String, dynamic>;
         final int id = (newest['id'] as num?)?.toInt() ?? 0;
@@ -144,10 +154,12 @@ class _WidgetCardState extends State<WidgetCard> {
             // The one program the strip names, and what it is doing. Published
             // under its own name; top_name is the same program for the reader
             // that only knows that field.
-            lastAppName: (values['last_app_name'] as String?) ??
+            lastAppName:
+                (values['last_app_name'] as String?) ??
                 (values['top_name'] as String?) ??
                 '',
-            lastAppBps: (values['last_app_bps'] as num?)?.toDouble() ??
+            lastAppBps:
+                (values['last_app_bps'] as num?)?.toDouble() ??
                 (values['top_app_bps'] as num?)?.toDouble() ??
                 0,
           );
@@ -167,7 +179,8 @@ class _WidgetCardState extends State<WidgetCard> {
   /// reason it is not just two numbers.
   Future<List<TrafficBucket>> _readBuckets() async {
     try {
-      final int now = (widget.clock ?? DateTime.now)().millisecondsSinceEpoch ~/ 1000;
+      final int now =
+          (widget.clock ?? DateTime.now)().millisecondsSinceEpoch ~/ 1000;
       final Map<String, dynamic> reply = await widget.core.query(
         'history.series',
         <String, Object?>{
@@ -185,9 +198,10 @@ class _WidgetCardState extends State<WidgetCard> {
   @override
   Widget build(BuildContext context) {
     final bool rtl = _locale == 'ar';
-    final AppLocalizations? l10n = AppLocalizations.of(context);
     final bool alerting =
-        _alertKind.isNotEmpty && _alertUntil != null && DateTime.now().isBefore(_alertUntil!);
+        _alertKind.isNotEmpty &&
+        _alertUntil != null &&
+        DateTime.now().isBefore(_alertUntil!);
     /* The window is drawn in the language the settings hold, so every word it
      * carries comes from that language and not from the app's default. Without
      * this the card read Up, Down, Today and Peak in an Arabic window: the
@@ -195,53 +209,77 @@ class _WidgetCardState extends State<WidgetCard> {
     return Localizations.override(
       context: context,
       locale: Locale(_locale),
-      child: Directionality(
-      textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        backgroundColor: const Color(0xFF3A3F46),
-        body: Column(
-          children: <Widget>[
-            if (alerting)
-              Container(
-                width: double.infinity,
-                color: const Color(0xFF7A4B1E),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Text(
-                  _alertSentence(l10n),
-                  style: const TextStyle(color: Color(0xFFFFD180), fontSize: 11),
-                ),
-              ),
-            Expanded(
-              /* The card has had a compact layout since it was written and
+      /* The words are read BELOW the override, from the context inside it. Read
+       * above it — which is what this did — the card asked the app's own
+       * localizations, got the default language, and drew Up, Down and Today in
+       * English inside an Arabic window while the override looked correct. A
+       * localization that is applied to the tree but not consulted by the
+       * widget that needs it is not applied at all. */
+      child: Builder(
+        builder: (BuildContext inner) {
+          final AppLocalizations? l10n = AppLocalizations.of(inner);
+          return Directionality(
+            textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+            child: Scaffold(
+              backgroundColor: const Color(0xFF3A3F46),
+              body: Column(
+                children: <Widget>[
+                  if (alerting)
+                    Container(
+                      width: double.infinity,
+                      color: const Color(0xFF7A4B1E),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        _alertSentence(l10n),
+                        style: const TextStyle(
+                          color: Color(0xFFFFD180),
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    /* The card has had a compact layout since it was written and
                * nothing ever asked for it, so a rectangle dragged to its
                * smallest size drew the full layout and overflowed: 14 pixels at
                * 100 percent text and 16 at 175. Compact is chosen by the room
                * the window actually has, not by a constant. */
-              child: LayoutBuilder(builder: (BuildContext context, BoxConstraints constraints) {
-                final bool tight = constraints.maxWidth < 260 || constraints.maxHeight < 170;
-                return TrafficCard(
-          buckets: _buckets,
-          totalLabel: l10n?.today ?? '',
-          peakLabel: l10n?.peak ?? '',
-          bucketSeconds: cardSpec.bucket.inSeconds,
-          downLabel: l10n?.liveDown ?? '',
-          upLabel: l10n?.liveUp ?? '',
-          todayLabel: l10n?.today ?? '',
-          todayDownBytes: _todayDownBytes,
-          todayUpBytes: _todayUpBytes,
-          snapshot: _snapshot,
-          rtl: rtl,
-          compact: tight,
-          // Five seconds: the dashboard publishes every second, so anything
-          // older means it stopped, and the numbers are then history.
-          stale: _publishedAt == null ||
-              DateTime.now().difference(_publishedAt!) > const Duration(seconds: 5),
-                );
-              }),
+                    child: LayoutBuilder(
+                      builder:
+                          (BuildContext context, BoxConstraints constraints) {
+                            final bool tight =
+                                constraints.maxWidth < 260 ||
+                                constraints.maxHeight < 170;
+                            return TrafficCard(
+                              buckets: _buckets,
+                              totalLabel: l10n?.today ?? '',
+                              peakLabel: l10n?.peak ?? '',
+                              bucketSeconds: cardSpec.bucket.inSeconds,
+                              downLabel: l10n?.liveDown ?? '',
+                              upLabel: l10n?.liveUp ?? '',
+                              todayLabel: l10n?.today ?? '',
+                              todayDownBytes: _todayDownBytes,
+                              todayUpBytes: _todayUpBytes,
+                              snapshot: _snapshot,
+                              rtl: rtl,
+                              compact: tight,
+                              // Five seconds: the dashboard publishes every second, so anything
+                              // older means it stopped, and the numbers are then history.
+                              stale:
+                                  _publishedAt == null ||
+                                  DateTime.now().difference(_publishedAt!) >
+                                      const Duration(seconds: 5),
+                            );
+                          },
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
-      ),
+          );
+        },
       ),
     );
   }
@@ -249,8 +287,9 @@ class _WidgetCardState extends State<WidgetCard> {
   /// The shell's own notification, so a budget reaches him in a game or a
   /// fullscreen video, where the rectangle is hidden and the window is closed.
   Future<void> _notify(String kind) async {
-    final AppLocalizations l10n =
-        await AppLocalizations.delegate.load(Locale(_locale));
+    final AppLocalizations l10n = await AppLocalizations.delegate.load(
+      Locale(_locale),
+    );
     // The notification is read away from the window, so it speaks the same
     // language the window does.
     final String sentence = switch (kind) {

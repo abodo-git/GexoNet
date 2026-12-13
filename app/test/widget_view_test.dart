@@ -111,6 +111,40 @@ void main() {
     expect(find.textContaining('3.0 GB Today'), findsNothing);
   });
 
+  testWidgets('an Arabic window draws no English word at all',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    core.settings['locale'] = 'ar';
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 42500000,
+      'up_bps': 3100000,
+      'top_app_bps': 18400000,
+      'events': 1200,
+      'bytes': 3000000000,
+      'today_down_bytes': 2600000000,
+      'today_up_bytes': 400000000,
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      'top_name': 'chrome.exe',
+      'last_app_name': 'chrome.exe',
+      'last_app_bps': 500000,
+    });
+    await pumpWidgetCard(tester, core);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    /* The card is drawn inside a localizations override for the saved language,
+     * and every word it shows has to come from that language. This is the test
+     * that would have caught the override being applied to the tree while the
+     * widget still asked the app's own localizations and got English. */
+    for (final String english in <String>['Down', 'Up', 'Today', 'Peak']) {
+      expect(find.text(english), findsNothing,
+          reason: 'an Arabic window must not draw "$english"');
+    }
+    expect(find.text('تنزيل'), findsOneWidget);
+    expect(find.text('رفع'), findsOneWidget);
+    expect(find.text('اليوم'), findsNWidgets(2));
+    expect(find.text('الذروة'), findsOneWidget);
+  });
+
   testWidgets('with nothing published it draws zeroes and does not crash',
       (WidgetTester tester) async {
     await pumpWidgetCard(tester, FakeCore());
