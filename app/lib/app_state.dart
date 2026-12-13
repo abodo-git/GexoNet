@@ -137,6 +137,11 @@ class AppState extends ChangeNotifier {
           'top_app_bps': snapshot.topAppBps,
           'events': snapshot.events,
           'bytes': todayBytes,
+          // The naming counters travel with the published figures so the
+          // packaging check can read them from the record it already opens.
+          'name_cache_hits': snapshot.nameCacheHits,
+          'name_lookups_failed': snapshot.nameLookupsFailed,
+          'unattributed_events': snapshot.unattributedEvents,
           'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
           // The most recent program, not the day's biggest: the rectangle shows
           // one program and he asked for the last one to use the connection.

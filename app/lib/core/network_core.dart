@@ -16,6 +16,9 @@ class LiveSnapshot {
     required this.decodeFailures,
     required this.lateEvents,
     required this.lateBytes,
+    this.nameCacheHits = 0,
+    this.nameLookupsFailed = 0,
+    this.unattributedEvents = 0,
     this.persistFailures = 0,
     this.unsavedBytes = 0,
     this.discardedBytes = 0,
@@ -38,6 +41,13 @@ class LiveSnapshot {
   /// Flushes whose write failed, and the bytes they hold in memory waiting for
   /// a retry. The live figures keep counting while the record is behind, so
   /// without this a saved total that is low looks like a quiet network.
+  /// How many transfers were named from the cache rather than a live lookup,
+  /// and how many lookups failed outright. The window does not show these; the
+  /// diagnostics do, and so does the packaging check.
+  final int nameCacheHits;
+  final int nameLookupsFailed;
+  final int unattributedEvents;
+
   final int persistFailures;
   final int unsavedBytes;
 
@@ -87,6 +97,9 @@ class LiveSnapshot {
         decodeFailures: _int(json['decode_failures']),
         lateEvents: _int(json['late_events']),
         lateBytes: _int(json['late_bytes']),
+        nameCacheHits: _int(json['name_cache_hits']),
+        nameLookupsFailed: _int(json['name_lookups_failed']),
+        unattributedEvents: _int(json['unattributed_events']),
         persistFailures: _int(json['persist_failures']),
         unsavedBytes: _int(json['unsaved_bytes']),
         discardedBytes: _int(json['discarded_bytes']),
