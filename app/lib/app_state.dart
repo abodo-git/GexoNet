@@ -158,6 +158,11 @@ class AppState extends ChangeNotifier {
           // The most recent program, not the day's biggest: the rectangle shows
           // one program and he asked for the last one to use the connection.
           'top_name': snapshot.lastAppName,
+          // The same program under its own name, with its own rate, so the
+          // strip can draw one line without borrowing the biggest program's
+          // figure. top_name stays for the packaging check that reads it.
+          'last_app_name': snapshot.lastAppName,
+          'last_app_bps': snapshot.lastAppBps,
         }),
       });
     } catch (e) {

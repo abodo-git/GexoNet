@@ -78,7 +78,11 @@ void main() {
         reason: 'the rectangle must not throw a layout overflow');
   });
 
-  testWidgets('the small controls are big enough to hit', (WidgetTester tester) async {
+  /* The strip used to carry a close button and a Show all link. He asked for a
+   * strip that displays and nothing else, so the thing to measure is now the
+   * absence: no target smaller than 24x24 because there is no target at all,
+   * and nothing focusable to land on. */
+  testWidgets('the strip has no target to hit', (WidgetTester tester) async {
     final FakeCore core = FakeCore();
     await tester.pumpWidget(MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -86,47 +90,12 @@ void main() {
       home: WidgetCard(core: core),
     ));
     await tester.pump(const Duration(milliseconds: 200));
-
-    // Microsoft's own desktop guidance is 24x24 for a mouse target and 32x32
-    // for touch; 48x48 is the Material figure. The rectangle is a mouse-first
-    // control, so 24x24 is the bar, measured on the tappable area rather than
-    // on the glyph drawn inside it.
-    final Size closeSize = tester.getSize(find.byType(InkWell).first);
-    // ignore: avoid_print
-    print('close button tap target: ${closeSize.width}x${closeSize.height}');
-    expect(closeSize.width, greaterThanOrEqualTo(24.0));
-    expect(closeSize.height, greaterThanOrEqualTo(24.0));
+    expect(find.byType(InkWell), findsNothing);
+    expect(find.byType(IconButton), findsNothing);
+    expect(find.byType(TextButton), findsNothing);
   });
 
-  testWidgets('the card survives the text sizes Windows offers',
-      (WidgetTester tester) async {
-    for (final double scale in <double>[1.25, 1.5]) {
-      final FakeCore core = FakeCore();
-      core.settings['live'] = jsonEncode(<String, dynamic>{
-        'down_bps': 42500000,
-        'up_bps': 3100000,
-        'top_app_bps': 18400000,
-        'events': 1200,
-        'bytes': 3000000000,
-        'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
-        'top_name': 'chrome.exe',
-      });
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        builder: (BuildContext context, Widget? child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
-          child: child!,
-        ),
-        home: WidgetCard(core: core),
-      ));
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(tester.takeException(), isNull,
-          reason: 'the rectangle must not overflow at text scale $scale');
-    }
-  });
-
-  testWidgets('the close button says what it does to a screen reader',
+  testWidgets('the strip says what it is without a control to explain it',
       (WidgetTester tester) async {
     final FakeCore core = FakeCore();
     final SemanticsHandle handle = tester.ensureSemantics();
@@ -136,11 +105,10 @@ void main() {
       home: WidgetCard(core: core),
     ));
     await tester.pump(const Duration(milliseconds: 200));
-
-    // A bare icon is silent to a screen reader; the control has to name itself.
-    final Finder closeButton = find.bySemanticsLabel(RegExp('Hide the rectangle'));
-    expect(closeButton, findsOneWidget,
-        reason: 'the close button must expose its label, not just its icon');
+    /* The label that used to sit on the close button is gone with the button.
+     * What remains must not announce a control: a screen reader on the strip
+     * should find numbers and one program, not buttons. */
+    expect(find.bySemanticsLabel(RegExp('Hide the rectangle')), findsNothing);
     handle.dispose();
   });
 

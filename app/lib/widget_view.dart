@@ -60,7 +60,6 @@ class _WidgetCardState extends State<WidgetCard> {
   /// When the figures on screen were published by the dashboard. Older than a
   /// few seconds and they are history, not the current speed.
   DateTime? _publishedAt;
-  String _topName = '';
   String _locale = 'en';
   /// A budget that fired while he was looking at the rectangle has to say so
   /// here: the dashboard is usually closed, and an alert nobody sees did not
@@ -139,8 +138,16 @@ class _WidgetCardState extends State<WidgetCard> {
             decodeFailures: 0,
             lateEvents: 0,
             lateBytes: 0,
+            // The one program the strip names, and what it is doing. Published
+            // under its own name; top_name is the same program for the reader
+            // that only knows that field.
+            lastAppName: (values['last_app_name'] as String?) ??
+                (values['top_name'] as String?) ??
+                '',
+            lastAppBps: (values['last_app_bps'] as num?)?.toDouble() ??
+                (values['top_app_bps'] as num?)?.toDouble() ??
+                0,
           );
-          _topName = (values['top_name'] as String?) ?? '';
         }
       });
     } catch (_) {
@@ -164,27 +171,6 @@ class _WidgetCardState extends State<WidgetCard> {
       return bucketsFromSeries(reply, nowSecond: now, spec: cardSpec);
     } catch (_) {
       return _buckets;
-    }
-  }
-
-  /// Hide the card, and nothing else: the meter keeps running in the dashboard
-  /// and the switch there brings the rectangle back.
-  Future<void> _hideRectangle() async {
-    try {
-      await widget.core.request('widget.hide_self');
-    } catch (_) {
-      // Same as the other button: the rectangle is not the place for errors
-      // about itself.
-    }
-  }
-
-  /// The way from the rectangle into the window he sets things up in.
-  Future<void> _openDashboard() async {
-    try {
-      await widget.core.request('app.show_dashboard');
-    } catch (_) {
-      // Nothing to say here: the rectangle is not the place for an error about
-      // the window it could not open.
     }
   }
 
@@ -226,17 +212,12 @@ class _WidgetCardState extends State<WidgetCard> {
           downLabel: l10n?.liveDown ?? '',
           upLabel: l10n?.liveUp ?? '',
           snapshot: _snapshot,
-          topProgramName: _topName,
           rtl: rtl,
           compact: tight,
           // Five seconds: the dashboard publishes every second, so anything
           // older means it stopped, and the numbers are then history.
           stale: _publishedAt == null ||
               DateTime.now().difference(_publishedAt!) > const Duration(seconds: 5),
-          showAllLabel: l10n?.showAll ?? '',
-          onShowAll: _openDashboard,
-          closeLabel: l10n?.hideRectangle ?? '',
-          onClose: _hideRectangle,
                 );
               }),
             ),

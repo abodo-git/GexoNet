@@ -16,6 +16,10 @@ void main() {
     decodeFailures: 0,
     lateEvents: 0,
     lateBytes: 0,
+    // The one program the strip names: the last to use the connection, with
+    // its own rate, which is a different program from the day's biggest.
+    lastAppName: 'chrome.exe',
+    lastAppBps: 900000,
   );
 
   List<TrafficBucket> buckets() => List<TrafficBucket>.generate(
@@ -23,7 +27,7 @@ void main() {
         (int i) => TrafficBucket(startSecond: i * 5, down: 1000 * (i + 1), up: 200 * i),
       );
 
-  testWidgets('shows the live figures, the top program and no chrome', (WidgetTester tester) async {
+  testWidgets('shows the live figures, the last program and no chrome', (WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -34,7 +38,6 @@ void main() {
               child: TrafficCard(
                 buckets: buckets(),
                 snapshot: snapshot,
-                topProgramName: 'chrome.exe',
               ),
             ),
           ),
@@ -44,7 +47,10 @@ void main() {
 
     expect(find.text('1.85'), findsOneWidget); // Mbps, trimmed
     expect(find.text('240'), findsOneWidget); // Kbps
+    /* One line, and it is the last program: no Show all, no list, no link. */
     expect(find.text('chrome.exe'), findsOneWidget);
+    expect(find.text('Show all'), findsNothing);
+    expect(find.byType(InkWell), findsNothing);
     expect(find.byType(CustomPaint), findsWidgets);
     // No frame, no title bar: no AppBar and no Card widget in the rectangle.
     expect(find.byType(AppBar), findsNothing);
@@ -62,7 +68,6 @@ void main() {
               child: TrafficCard(
                 buckets: buckets(),
                 snapshot: snapshot,
-                topProgramName: 'كروم',
                 rtl: true,
                 compact: true,
               ),
@@ -72,7 +77,7 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
-    expect(find.text('كروم'), findsOneWidget);
+    expect(find.text('chrome.exe'), findsOneWidget);
   });
 
   testWidgets('an empty window still lays out', (WidgetTester tester) async {

@@ -27,10 +27,6 @@ class TrafficCard extends StatelessWidget {
     this.downLabel = '',
     this.upLabel = '',
     this.stale = false,
-    this.onShowAll,
-    this.showAllLabel = '',
-    this.onClose,
-    this.closeLabel = '',
     this.bucketSeconds = 5,
   });
 
@@ -58,14 +54,10 @@ class TrafficCard extends StatelessWidget {
 
   /// Tapping the program line opens the window. He asked for one program in the
   /// rectangle and a way from it into the app, so the line is the way in.
-  final VoidCallback? onShowAll;
-  final String showAllLabel;
 
   /// A small close button on the card. It hides the rectangle and nothing else:
   /// the meter lives in the dashboard, so hiding this window costs no data, and
   /// the switch in the window brings it back.
-  final VoidCallback? onClose;
-  final String closeLabel;
 
   /// How long each column covers. The peak is divided by this, never by a
   /// number written next to the code.
@@ -165,33 +157,6 @@ class TrafficCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                // Last in the row, so it lands in the card's top corner: the
-                // top right in English, the top left in Arabic.
-                if (onClose != null) ...<Widget>[
-                  SizedBox(width: compact ? 4 : 6),
-                  // A bare icon is silent to a screen reader, so the control
-                  // names itself as well as showing a tooltip.
-                  Semantics(
-                    button: true,
-                    label: closeLabel,
-                    child: Tooltip(
-                      message: closeLabel,
-                      // The glyph stays small; the target does not. At 17x17 it
-                      // was under the 24x24 a mouse target needs, and it is the
-                      // one control on the card a person aims at.
-                      child: InkWell(
-                        onTap: onClose,
-                        child: SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: Icon(Icons.close,
-                              size: compact ? 11 : 13,
-                              color: GexoColors.secondaryText),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
             SizedBox(height: compact ? 6 : 10),
@@ -211,17 +176,16 @@ class TrafficCard extends StatelessWidget {
                 ),
               ),
             if (roomForProgram) SizedBox(height: compact ? 6 : 8),
-            // One program, not a list: the last one to use the connection, what
-            // it is doing, and a way into the window. A list of programs inside
-            // the rectangle needs a scrollbar and the card has no room for one.
+            /* One line: the last program to use the connection and what it is
+             * doing. Not a list, not a truncated list, not "and four more".
+             * Nothing here is a control: the strip displays, it does not take
+             * clicks, and the body of the window passes the mouse through. */
             if (roomForProgram)
-            InkWell(
-              onTap: onShowAll,
-              child: Row(
+              Row(
                 children: <Widget>[
                   Flexible(
                     child: Text(
-                      topProgramName.isEmpty ? '—' : topProgramName,
+                      snapshot.lastAppName.isEmpty ? '\u2014' : snapshot.lastAppName,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: GexoColors.primaryText,
@@ -232,7 +196,7 @@ class TrafficCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
-                      formatBitsPerSecond(snapshot.topAppBps).toString(),
+                      formatBitsPerSecond(snapshot.lastAppBps).toString(),
                       textDirection: TextDirection.ltr,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -241,24 +205,8 @@ class TrafficCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (showAllLabel.isNotEmpty) ...<Widget>[
-                    const SizedBox(width: 8),
-                    /* Flexible, because this label is a whole phrase and at
-                     * 225 percent it was wider than the line it sits on. */
-                    Flexible(
-                      child: Text(
-                        showAllLabel,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: GexoColors.down,
-                          fontSize: compact ? 10 : 11,
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
               ),
-            ),
           ],
           );
         }),

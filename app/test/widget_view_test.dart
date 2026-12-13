@@ -37,6 +37,8 @@ void main() {
       'bytes': 3000000000,
       'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000 - 60,
       'top_name': 'chrome.exe',
+      'last_app_name': 'chrome.exe',
+      'last_app_bps': 500000,
     });
     await pumpWidgetCard(tester, core);
     await tester.pump(const Duration(milliseconds: 100));
@@ -61,6 +63,8 @@ void main() {
       // this test is about the live case and has to be live.
       'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
       'top_name': 'chrome.exe',
+      'last_app_name': 'chrome.exe',
+      'last_app_bps': 500000,
     });
     await pumpWidgetCard(tester, core);
     await tester.pump(const Duration(milliseconds: 100));
@@ -110,6 +114,8 @@ void main() {
       'bytes': 1000000,
       'ts': 1700000000,
       'top_name': 'chrome.exe',
+      'last_app_name': 'chrome.exe',
+      'last_app_bps': 500000,
     });
     await pumpWidgetCard(tester, core);
     await tester.pump(const Duration(milliseconds: 200));
@@ -189,7 +195,7 @@ void rectangleIsTheCardTests() {
     expect(find.text('Access'), findsNothing);
   });
 
-  testWidgets('tapping the program line opens the window', (WidgetTester tester) async {
+  testWidgets('the strip has no controls at all', (WidgetTester tester) async {
     final FakeCore core = FakeCore();
     core.settings['live'] = jsonEncode(<String, dynamic>{
       'down_bps': 1000000,
@@ -199,6 +205,8 @@ void rectangleIsTheCardTests() {
       'bytes': 1000000,
       'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
       'top_name': 'chrome.exe',
+      'last_app_name': 'chrome.exe',
+      'last_app_bps': 500000,
     });
     await tester.pumpWidget(MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -206,19 +214,23 @@ void rectangleIsTheCardTests() {
       home: WidgetCard(core: core),
     ));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('Show all'), findsOneWidget);
-    await tester.tap(find.text('Show all'));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(core.requests, contains('app.show_dashboard'),
-        reason: 'the way into the window has to actually call it');
+    /* He asked for a strip that displays and nothing else: no close button, no
+     * Show all, nothing to click, nothing to focus, nothing to hover. */
+    expect(find.byType(IconButton), findsNothing);
+    expect(find.byType(TextButton), findsNothing);
+    expect(find.byType(InkWell), findsNothing);
+    expect(find.byType(GestureDetector), findsNothing);
+    expect(find.text('Show all'), findsNothing);
+    expect(find.byIcon(Icons.close), findsNothing);
+    /* And the program line is still drawn, because it is the one line. */
+    expect(find.textContaining('chrome.exe'), findsOneWidget);
   });
 }
 
 /// The rectangle shows the program that used the connection last, not the
 /// biggest of the day: "آخر برنامج" is what he asked for.
 void lastAppTests() {
-  testWidgets('the small close button hides the rectangle and asks nothing else',
-      (WidgetTester tester) async {
+  testWidgets('a tap on the strip sends nothing to the core', (WidgetTester tester) async {
     final FakeCore core = FakeCore();
     await tester.pumpWidget(MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -226,15 +238,14 @@ void lastAppTests() {
       home: WidgetCard(core: core),
     ));
     await tester.pump(const Duration(milliseconds: 200));
-
-    await tester.tap(find.byIcon(Icons.close));
+    final int before = core.requests.length;
+    await tester.tapAt(tester.getCenter(find.byType(WidgetCard)));
     await tester.pump(const Duration(milliseconds: 100));
-
-    // One command, and it is the one that only hides this window: no stop, no
-    // exit, so the meter carries on.
-    expect(core.requests.where((String r) => r == 'widget.hide_self').length, 1);
-    expect(core.requests, isNot(contains('monitor.stop')));
-    expect(core.requests, isNot(contains('app.exit')));
+    final List<String> sent = core.requests.sublist(before);
+    expect(sent.where((String r) => r.contains('widget.hide_self')), isEmpty,
+        reason: 'hiding moved to the window\'s own switch');
+    expect(sent.where((String r) => r.contains('app.show_dashboard')), isEmpty,
+        reason: 'the strip does not open the window');
   });
 
   testWidgets('the card shows the most recent program the core names',
@@ -249,6 +260,8 @@ void lastAppTests() {
       'bytes': 1000000,
       'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
       'top_name': 'firefox.exe',
+      'last_app_name': 'firefox.exe',
+      'last_app_bps': 500000,
     });
     await tester.pumpWidget(MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,

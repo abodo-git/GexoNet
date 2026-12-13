@@ -65,7 +65,6 @@ void main() {
                 child: TrafficCard(
                   buckets: buckets(),
                   snapshot: snapshot,
-                  topProgramName: rtl ? 'كروم' : 'chrome.exe',
                   rtl: rtl,
                   compact: compact,
                 ),
