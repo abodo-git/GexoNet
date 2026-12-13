@@ -283,5 +283,22 @@ void lastAppTests() {
     final Map<String, dynamic> published =
         jsonDecode(core.settings['live'] as String) as Map<String, dynamic>;
     expect(published['top_name'], 'firefox.exe');
+    /* The packaging check reads this published copy and nothing else, so a
+     * health counter that never reaches it leaves a short transfer with no
+     * stated cause. Every one of them has to be in the copy. */
+    for (final String key in <String>[
+      'lost_events',
+      'decode_failures',
+      'late_events',
+      'late_bytes',
+      'discarded_bytes',
+      'etw_ended',
+      'unattributed_events',
+      'name_lookups_failed',
+      'pid_reuses',
+    ]) {
+      expect(published.containsKey(key), isTrue,
+          reason: 'the published figures have to carry $key');
+    }
   });
 }

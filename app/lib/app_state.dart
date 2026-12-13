@@ -143,6 +143,16 @@ class AppState extends ChangeNotifier {
           'name_lookups_failed': snapshot.nameLookupsFailed,
           'pid_reuses': snapshot.pidReuses,
           'unattributed_events': snapshot.unattributedEvents,
+          // The health counters travel too. When the packaging check finds a
+          // transfer short, these are what say whether the events were lost,
+          // arrived after the minute closed, or were counted under another
+          // program: without them the shortfall is a number with no cause.
+          'lost_events': snapshot.lostEvents,
+          'decode_failures': snapshot.decodeFailures,
+          'late_events': snapshot.lateEvents,
+          'late_bytes': snapshot.lateBytes,
+          'discarded_bytes': snapshot.discardedBytes,
+          'etw_ended': snapshot.etwEnded,
           'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
           // The most recent program, not the day's biggest: the rectangle shows
           // one program and he asked for the last one to use the connection.

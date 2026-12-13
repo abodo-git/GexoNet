@@ -376,6 +376,7 @@ jobs:
             exit 1
           }
           Write-Host "published counters: $live"
+          $liveJson = $live | ConvertFrom-Json
 
           New-ItemProperty -Path "HKCU:\Software\GexoNet" -Name "rectangle_visible" `
             -Value 1 -PropertyType DWord -Force | Out-Null
@@ -423,6 +424,15 @@ jobs:
           # The verdict is about this transfer's own row, never about the whole
           # runner: an aggregate can be green because something else moved bytes.
           if ($named -lt [int]($got * 0.9)) {
+            # Where the bytes went, before the verdict. A short row is one of
+            # three things: events lost before they were counted, bytes that
+            # arrived after the minute holding them closed, or the transfer
+            # credited to a different row. The dump and the health counters
+            # say which, so the next failure explains itself instead of
+            # needing a rerun with more logging.
+            $pyAll = 'import sqlite3,sys,json;db,lo,hi=sys.argv[1:4];c=sqlite3.connect("file:"+db+"?mode=ro",uri=True);rows=c.execute("SELECT m.app_id,SUM(m.bytes),a.exe_path,a.display_name FROM samples_minute m LEFT JOIN apps a ON a.id=m.app_id WHERE m.ts_minute>=? AND m.ts_minute<=? GROUP BY m.app_id ORDER BY 2 DESC",(int(lo),int(hi))).fetchall();print(json.dumps({"by_app_id":rows}))'
+            Write-Host "every row in the window, largest first: $(& python -c $pyAll $db $lo $hi)"
+            Write-Host "health: lost_events=$($liveJson.lost_events) decode_failures=$($liveJson.decode_failures) late_events=$($liveJson.late_events) late_bytes=$($liveJson.late_bytes) discarded_bytes=$($liveJson.discarded_bytes) etw_ended=$($liveJson.etw_ended) unattributed_events=$($liveJson.unattributed_events) name_lookups_failed=$($liveJson.name_lookups_failed) pid_reuses=$($liveJson.pid_reuses)"
             Write-Host "::error::Not attributed: $got bytes fetched by curl.exe, $named credited to curl.exe by name. The aggregate is $counted, which cannot show that this transfer was counted, let alone counted once."
             exit 1
           }
