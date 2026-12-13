@@ -221,6 +221,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rectangle => 'Live usage';
 
   @override
+  String get rectangleTitle => 'Live usage';
+
+  @override
   String get alwaysOnTop => 'Always on top';
 
   @override

@@ -467,6 +467,12 @@ abstract class AppLocalizations {
   /// **'Live usage'**
   String get rectangle;
 
+  /// No description provided for @rectangleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Live usage'**
+  String get rectangleTitle;
+
   /// No description provided for @alwaysOnTop.
   ///
   /// In en, this message translates to:

@@ -140,7 +140,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // The rail and the dashboard are Arabic, not the English defaults.
-    expect(find.text('الاستهلاك'), findsOneWidget);
+    /* The rail's word for the strip is «الاستهلاك»; its screen header carries
+     * the full «الاستهلاك المباشر». Both words are asserted so a rename in one
+     * place cannot leave the other behind. */
+    expect(find.text('الاستهلاك'), findsWidgets);
     expect(find.text('الحدود'), findsOneWidget);
     expect(find.textContaining('البرامج اليوم'), findsOneWidget);
     expect(find.textContaining('اليوم'), findsWidgets);

@@ -218,20 +218,23 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get rectangle => 'المباشر';
+  String get rectangle => 'الاستهلاك';
+
+  @override
+  String get rectangleTitle => 'الاستهلاك المباشر';
 
   @override
   String get alwaysOnTop => 'دائمًا في المقدمة';
 
   @override
-  String get alwaysOnTopBody => 'يبقى «المباشر» فوق النوافذ الأخرى.';
+  String get alwaysOnTopBody => 'يبقى «الاستهلاك المباشر» فوق النوافذ الأخرى.';
 
   @override
   String get onDesktop => 'على سطح المكتب';
 
   @override
   String get onDesktopBody =>
-      'يجلس «المباشر» خلف نوافذك مع أيقونات سطح المكتب.';
+      'يجلس «الاستهلاك المباشر» خلف نوافذك مع أيقونات سطح المكتب.';
 
   @override
   String get clickThrough => 'تجاهل الفأرة';
@@ -245,15 +248,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get hideInFullscreenBody =>
-      'يختفي «المباشر» عند تشغيل لعبة أو فيديو بملء الشاشة ويعود بعدها. القياس يستمر في الحالتين.';
+      'يختفي «الاستهلاك المباشر» عند تشغيل لعبة أو فيديو بملء الشاشة ويعود بعدها. القياس يستمر في الحالتين.';
 
   @override
   String get rectangleHotkeys =>
-      'Ctrl+Alt+L يعيد الفأرة إلى «المباشر»، وCtrl+Alt+G يعيد هذه النافذة بعد إغلاقها.';
+      'Ctrl+Alt+L يعيد الفأرة إلى «الاستهلاك المباشر»، وCtrl+Alt+G يعيد هذه النافذة بعد إغلاقها.';
 
   @override
   String get clickThroughTaken =>
-      'المفتاح Ctrl+Alt+L مستخدم من برنامج آخر، استخدم هذا الخيار لتعيد الفأرة إلى «المباشر».';
+      'المفتاح Ctrl+Alt+L مستخدم من برنامج آخر، استخدم هذا الخيار لتعيد الفأرة إلى «الاستهلاك المباشر».';
 
   @override
   String get rectangleHotkeysTaken =>
@@ -325,29 +328,29 @@ class AppLocalizationsAr extends AppLocalizations {
   String get showAll => 'عرض الكل';
 
   @override
-  String get stayAfterExit => '«إنهاء» يُبقي «المباشر» يعمل';
+  String get stayAfterExit => '«إنهاء» يُبقي «الاستهلاك المباشر» يعمل';
 
   @override
   String get stayAfterExitBody =>
-      'يخصّ «إنهاء» في قائمة شريط المهام. مغلق: يوقف القياس ويُغلق «المباشر». مفتوح: يتركهما يعملان، و«إيقاف المراقبة والإنهاء» هو المخرج. زر «إنهاء» في هذه النافذة يوقف كل شيء دائمًا.';
+      'يخصّ «إنهاء» في قائمة شريط المهام. مغلق: يوقف القياس ويُغلق «الاستهلاك المباشر». مفتوح: يتركهما يعملان، و«إيقاف المراقبة والإنهاء» هو المخرج. زر «إنهاء» في هذه النافذة يوقف كل شيء دائمًا.';
 
   @override
   String get rectangleHotkeysNoStay =>
-      'Ctrl+Alt+L يعيد الفأرة إلى «المباشر». و«إنهاء» يوقف القياس ويُغلقه.';
+      'Ctrl+Alt+L يعيد الفأرة إلى «الاستهلاك المباشر». و«إنهاء» يوقف القياس ويُغلقه.';
 
   @override
-  String get showRectangle => 'إظهار المباشر';
+  String get showRectangle => 'إظهار الاستهلاك المباشر';
 
   @override
   String get showRectangleBody =>
-      'مغلق: يختفي «المباشر». العدّاد يستمر في الحالتين، وهذا المفتاح يعيده.';
+      'مغلق: يختفي «الاستهلاك المباشر». العدّاد يستمر في الحالتين، وهذا المفتاح يعيده.';
 
   @override
-  String get hideRectangle => 'إخفاء المباشر';
+  String get hideRectangle => 'إخفاء الاستهلاك المباشر';
 
   @override
   String get quitStopsMeter =>
-      '«إنهاء» يوقف القياس ويُغلق «المباشر»، مهما كان إعداد «إنهاء» في شريط المهام.';
+      '«إنهاء» يوقف القياس ويُغلق «الاستهلاك المباشر»، مهما كان إعداد «إنهاء» في شريط المهام.';
 
   @override
   String notSaved(Object bytes) {

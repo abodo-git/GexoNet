@@ -120,6 +120,7 @@
     }
   },
   "rectangle": "Live usage",
+  "rectangleTitle": "Live usage",
   "alwaysOnTop": "Always on top",
   "alwaysOnTopBody": "Live usage stays above other windows.",
   "onDesktop": "On the desktop",

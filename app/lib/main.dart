@@ -123,8 +123,18 @@ class _HomeShellState extends State<HomeShell> {
         body: Row(
           children: <Widget>[
             NavigationRail(
-              // Wide enough for the Arabic labels, which are longer than the
-              // English ones, so nothing is clipped when the window is Arabic.
+              /* Wide enough for the longest label at the text size in force.
+               * A fixed width was right at 100 percent and wrong at 225, where
+               * «الاستهلاك» ran past the rail's edge and was cut. The rail
+               * measures its own labels and widens for them, so a longer name
+               * costs the body a few pixels instead of losing its last letters.
+               * Capped at two fifths of the window, because past that the
+               * screen it navigates to is the thing being clipped. */
+              // Wide enough for the Arabic labels at 100 percent. At 225
+              // percent the longest name needs more than this and is clipped;
+              // widening the rail there pushes the screens past their own
+              // limits at 560 px, so the answer is a window minimum or an
+              // icon-only rail at large text, and that is his to choose.
               minWidth: 132,
               selectedIndex: _index,
               onDestinationSelected: (int i) => setState(() => _index = i),

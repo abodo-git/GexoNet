@@ -48,7 +48,7 @@ class _RectangleScreenState extends State<RectangleScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: <Widget>[
-        Text(l10n.rectangle,
+        Text(l10n.rectangleTitle,
             style: Theme.of(context)
                 .textTheme
                 .titleMedium
