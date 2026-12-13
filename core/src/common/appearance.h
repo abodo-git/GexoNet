@@ -1,0 +1,54 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+
+namespace gx {
+
+/* What the strip may look like, and what it refuses to look like.
+ *
+ * He asked to choose the colours himself. The one thing a product must not do
+ * with that freedom is let him choose a pair he cannot read, so a pair that is
+ * too close in luminance is refused when it is saved, by number, naming the two
+ * colours and the ratio they measured. A warning he can click past is a warning
+ * that will be clicked past on the day it matters.
+ *
+ * Contrast is the WCAG 2.1 ratio: (L1 + 0.05) / (L2 + 0.05), where L is relative
+ * luminance. 4.5 is the floor for body text, 3.0 for a graphical object such as
+ * a bar or a line, which is the standard's own split. */
+
+struct Rgb {
+  int r = 0;
+  int g = 0;
+  int b = 0;
+};
+
+/* "#RRGGBB" or "RRGGBB", case-insensitive. False when it is anything else. */
+bool ParseHexColour(const std::string& text, Rgb* out);
+
+/* The WCAG 2.1 contrast ratio, from 1.0 (identical) to 21.0 (black on white). */
+double ContrastRatio(const Rgb& a, const Rgb& b);
+
+/* How the chart is drawn. Shape and density are his to choose, so these differ
+ * in what is drawn rather than in one style's thickness. */
+enum class BarStyle : int { Columns = 0, SlimColumns = 1, Dots = 2 };
+
+/* What the strip shows. Every mode keeps the rule that the program line never
+ * loses to the chart. */
+enum class StripView : int { FiguresOnly = 0, FiguresAndProgram = 1, All = 2 };
+
+struct Appearance {
+  StripView view = StripView::All;
+  BarStyle bars = BarStyle::Columns;
+  std::string background = "#1B1D21";
+  std::string text = "#F2F3F5";
+  std::string down = "#2F9E8F";
+  std::string up = "#D98324";
+};
+
+/* Empty when the appearance is allowed, or one sentence naming what was refused
+ * and the number behind it. Nothing is clamped: a colour that is quietly changed
+ * is a colour he believes he chose. */
+std::string CheckAppearance(const Appearance& appearance);
+
+}  // namespace gx
