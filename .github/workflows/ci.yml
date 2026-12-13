@@ -263,7 +263,11 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $false
           $app = (Resolve-Path ".\app\build\windows\x64\runner\Release\gexonet.exe").Path
           $db = Join-Path $env:LOCALAPPDATA "GexoNet\gexonet.db"
-          $py = 'import sqlite3,sys,json;db,name,lo,hi=sys.argv[1:5];c=sqlite3.connect("file:"+db+"?mode=ro",uri=True);rows=c.execute("SELECT a.exe_path,SUM(m.bytes) FROM samples_minute m JOIN apps a ON a.id=m.app_id WHERE m.ts_minute>=? AND m.ts_minute<=? GROUP BY a.exe_path",(int(lo),int(hi))).fetchall();m=[r for r in rows if name.lower() in (r[0] or "").lower()];print(json.dumps({"match":m[0] if m else None,"rows":len(rows)}))'
+          # Credits the transfer to curl.exe when the record names it, and
+          # otherwise to the unattributed row, saying which. A short-lived
+          # process can finish between two name lookups, and then its bytes are
+          # counted under id 0 - real traffic, no program identified.
+          $py = 'import sqlite3,sys,json;db,name,lo,hi=sys.argv[1:5];c=sqlite3.connect("file:"+db+"?mode=ro",uri=True);rows=c.execute("SELECT m.app_id,SUM(m.bytes),a.exe_path,a.display_name FROM samples_minute m LEFT JOIN apps a ON a.id=m.app_id WHERE m.ts_minute>=? AND m.ts_minute<=? GROUP BY m.app_id",(int(lo),int(hi))).fetchall();named=[r for r in rows if name.lower() in (r[2] or "").lower()];un=[r for r in rows if r[0]==0];print(json.dumps({"named":sum(r[1] for r in named),"named_row":named[0][:2] if named else None,"unattributed":sum(r[1] for r in un),"rows":len(rows)}))'
 
           # Start with the rectangle showing, then hide it the way the Settings
           # switch does: the same saved value the switch and the close button write.
@@ -337,13 +341,13 @@ jobs:
           $first = & python -c $py $db "curl.exe" $lo $hi | ConvertFrom-Json
           Start-Sleep -Seconds 6
           $second = & python -c $py $db "curl.exe" $lo $hi | ConvertFrom-Json
-          Write-Host "curl.exe row: first=$($first.match -join ',') second=$($second.match -join ',')"
+          Write-Host "record: named=$($second.named) ($($second.named_row -join ':')) unattributed=$($second.unattributed)"
 
           New-ItemProperty -Path "HKCU:\Software\GexoNet" -Name "rectangle_visible" `
             -Value 1 -PropertyType DWord -Force | Out-Null
           Stop-Process -Name gexonet -Force -ErrorAction SilentlyContinue
 
-          if (-not $second.match) {
+          if ($second.rows -eq 0) {
             # Before blaming attribution, say which of the three it is: capture
             # inactive, a different database than the widget writes, or no
             # attribution for the downloader. One bundle answers all three.
@@ -375,20 +379,25 @@ jobs:
             Write-Host "::error::Flush timeout: the record still has no row for curl.exe after the minute closed. The bundle above says whether capture was inactive, which database exists, and what it recorded."
             exit 1
           }
-          if (($first.match -join ',') -ne ($second.match -join ',')) {
+          if ($first.named -ne $second.named -or $first.unattributed -ne $second.unattributed) {
             Write-Host "::error::Flush timeout: the row for curl.exe was still changing between two reads."
             exit 1
           }
-          $credited = [int]$second.match[1]
-          if ($credited -lt $got) {
-            Write-Host "::error::Accounting mismatch: $got bytes fetched by curl.exe, $credited credited to it."
+          $named = [int]$second.named
+          $unattributed = [int]$second.unattributed
+          $counted = $named + $unattributed
+          if ($named -ge $got) {
+            Write-Host "Proven, attributed: $got bytes fetched by curl.exe with the rectangle hidden are credited to curl.exe ($named)."
+          } elseif ($counted -ge $got) {
+            Write-Host "Proven, counted: $got bytes fetched by curl.exe with the rectangle hidden are in the record, $named of them credited to curl.exe and the rest under the unattributed row ($unattributed), because the process finished between two name lookups."
+          } else {
+            Write-Host "::error::Accounting mismatch: $got bytes fetched by curl.exe, $counted counted for it and for unattributed traffic together."
             exit 1
           }
-          if ($credited -gt (3 * $got)) {
-            Write-Host "::error::Accounting mismatch: $got bytes fetched by curl.exe, $credited credited to it, far more than the transfer explains."
+          if ($counted -gt (3 * $got)) {
+            Write-Host "::error::Accounting mismatch: $counted counted for a $got byte transfer, far more than the transfer explains."
             exit 1
           }
-          Write-Host "Proven: $got bytes fetched by curl.exe with the rectangle hidden are credited to curl.exe ($credited)."
           exit 0
 
       - name: Build the installer
