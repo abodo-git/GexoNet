@@ -11,6 +11,7 @@ using gx::Database;
 using gx::LimitEventRow;
 using gx::LimitRecord;
 using gx::RuleRecord;
+using gx::MinuteRow;
 
 namespace {
 
@@ -160,4 +161,72 @@ TEST(store_limit_events_are_kept_newest_first) {
   CHECK_EQ(events[0].bytes_used, static_cast<uint64_t>(1000));
   CHECK_EQ(events[0].limit_id, limit.id);
   CHECK_EQ(events[1].kind, std::string("warn"));
+}
+
+/* A minute belongs to exactly one local day, and the boundary minute belongs to
+ * the new one. The window the app asks for is [local midnight, next local
+ * midnight) in UTC seconds, so this is the store-level proof that a rollover
+ * while the meter is running files the last minute of one day and the first of
+ * the next in the right places, and that no minute is counted twice. */
+namespace {
+
+int64_t DaysFromCivilTest(int64_t y, unsigned m, unsigned d) {
+  y -= m <= 2;
+  const int64_t era = (y >= 0 ? y : y - 399) / 400;
+  const unsigned yoe = static_cast<unsigned>(y - era * 400);
+  const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+  const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return era * 146097 + static_cast<int64_t>(doe) - 719468;
+}
+
+}  // namespace
+
+TEST(store_a_minute_lands_in_the_local_day_it_belongs_to) {
+  Database db;
+  std::string error;
+  CHECK(db.open(TempDb("rollover"), &error));
+  CHECK(db.migrate(&error));
+
+  AppRecord app;
+  app.exe_path = "C:/Windows/System32/curl.exe";
+  app.display_name = "curl";
+  CHECK(db.upsertApp(&app, &error));
+  const uint32_t app_id = static_cast<uint32_t>(app.id);
+
+  /* 2026-12-11 00:00 local in a zone two hours ahead, as UTC seconds. */
+  const int64_t local_midnight_utc =
+      DaysFromCivilTest(2026, 12, 11) * 86400 - 2 * 3600;
+  const int64_t last_minute_of_yesterday = local_midnight_utc - 60;
+  const int64_t first_minute_of_today = local_midnight_utc;
+  const int64_t last_minute_of_today = local_midnight_utc + 86340;
+
+  std::vector<MinuteRow> rows;
+  const auto add = [&](int64_t ts, uint64_t bytes) {
+    MinuteRow r;
+    r.ts_minute = ts;
+    r.app_id = app_id;
+    r.dir = gx::Direction::Down;
+    r.bytes = bytes;
+    r.packets = 1;
+    rows.push_back(r);
+  };
+  add(last_minute_of_yesterday, 100);
+  add(first_minute_of_today, 200);
+  add(last_minute_of_today, 300);
+  CHECK(db.writeMinuteRows(rows, &error));
+
+  const uint64_t today =
+      db.totalBytes(local_midnight_utc, local_midnight_utc + 86400);
+  const uint64_t yesterday =
+      db.totalBytes(local_midnight_utc - 86400, local_midnight_utc);
+  CHECK_EQ(today, static_cast<uint64_t>(500));
+  CHECK_EQ(yesterday, static_cast<uint64_t>(100));
+
+  /* The per-program rows split the same way, so a program list for today is
+   * not carrying yesterday's last minute. */
+  std::vector<AppTotal> top;
+  CHECK(db.topApps(local_midnight_utc, local_midnight_utc + 86400, 10, &top, &error));
+  CHECK_EQ(top.size(), static_cast<size_t>(1));
+  if (!top.empty()) CHECK_EQ(top[0].bytes, static_cast<uint64_t>(500));
+  db.close();
 }
