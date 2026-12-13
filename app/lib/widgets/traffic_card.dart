@@ -162,15 +162,21 @@ class TrafficCard extends StatelessWidget {
                 // top right in English, the top left in Arabic.
                 if (onClose != null) ...<Widget>[
                   SizedBox(width: compact ? 4 : 6),
-                  Tooltip(
-                    message: closeLabel,
-                    child: InkWell(
-                      onTap: onClose,
-                      child: Padding(
-                        padding: const EdgeInsets.all(2),
-                        child: Icon(Icons.close,
-                            size: compact ? 11 : 13,
-                            color: GexoColors.secondaryText),
+                  // A bare icon is silent to a screen reader, so the control
+                  // names itself as well as showing a tooltip.
+                  Semantics(
+                    button: true,
+                    label: closeLabel,
+                    child: Tooltip(
+                      message: closeLabel,
+                      child: InkWell(
+                        onTap: onClose,
+                        child: Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: Icon(Icons.close,
+                              size: compact ? 11 : 13,
+                              color: GexoColors.secondaryText),
+                        ),
                       ),
                     ),
                   ),
