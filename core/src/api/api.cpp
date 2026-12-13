@@ -30,6 +30,7 @@
 #include "common/transfer_sink.h"
 #include "store/db.h"
 #include "common/limits.h"
+#include "common/local_time.h"
 #include "win/etw_consumer.h"
 #include "win/desktop_settings.h"
 #include "win/firewall.h"
@@ -807,7 +808,10 @@ class Runtime {
 
       const int64_t period_start =
           gx::LimitEvaluator::periodStart(rule.period, now_local, rule.anchor_day);
-      const int64_t from = period_start - localOffsetSeconds();
+      /* The offset in force at the period's own midnight, not today's: on a
+       * day the clocks move, subtracting the current offset starts the period
+       * an hour early or late and the budget counts the wrong hour. */
+      const int64_t from = gx::LocalToUtcSeconds(period_start);
       uint64_t used = 0;
       {
         std::lock_guard<std::mutex> lock(db_mutex_);
