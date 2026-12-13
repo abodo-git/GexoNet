@@ -69,6 +69,38 @@ void main() {
     expect(find.textContaining('block when reached'), findsOneWidget);
   });
 
+  testWidgets('a refused budget keeps the dialog open and shows the reason', (WidgetTester tester) async {
+    await pumpShell(tester, FakeCore(refuseLimits: true));
+    await tester.tap(find.text('Limits'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add limit'));
+    await tester.pumpAndSettle();
+    // A budget that is typed and then refused: the dialog must stay, the
+    // sentence the core sent must be visible, and the number typed must still
+    // be in the field so it can be corrected rather than retyped.
+    expect(find.text('New limit'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('warn_percent must be between 1 and 100'), findsOneWidget);
+    expect(find.text('New limit'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '5'), findsOneWidget);
+    // And nothing was stored: the screen still says there is nothing yet.
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('No limits yet'), findsOneWidget);
+  });
+
+  testWidgets('a stored budget closes the dialog', (WidgetTester tester) async {
+    await pumpShell(tester, FakeCore());
+    await tester.tap(find.text('Limits'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add limit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('New limit'), findsNothing);
+  });
+
   testWidgets('access screen offers a switch per program', (WidgetTester tester) async {
     await pumpShell(
       tester,

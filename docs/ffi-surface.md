@@ -81,16 +81,30 @@ folder before. The Windows behaviour is the same as before: every missing
 component is created, and a failure is left to the open that follows, which
 reports the real error.
 
+## A refusal the caller discards is a silent failure
+
+Range checks in the core only protect someone if the window shows the refusal.
+`addLimit` sent the request and refreshed without reading the reply, so once the
+checks landed a bad budget closed the dialog and said nothing, which is worse
+than the old behaviour: before, the value was at least stored. The reply is now
+read. On a refusal the dialog stays open, the core's own sentence is shown as it
+comes, and what was typed stays in the fields so it can be corrected rather than
+retyped. The window does not write its own version of the rule; it knows nothing
+about the bounds and should not learn them twice.
+
+`app/test/home_shell_test.dart` covers it: a fixture that refuses the budget, a
+tapped Save, and three checks, that the sentence is on screen, that the dialog is
+still there with the typed number in it, and that nothing was stored.
+
 ## Still unchecked
 
-- `addLimit` in `app/lib/app_state.dart` sends the request and then refreshes
-  without reading the reply. With the fields checked the window's own controls
-  cannot produce a refusal today, but if one ever happens the dialog closes and
-  nothing says why. That is the same family as a control that reports success
-  without doing the work, and it is recorded here rather than fixed in this
-  pass.
 - `app_id` is not checked against `scope`: a limit on a program with no program
-  id would be stored and would not fire.
+  id would be stored and would not fire. Next unit.
+- `config_json` on `gexonet_start` is reserved, not unfinished: the only caller
+  (`app/lib/core/ffi_core.dart`) passes the literal `{}` and the core reads it as
+  `(void)config_json`. It stays where it is, so the day a setting has to reach
+  the core there is a place to put it. Deleting it would cost an ABI bump and
+  buy nothing.
 - The finder's first-match rule against nested objects, as above.
 - `config_json` on `gexonet_start`, which nothing reads yet.
 - The two `CreateProcessW` calls that start another copy of this program use the

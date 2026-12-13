@@ -17,6 +17,7 @@ class FakeCore implements NetworkCore {
     this.eventAgeSeconds = 0,
     this.failHistory = false,
     this.refuseRules = false,
+    this.refuseLimits = false,
   });
 
   final List<Map<String, dynamic>> apps;
@@ -40,6 +41,9 @@ class FakeCore implements NetworkCore {
 
   /// Makes the firewall refuse a rule, the way Windows does under policy.
   bool refuseRules;
+
+  /// Makes the core refuse a budget, the way it refuses a field out of range.
+  bool refuseLimits;
   final List<String> requests = <String>[];
   /// Strings for the app's own settings, and the rectangle's four switches,
   /// which are booleans.
@@ -247,6 +251,11 @@ class FakeCore implements NetworkCore {
         'applied': false,
         'error': 'the firewall policy is managed',
       };
+    }
+    if (method == 'limits.upsert' && refuseLimits) {
+      /* The core names the field and both bounds; the window's job is to show
+       * that sentence, not to write its own. */
+      return <String, dynamic>{'error': 'warn_percent must be between 1 and 100'};
     }
     if (method == 'settings.update') {
       settings[params['key'] as String? ?? ''] = params['value'] as String? ?? '';

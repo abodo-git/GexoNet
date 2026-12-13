@@ -91,6 +91,9 @@ class LimitsScreen extends StatelessWidget {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
     int period = 0;
     int onReach = 1;
+    // The core's own sentence when it refuses the budget, shown in the dialog
+    // and left there until the value is corrected.
+    String? refusal;
     final TextEditingController budget = TextEditingController(text: '5');
     final TextEditingController warn = TextEditingController(text: '80');
 
@@ -137,23 +140,43 @@ class LimitsScreen extends StatelessWidget {
                 selected: <int>{onReach},
                 onSelectionChanged: (Set<int> v) => setLocal(() => onReach = v.first),
               ),
+              if (refusal != null) ...<Widget>[
+                const SizedBox(height: 12),
+                /* The core names the field and both bounds. The window shows
+                 * that sentence as it comes: it knows the rule, this screen does
+                 * not, and inventing a second wording would be a second place to
+                 * be wrong. */
+                Text(
+                  refusal!,
+                  style: const TextStyle(color: GexoColors.up),
+                ),
+              ],
             ],
           ),
           actions: <Widget>[
             TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.cancel)),
             FilledButton(
-              onPressed: () {
+              onPressed: () async {
                 final double gb = double.tryParse(budget.text) ?? 0;
                 final int percent = int.tryParse(warn.text) ?? 80;
-                if (gb > 0) {
-                  state.addLimit(
-                    period: period,
-                    bytes: (gb * 1000 * 1000 * 1000).round(),
-                    warnPercent: percent.clamp(1, 100),
-                    onReach: onReach,
-                  );
+                if (gb <= 0) {
+                  setLocal(() => refusal = l10n.limitRefused);
+                  return;
                 }
-                Navigator.pop(ctx);
+                /* The dialog stays open on a refusal, with what was typed still
+                 * in the fields: a budget that was not stored must not look
+                 * stored. */
+                final String? refused = await state.addLimit(
+                  period: period,
+                  bytes: (gb * 1000 * 1000 * 1000).round(),
+                  warnPercent: percent.clamp(1, 100),
+                  onReach: onReach,
+                );
+                if (refused == null) {
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  return;
+                }
+                setLocal(() => refusal = refused);
               },
               child: Text(l10n.save),
             ),

@@ -203,6 +203,12 @@ abstract class AppLocalizations {
   /// **'Add limit'**
   String get addLimit;
 
+  /// No description provided for @limitRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The budget was not saved, and the meter did not say why. Nothing was changed.'**
+  String get limitRefused;
+
   /// No description provided for @newLimit.
   ///
   /// In en, this message translates to:

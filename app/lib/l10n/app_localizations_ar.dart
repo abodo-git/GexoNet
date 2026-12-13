@@ -70,6 +70,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get addLimit => 'إضافة حد';
 
   @override
+  String get limitRefused =>
+      'لم تُحفظ الميزانية، ولم تذكر الأداة السبب. لم يتغيّر شيء.';
+
+  @override
   String get newLimit => 'حد جديد';
 
   @override

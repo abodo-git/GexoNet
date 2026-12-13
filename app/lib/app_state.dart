@@ -432,14 +432,18 @@ class AppState extends ChangeNotifier {
   int todayBytes = 0;
   int monthBytes = 0;
 
-  Future<void> addLimit({
+  /// Null when the budget was stored, or the core's own sentence saying which
+  /// field it refused and what the range is. The caller shows that sentence and
+  /// stays open: a refusal nobody reads is a silent failure, and the person
+  /// would believe they set a budget they did not set.
+  Future<String?> addLimit({
     required int period,
     required int bytes,
     required int warnPercent,
     required int onReach,
     int anchorDay = 1,
   }) async {
-    await core.request('limits.upsert', <String, Object?>{
+    final Map<String, dynamic> reply = await core.request('limits.upsert', <String, Object?>{
       'scope': 0,
       'period': period,
       'bytes': bytes,
@@ -447,7 +451,13 @@ class AppState extends ChangeNotifier {
       'on_reach': onReach,
       'anchor_day': anchorDay,
     });
+    final Object? error = reply['error'];
+    if (error != null) {
+      _log(error.toString());
+      return error.toString();
+    }
     await refresh();
+    return null;
   }
 
   Future<void> deleteLimit(int id) async {

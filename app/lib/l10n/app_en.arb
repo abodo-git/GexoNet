@@ -32,6 +32,7 @@
   "noPrograms": "No programs seen yet",
   "limits": "Limits",
   "addLimit": "Add limit",
+  "limitRefused": "The budget was not saved, and the meter did not say why. Nothing was changed.",
   "newLimit": "New limit",
   "noLimits": "No limits yet",
   "daily": "Daily",

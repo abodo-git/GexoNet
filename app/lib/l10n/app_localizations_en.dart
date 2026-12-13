@@ -70,6 +70,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addLimit => 'Add limit';
 
   @override
+  String get limitRefused =>
+      'The budget was not saved, and the meter did not say why. Nothing was changed.';
+
+  @override
   String get newLimit => 'New limit';
 
   @override
