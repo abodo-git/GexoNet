@@ -89,16 +89,16 @@ void main() {
   });
 
   Future<void> pumpShell(WidgetTester tester, String locale,
-      {bool elevated = true, bool taskExists = true}) async {
+      {bool elevated = true, bool taskExists = true, DateTime? clock}) async {
     await loadRealFonts();
     tester.view.physicalSize = const Size(900, 560);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     // One fixed clock for the app and the fixture: a golden that changes with
     // the time of day is a test that fails for a reason nobody can see.
-    final DateTime fixed = DateTime(2026, 12, 11, 14, 30);
+    final DateTime fixed = clock ?? DateTime(2026, 12, 11, 14, 30);
     final AppState state = AppState(FakeCore(
-      nowSeconds: DateTime(2026, 12, 11, 14, 30).millisecondsSinceEpoch ~/ 1000,
+      nowSeconds: fixed.millisecondsSinceEpoch ~/ 1000,
       elevated: elevated,
       taskExists: taskExists,
       apps: <Map<String, dynamic>>[
@@ -272,6 +272,24 @@ void main() {
     // them, the picture is not evidence that they are drawn.
     expect(find.byType(AppHourChart), findsOneWidget);
     await expectLater(find.byType(GexoNetApp), matchesGoldenFile('goldens/history.png'));
+  });
+
+  /* The frame the day rolls over in: twenty minutes past midnight, so the
+   * window holds yesterday evening and twenty minutes of today. The clock is
+   * injected and the fixture derives its hours from that clock, so the picture
+   * is of the boundary and not of whenever the test ran. If "today" were still
+   * yesterday's figure, or the axis stepped 86400 seconds off a local midnight,
+   * this image would show it. */
+  testWidgets('golden history just after midnight', skip: !Platform.isLinux,
+      (WidgetTester tester) async {
+    await pumpShell(tester, 'en', clock: DateTime(2026, 12, 12, 0, 20));
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(900, 1560);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppHourChart), findsOneWidget);
+    await expectLater(
+        find.byType(GexoNetApp), matchesGoldenFile('goldens/history_rollover.png'));
   });
 
   testWidgets('golden history arabic', skip: !Platform.isLinux,
