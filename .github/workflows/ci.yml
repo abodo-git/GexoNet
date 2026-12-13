@@ -312,6 +312,9 @@ jobs:
           # Completion, not start: a transfer that spans a minute boundary is
           # only fully written once the minute holding its END has closed.
           $finished = Get-Date
+          $wireAfter = (Get-NetAdapterStatistics | Measure-Object -Property ReceivedBytes -Sum).Sum
+          $wireDelta = $wireAfter - $wireBefore
+          Write-Host "adapter received $wireDelta bytes across the transfer (payload $got)"
           $got = 0
           if (Test-Path $file) { $got = (Get-Item $file).Length }
           Write-Host "curl exit $curlCode, downloaded $got of $payload bytes"
@@ -419,6 +422,9 @@ jobs:
             exit 1
           }
           Write-Host "Proven, attributed: $got bytes fetched by curl.exe are credited to curl.exe by name ($named), and the row did not grow with no transfer in flight."
+          # Reported, never enforced: does the record hold what crossed the wire,
+          # or twice it? This is the question the green gate must not answer.
+          Write-Host "wire comparison: adapter $wireDelta bytes, record $counted bytes for the window, ratio $([math]::Round($counted / [math]::Max(1,$wireDelta), 2))"
           exit 0
 
       - name: Build the installer
