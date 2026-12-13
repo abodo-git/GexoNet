@@ -278,7 +278,10 @@ jobs:
           $after = @(Get-Process -Name gexonet -ErrorAction SilentlyContinue).Count
           $second.Refresh()
           $code = if ($exited) { $second.ExitCode } else { -1 }
-          Write-Host "processes before the second launch: $before, after: $after; second launch exited: $exited with $code"
+          # Which guard it took: machine-wide, or session-local because the
+          # privilege for a global object was not there.
+          $scope = (Get-ItemProperty -Path "HKCU:\Software\GexoNet" -Name "single_instance_guard" -ErrorAction SilentlyContinue).single_instance_guard
+          Write-Host "processes before the second launch: $before, after: $after; second launch exited: $exited with $code; single-instance guard: $scope"
           Stop-Process -Name gexonet -Force -ErrorAction SilentlyContinue
           if ($before -lt 1) {
             Write-Host "::error::The first launch left nothing running, so a second one cannot be judged."
@@ -290,6 +293,10 @@ jobs:
           }
           if (-not $exited) {
             Write-Host "::error::The second launch did not exit, so a second meter is still running."
+            exit 1
+          }
+          if ($scope -ne "global" -and $scope -ne "local") {
+            Write-Host "::error::The app did not record which single-instance guard it took (got '$scope'), so the guard is a claim rather than something this check can see."
             exit 1
           }
           Write-Host "Proven: a second launch exits and leaves one meter running."

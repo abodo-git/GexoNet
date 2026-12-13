@@ -4,6 +4,7 @@
 #include <shellapi.h>
 
 #include <cstdio>
+#include <cwchar>
 #include <cstring>
 #include <string>
 
@@ -15,6 +16,26 @@
 
 /* Starts the rectangle in its own process; defined below. */
 HANDLE StartWidgetProcess();
+
+namespace {
+
+/* Which guard this process took: "global" when the machine-wide object could
+ * be created, "local" when the privilege for one was not there. Recorded where
+ * the build check can read it, because a guard nobody can observe is a claim
+ * rather than a measurement. */
+void RecordSingleInstanceScope(const wchar_t* scope) {
+  HKEY key = nullptr;
+  if (::RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\GexoNet", 0, nullptr, 0,
+                        KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS) {
+    return;
+  }
+  ::RegSetValueExW(key, L"single_instance_guard", 0, REG_SZ,
+                   reinterpret_cast<const BYTE*>(scope),
+                   static_cast<DWORD>((wcslen(scope) + 1) * sizeof(wchar_t)));
+  ::RegCloseKey(key);
+}
+
+}  // namespace
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
@@ -77,11 +98,39 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   if (widget_mode) command_line_arguments.push_back("--widget");
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
-  /* One dashboard at a time: a second launch brings the existing window forward
-   * instead of starting a second measurement session. */
-  HANDLE single = ::CreateMutexW(nullptr, FALSE, L"Local\\GexoNetDashboard");
-  const bool already_running = single != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS;
-  if (already_running && !widget_mode) {
+  /* One meter at a time, machine-wide where possible: two sessions of the same
+   * user (console and an RDP session, say) share one database, so a meter in
+   * each session would write the same minutes twice and double every total.
+   * A global object needs SeCreateGlobalPrivilege, which an ordinary user does
+   * not always have, so the session-local object is the fallback: refusing to
+   * start would be worse than the bug this closes. */
+  HANDLE single = nullptr;
+  bool already_running = false;
+  /* Only the dashboard measures, so only the dashboard takes the guard: the
+   * rectangle is a separate process that reads the published figures, and
+   * letting it hold the object would stop the dashboard from starting. */
+  if (!widget_mode) {
+    single = ::CreateMutexW(nullptr, FALSE, L"Global\\GexoNetDashboard");
+    bool used_global = single != nullptr;
+    already_running = single != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS;
+    if (!used_global) {
+      /* The global object could not be created. It may still exist and belong to
+       * a process of higher integrity, which is exactly when a second meter must
+       * not start: only a missing object means there is no machine-wide guard to
+       * honour. */
+      HANDLE existing_global = ::OpenMutexW(SYNCHRONIZE, FALSE, L"Global\\GexoNetDashboard");
+      if (existing_global != nullptr) {
+        ::CloseHandle(existing_global);
+        used_global = true;
+        already_running = true;
+      } else {
+        single = ::CreateMutexW(nullptr, FALSE, L"Local\\GexoNetDashboard");
+        already_running = single != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS;
+      }
+    }
+    RecordSingleInstanceScope(used_global ? L"global" : L"local");
+  }
+  if (already_running) {
     if (HWND existing = ::FindWindowW(nullptr, L"gexonet")) {
       ::ShowWindow(existing, SW_SHOW);
       ::SetForegroundWindow(existing);
