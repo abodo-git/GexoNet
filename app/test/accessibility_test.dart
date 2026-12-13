@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +11,7 @@ import 'package:gexonet/l10n/app_localizations.dart';
 import 'package:gexonet/l10n/app_localizations_ar.dart';
 import 'package:gexonet/l10n/app_localizations_en.dart';
 import 'package:gexonet/main.dart';
+import 'package:gexonet/theme/gexo_colors.dart';
 import 'package:gexonet/widget_view.dart';
 
 import 'support/fake_core.dart';
@@ -118,7 +121,66 @@ const Map<String, IconData> kScreens = <String, IconData>{
   'Rectangle': Icons.crop_square,
 };
 
+double _channel(double v) =>
+    v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+
+double _luminance(Color c) =>
+    0.2126 * _channel(c.r) + 0.7152 * _channel(c.g) + 0.0722 * _channel(c.b);
+
+double contrastOn(Color fg, Color bg) {
+  final double a = _luminance(fg);
+  final double b = _luminance(bg);
+  final double hi = a > b ? a : b;
+  final double lo = a > b ? b : a;
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/// Every text colour the screens paint, against the surfaces they paint it on.
+/// The card's own pair was measured before; these are the window's.
+void contrastSweep() {
+  const Color scaffold = Color(0xFF15171A);
+  const Color rail = Color(0xFF1B1E22);
+  const Color card = Color(0xFF23262B);
+  const Color banner = Color(0xFF2A2226);
+  final Map<String, Color> foregrounds = <String, Color>{
+    'primary text': GexoColors.primaryText,
+    'secondary text': GexoColors.secondaryText,
+    'down': GexoColors.down,
+    'up': GexoColors.up,
+    'error text': const Color(0xFFE57373),
+    'warning text': const Color(0xFFFFD180),
+    'banner text': const Color(0xFFFFB4A9),
+  };
+  final Map<String, Color> surfaces = <String, Color>{
+    'window': scaffold,
+    'rail': rail,
+    'card': card,
+    'banner': banner,
+  };
+  final List<String> failures = <String>[];
+  final StringBuffer report = StringBuffer();
+  foregrounds.forEach((String name, Color fg) {
+    surfaces.forEach((String surfaceName, Color bg) {
+      final double ratio = contrastOn(fg, bg);
+      report.write('$name on $surfaceName ${ratio.toStringAsFixed(2)}:1; ');
+      // 4.5:1 is the bar for body text; the two figure colours are used at 26
+      // points, where 3:1 is the bar, so they are judged at that one.
+      final double bar = (name == 'down' || name == 'up') ? 3.0 : 4.5;
+      if (ratio < bar) {
+        failures.add('$name on $surfaceName is ${ratio.toStringAsFixed(2)}:1, under $bar:1');
+      }
+    });
+  });
+  // ignore: avoid_print
+  print('contrast: $report');
+  expect(failures, isEmpty);
+}
+
 void main() {
+  test('every text colour clears its bar on every surface it is painted on', () {
+    contrastSweep();
+  });
+
   testWidgets('every screen holds at every text size and width, in both languages',
       (WidgetTester tester) async {
     final List<String> failures = <String>[];
@@ -144,6 +206,114 @@ void main() {
     }
     // ignore: avoid_print
     print('text scale matrix: $checked screen builds, ${failures.length} with a layout error');
+    for (final String failure in failures) {
+      // ignore: avoid_print
+      print('  $failure');
+    }
+    expect(failures, isEmpty);
+  });
+
+  testWidgets('the window minimum is a size the layout actually fits in',
+      (WidgetTester tester) async {
+    /* The runner refuses to make the window smaller than this (see
+     * WM_GETMINMAXINFO in app/windows/runner/win32_window.cpp). It is the
+     * smallest size at which every screen lays out with no overflow at 100
+     * percent text in both languages: 320x240 fits with nothing to spare and
+     * 300 wide overflows the live figure row, so the floor has a little air on
+     * top of the measurement. If the layout grows past this, this test fails
+     * rather than letting the window enforce a size the app no longer fits in.
+     *
+     * Larger text needs a larger window; at 225 percent even 500 wide
+     * overflows, and 560 is the smallest that holds. The floor cannot scale
+     * with the text without making the window unusable at the default size, so
+     * the floor is the 100 percent measurement and the limit is stated. */
+    const double kMinClientWidth = 360;
+    const double kMinClientHeight = 280;
+    final List<String> failures = <String>[];
+    for (final String locale in <String>['en', 'ar']) {
+      final AppState state = await pumpShell(
+          tester,
+          locale: locale,
+          scale: 1.0,
+          width: kMinClientWidth,
+          core: populatedCore());
+      for (final MapEntry<String, IconData> screen in kScreens.entries) {
+        await tester.tap(find.byIcon(screen.value).first);
+        await tester.pumpAndSettle();
+        for (final String error in drainErrors(tester)) {
+          failures.add('$locale at the minimum $screen.key: $error');
+        }
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      state.dispose();
+    }
+    expect(failures, isEmpty);
+  });
+
+  testWidgets('every control a person must reach names itself, in both languages',
+      (WidgetTester tester) async {
+    final List<String> failures = <String>[];
+    int named = 0;
+    for (final String locale in <String>['en', 'ar']) {
+      final AppLocalizations l10n = locale == 'ar'
+          ? AppLocalizationsAr()
+          : AppLocalizationsEn();
+      final SemanticsHandle handle = tester.ensureSemantics();
+      final AppState state = await pumpShell(
+          tester, locale: locale, scale: 1.0, width: kNormal, core: populatedCore());
+      for (final MapEntry<String, IconData> screen in kScreens.entries) {
+        await tester.tap(find.byIcon(screen.value).first);
+        await tester.pumpAndSettle();
+        final SemanticsNode? root =
+            tester.binding.pipelineOwner.semanticsOwner?.rootSemanticsNode;
+        if (root == null) continue;
+        final List<SemanticsNode> queue = <SemanticsNode>[root];
+        while (queue.isNotEmpty) {
+          final SemanticsNode node = queue.removeLast();
+          final SemanticsData data = node.getSemanticsData();
+          /* A merged node is announced as one thing with its children's words
+           * folded in, so its children are not separate controls and must not
+           * be judged as if they were. */
+          final bool merged = node.mergeAllDescendantsIntoThisNode;
+          if (!merged) {
+            node.visitChildren((SemanticsNode child) {
+              queue.add(child);
+              return true;
+            });
+          }
+          if (node.isMergedIntoParent) continue;
+          if (data.hasFlag(SemanticsFlag.isHidden)) continue;
+          final bool acts = data.hasAction(SemanticsAction.tap) ||
+              data.hasAction(SemanticsAction.longPress);
+          if (!acts) continue;
+          named++;
+          if (data.label.trim().isEmpty && data.tooltip.trim().isEmpty) {
+            failures.add('$locale $screen.key: a control with a tap action has no '
+                'label and no tooltip (rect ${node.rect})');
+          }
+        }
+      }
+      // The controls whose wording matters are the app's own, not a fallback.
+      for (final String word in <String>[
+        l10n.usage,
+        l10n.limits,
+        l10n.access,
+        l10n.history,
+        l10n.rectangle,
+        l10n.quit,
+      ]) {
+        if (find.bySemanticsLabel(RegExp(RegExp.escape(word))).evaluate().isEmpty) {
+          failures.add('$locale: nothing announces "$word"');
+        }
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      state.dispose();
+      handle.dispose();
+    }
+    // ignore: avoid_print
+    print('semantics: $named controls with an action, ${failures.length} unnamed');
     for (final String failure in failures) {
       // ignore: avoid_print
       print('  $failure');

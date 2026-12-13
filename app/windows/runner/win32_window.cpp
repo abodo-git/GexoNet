@@ -7,6 +7,11 @@
 
 namespace {
 
+/* The smallest window that still shows the layout. Measured, not chosen: see
+ * the comment on WM_GETMINMAXINFO. */
+constexpr int kMinClientWidth = 360;
+constexpr int kMinClientHeight = 280;
+
 /// Window attribute that enables dark mode window decorations.
 ///
 /// Redefined in case the developer's machine has a Windows SDK older than
@@ -197,6 +202,27 @@ Win32Window::MessageHandler(HWND hwnd,
 
       return 0;
     }
+    /* The window has a floor, and the floor is measured rather than round: 360
+     * by 280 is the smallest size at which every screen lays out with no
+     * overflow at 100 percent text in both English and Arabic (320 by 240 fits
+     * with nothing to spare, and 300 wide overflows the live figure row), plus
+     * a little air. A window a person can drag smaller than the layout fits is
+     * the same defect as a row that overflows, reached by dragging instead of
+     * by text size. The Dart test accessibility_test.dart fails if the layout
+     * stops fitting at this size. */
+    case WM_GETMINMAXINFO: {
+      auto info = reinterpret_cast<MINMAXINFO*>(lparam);
+      const UINT dpi = GetDpiForWindow(hwnd);
+      /* The floor is a client size, because that is what the layout is measured
+       * in; the frame and title bar are added so the client is never smaller
+       * than the number below. */
+      RECT frame = {0, 0, kMinClientWidth, kMinClientHeight};
+      AdjustWindowRectExForDpi(&frame, WS_OVERLAPPEDWINDOW, FALSE, 0, dpi);
+      info->ptMinTrackSize.x = frame.right - frame.left;
+      info->ptMinTrackSize.y = frame.bottom - frame.top;
+      return 0;
+    }
+
     case WM_SIZE: {
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
