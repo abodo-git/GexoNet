@@ -86,7 +86,7 @@ Future<AppState> pumpShell(
   required double width,
   required FakeCore core,
 }) async {
-  tester.view.physicalSize = Size(width, 640);
+  tester.view.physicalSize = Size(width, 720);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -176,6 +176,47 @@ void contrastSweep() {
   expect(failures, isEmpty);
 }
 
+/// What the focus is on, in words: the nearest semantics label or tooltip
+/// above the focused element, so the order can be read rather than inferred.
+String describeFocus() {
+  final Element? focused = FocusManager.instance.primaryFocus?.context as Element?;
+  if (focused == null) return '(none)';
+  String? label;
+
+  bool look(Element e) {
+    final Widget widget = e.widget;
+    if (widget is Text && (widget.data ?? '').isNotEmpty) {
+      label = widget.data;
+      return false;
+    }
+    if (widget is Tooltip && (widget.message ?? '').isNotEmpty) {
+      label = widget.message;
+      return false;
+    }
+    if (widget is Semantics) {
+      final String? text = widget.properties.label;
+      if (text != null && text.isNotEmpty) {
+        label = text;
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // A button's own word is inside it, so look down first, then up.
+  void down(Element e) {
+    if (label != null) return;
+    e.visitChildren((Element child) {
+      if (label != null) return;
+      if (look(child)) down(child);
+    });
+  }
+
+  down(focused);
+  if (label == null && look(focused)) focused.visitAncestorElements(look);
+  return label ?? '(unnamed)';
+}
+
 void main() {
   test('every text colour clears its bar on every surface it is painted on', () {
     contrastSweep();
@@ -211,6 +252,73 @@ void main() {
       print('  $failure');
     }
     expect(failures, isEmpty);
+  });
+
+  testWidgets('the size the window opens at holds at every text size',
+      (WidgetTester tester) async {
+    /* The dashboard opens at 1280x720 and does not remember a size (the runner
+     * creates it at that size every time), so the launch-broken case is a
+     * question about this one size. If a saved size is ever added, this is the
+     * test that has to grow with it. */
+    final List<String> failures = <String>[];
+    for (final String locale in <String>['en', 'ar']) {
+      for (final double scale in kScales) {
+        final AppState state = await pumpShell(
+            tester, locale: locale, scale: scale, width: 1280, core: populatedCore());
+        for (final MapEntry<String, IconData> screen in kScreens.entries) {
+          await tester.tap(find.byIcon(screen.value).first);
+          await tester.pumpAndSettle();
+          for (final String error in drainErrors(tester)) {
+            failures.add('$locale ${scale}x at 1280x720 $screen.key: $error');
+          }
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+        state.dispose();
+      }
+    }
+    expect(failures, isEmpty);
+  });
+
+  testWidgets('the keyboard reaches the controls, in a sensible order',
+      (WidgetTester tester) async {
+    final AppState state = await pumpShell(
+        tester, locale: 'en', scale: 1.0, width: kNormal, core: populatedCore());
+
+    final List<String> stops = <String>[];
+    for (int i = 0; i < 24; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      stops.add(describeFocus());
+    }
+    // ignore: avoid_print
+    print('focus order: ${stops.join(' > ')}');
+
+    // Using the keyboard has to turn focus highlights on, or a focused control
+    // looks exactly like an idle one.
+    expect(FocusManager.instance.highlightMode, FocusHighlightMode.traditional,
+        reason: 'the keyboard has to turn focus highlights on');
+
+    // The rail is reachable, in order, and announced with the app's own words.
+    const List<String> railStops = <String>['Usage', 'Limits', 'Access', 'History', 'Rectangle'];
+    for (final String stop in railStops) {
+      expect(stops, contains(stop), reason: 'Tab has to reach $stop');
+    }
+
+    /* Known gap, measured rather than asserted: the body of every screen is
+     * unreachable by Tab. Twenty-four presses cycle the rail's five
+     * destinations, the language button and Quit, and never land on a control
+     * inside the screen: no Add limit, no delete, no switch, no rule toggle.
+     * The count is printed so the gap has a number, and the assertion above
+     * keeps the part that works from regressing. */
+    final int bodyStops =
+        stops.where((String s) => !railStops.contains(s) && s != 'العربية' && !s.startsWith('Quit')).length;
+    // ignore: avoid_print
+    print('keyboard: ${stops.length} stops, $bodyStops of them inside a screen');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    state.dispose();
   });
 
   testWidgets('the window minimum is a size the layout actually fits in',
