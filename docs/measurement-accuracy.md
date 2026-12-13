@@ -60,7 +60,43 @@ touched by them.
   Windows' own data-usage screen does, is unverified on a device.
 - PID reuse for very short-lived processes: the registry guards against it, but
   a fast pid recycle has not been exercised.
-- A late event for a minute already written is counted and reported, not folded
-  back into that minute.
+- A late event for a minute already written is counted and reported, and its
+  bytes are filed into the oldest minute still open rather than dropped; they
+  are not folded back into the minute they belong to.
 - The M1 gate compares per-process bytes against the adapter delta on Windows;
   that is the only end-to-end check of attribution so far.
+
+## Time: the rule that five defects came from
+
+A single offset applied to a range, or a current offset applied to a past
+instant, is wrong whenever the offset has moved. Egypt moves twice a year, so
+this is not a hypothetical here.
+
+The five, all fixed and each with a test that fails without the fix:
+
+1. The week window and "yesterday" were computed by subtracting 86,400 seconds
+   from a local midnight, which is 23:00 or 01:00 rather than midnight on the
+   two days a year a day is not 24 hours long. Measured in Cairo on 2026-04-25:
+   an hour early. Days are counted on the calendar now.
+2. A budget's period start was converted to UTC with today's offset instead of
+   the offset in force at that period's own midnight, so on a change day a daily
+   budget counted an hour of the day before.
+3. The seven-day chart bucketed days by dividing by 86,400 in SQL, and the app
+   then worked out the seven column starts by adding 86,400 six times. Both are
+   wrong on a 25-hour day: the chart printed Thursday twice. Days are local
+   calendar days now, each boundary resolved with that day's offset, in the core
+   and in the app.
+4. A clock that goes backwards (a daylight-saving change or a hand-set clock)
+   made every event look late, and late bytes used to be dropped: an hour of
+   traffic could vanish. They are filed into the oldest minute still open.
+5. Sleep and resume were checked and are correct: the open minute is flushed
+   once, nothing is invented for the gap, and the first event after waking lands
+   in its own minute.
+
+One thing that looks like a defect and is not: the 24-hour axis can show five
+hours between its last two labels. The window is 24 hours of *data*, and the
+labels are the wall clock at each six-hour point, so a change inside the window
+makes one step five hours of clock time.
+
+The core tests run twice in CI, once in UTC and once with TZ=Africa/Cairo,
+because in UTC none of this can fail.
