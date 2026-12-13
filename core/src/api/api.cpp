@@ -265,7 +265,7 @@ class Runtime {
                                                             : std::string();
     const double last_app_bps =
         last_app_id_ != 0 ? rates_.rate(last_app_id_, Direction::Down, now, 3) : 0.0;
-    char buf[768];
+    char buf[1024];
     std::snprintf(buf, sizeof(buf),
                   "{\"down_bps\":%.0f,\"up_bps\":%.0f,\"top_app_id\":%u,"
                   "\"top_app_name\":\"%s\","
@@ -273,7 +273,10 @@ class Runtime {
                   "\"lost_events\":%llu,\"decode_failures\":%llu,"
                   "\"late_events\":%llu,\"late_bytes\":%llu,"
                   "\"persist_failures\":%llu,\"unsaved_bytes\":%llu,"
-                  "\"discarded_bytes\":%llu,\"etw_ended\":%s,"
+                  "\"discarded_bytes\":%llu,"
+                  "\"name_lookups_ok\":%llu,\"name_lookups_failed\":%llu,"
+                  "\"unattributed_events\":%llu,\"unattributed_bytes\":%llu,"
+                  "\"etw_ended\":%s,"
                   "\"last_app_name\":\"%s\",\"last_app_bps\":%.0f}",
                   down, up, has_top ? top_app : 0u, JsonEscape(top_name).c_str(),
                   has_top ? static_cast<double>(top_bytes) / 10.0 : 0.0,
@@ -286,6 +289,10 @@ class Runtime {
                   static_cast<unsigned long long>(persist_failures_),
                   static_cast<unsigned long long>(aggregator_.unsavedBytes()),
                   static_cast<unsigned long long>(aggregator_.discardedBytes()),
+                  static_cast<unsigned long long>(name_lookups_ok_),
+                  static_cast<unsigned long long>(name_lookups_failed_),
+                  static_cast<unsigned long long>(unattributed_events_),
+                  static_cast<unsigned long long>(unattributed_bytes_),
                   stats.ended ? "true" : "false",
                   JsonEscape(last_app_name).c_str(), last_app_bps);
     return std::string(buf);
@@ -612,6 +619,7 @@ class Runtime {
       ++name_attempts_[e.pid];
       ProcessInfo info;
       if (gx::queryProcess(e.pid, &info)) {
+        ++name_lookups_ok_;
         apps_.emplace(e.pid, info);
         /* One row per program, so history survives the process exiting. */
         gx::AppRecord record;
@@ -625,9 +633,17 @@ class Runtime {
           pid_app_[e.pid] = static_cast<uint32_t>(record.id);
           app_names_[static_cast<uint32_t>(record.id)] = info.display_name;
         }
+      } else {
+        /* The process was gone, or would not open. Counted so the window can
+         * say how much traffic it could not name, and why. */
+        ++name_lookups_failed_;
       }
     }
     const uint32_t app_id = pid_app_.count(e.pid) ? pid_app_[e.pid] : 0;
+    if (app_id == 0) {
+      ++unattributed_events_;
+      unattributed_bytes_ += e.size;
+    }
     /* The last program to move bytes, which is what the rectangle shows: he
      * asked for the most recent one, not the biggest of the day. */
     if (app_id != 0) {
@@ -804,6 +820,10 @@ class Runtime {
   std::map<uint32_t, int> name_attempts_;
   std::map<int64_t, gx::LimitState> limit_states_;
   uint64_t persist_failures_ = 0;
+  uint64_t name_lookups_ok_ = 0;
+  uint64_t name_lookups_failed_ = 0;
+  uint64_t unattributed_events_ = 0;
+  uint64_t unattributed_bytes_ = 0;
   std::thread ticker_;
   GxEventCallback cb_ = nullptr;
   void* user_ = nullptr;
