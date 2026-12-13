@@ -86,6 +86,36 @@ TEST(abi_a_limit_without_a_budget_is_refused) {
   CHECK(json.find("error") != std::string::npos);
 }
 
+/* A field that is present but wrong is refused, and the reply names the field
+ * and both bounds. Clamping would leave the caller believing it set a value it
+ * did not, and a budget that quietly became something nobody chose is the
+ * difference between a warning at 80 percent and one that never fires. */
+TEST(abi_a_limit_field_out_of_range_is_refused_by_name) {
+  const struct {
+    const char* params;
+    const char* field;
+    const char* bounds;
+  } cases[] = {
+      {"{\"scope\":0,\"bytes\":1000,\"warn_percent\":250}", "warn_percent", "between 1 and 100"},
+      {"{\"scope\":0,\"bytes\":1000,\"warn_percent\":0}", "warn_percent", "between 1 and 100"},
+      {"{\"scope\":0,\"bytes\":1000,\"anchor_day\":40}", "anchor_day", "between 1 and 31"},
+      {"{\"scope\":0,\"bytes\":1000,\"period\":7}", "period", "0 or 1"},
+      {"{\"scope\":0,\"bytes\":1000,\"on_reach\":9}", "on_reach", "0, 1 or 2"},
+      {"{\"scope\":3,\"bytes\":1000}", "scope", "0 or 1"},
+  };
+  const std::string before = Take(gexonet_query("limits.list", "{}"));
+  for (const auto& c : cases) {
+    const std::string reply = Take(gexonet_request("limits.upsert", c.params));
+    CHECK(reply.find("\"error\"") != std::string::npos);
+    CHECK(reply.find(c.field) != std::string::npos);
+    CHECK(reply.find(c.bounds) != std::string::npos);
+  }
+  /* And a refused value changed nothing: the list is the same as before the
+   * six attempts, not merely missing one substring. */
+  const std::string after = Take(gexonet_query("limits.list", "{}"));
+  CHECK_EQ(before, after);
+}
+
 TEST(abi_settings_round_trip) {
   const std::string saved = Take(
       gexonet_request("settings.update", "{\"key\":\"language\",\"value\":\"ar\"}"));

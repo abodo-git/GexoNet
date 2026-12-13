@@ -32,10 +32,14 @@ what each handler does with the value it gets.
   damage: a byte budget of zero or less returns "a limit needs a byte budget"
   instead of writing a row that would alert on every byte. That is a value
   present but wrong being refused, and it is the pattern the rest should follow.
-- The same handler does not range-check `warn_percent`, `on_reach`, `period` or
-  `anchor_day`. A warn percentage of 500 would be stored as given. The app sends
-  these from its own controls, so the exposure is a wrong row rather than a
-  wrong action, but the review records it as unchecked rather than safe.
+- The same handler now range-checks every field it stores: `scope` 0 or 1,
+  `period` 0 or 1, `warn_percent` 1 to 100, `on_reach` 0, 1 or 2, `anchor_day` 1
+  to 31. Each refusal names the field and both bounds, and nothing is written.
+  Refusing rather than clamping is deliberate: a clamped value is one the caller
+  believes it set, and a budget that quietly became something nobody chose is the
+  difference between a warning at 80 percent and one that never fires.
+  `core/tests/test_abi.cpp` drives each field through the ABI and then checks
+  the stored list is byte for byte what it was before the attempts.
 - A finder matches the first occurrence of the key name anywhere in the string.
   A nested object carrying the same key name would win over the outer one. No
   request on this surface sends nested objects today, and the comment in the
@@ -79,8 +83,14 @@ reports the real error.
 
 ## Still unchecked
 
-- A wrong `warn_percent`, `on_reach`, `period` or `anchor_day` is stored as sent,
-  as above.
+- `addLimit` in `app/lib/app_state.dart` sends the request and then refreshes
+  without reading the reply. With the fields checked the window's own controls
+  cannot produce a refusal today, but if one ever happens the dialog closes and
+  nothing says why. That is the same family as a control that reports success
+  without doing the work, and it is recorded here rather than fixed in this
+  pass.
+- `app_id` is not checked against `scope`: a limit on a program with no program
+  id would be stored and would not fire.
 - The finder's first-match rule against nested objects, as above.
 - `config_json` on `gexonet_start`, which nothing reads yet.
 - The two `CreateProcessW` calls that start another copy of this program use the

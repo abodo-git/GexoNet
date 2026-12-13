@@ -376,6 +376,25 @@ class Runtime {
     limit.anchor_day = static_cast<int>(JsonInt(params, "anchor_day", 1));
     limit.enabled = JsonInt(params, "enabled", 1) != 0;
     if (limit.bytes <= 0) return std::string("{\"error\":\"a limit needs a byte budget\"}");
+    /* Refused, not clamped. A clamped value is a value the caller believes it
+     * set, and a budget that silently became something nobody chose is the
+     * difference between a warning at 80 percent and one that never fires. Each
+     * message names the field and both bounds, because the reader is fixing the
+     * caller. */
+    const auto refuse = [](const char* why) {
+      return std::string("{\"error\":\"") + why + "\"}";
+    };
+    if (limit.scope != 0 && limit.scope != 1) return refuse("scope must be 0 or 1");
+    if (limit.period != 0 && limit.period != 1) return refuse("period must be 0 or 1");
+    if (limit.warn_percent < 1 || limit.warn_percent > 100) {
+      return refuse("warn_percent must be between 1 and 100");
+    }
+    if (limit.on_reach < 0 || limit.on_reach > 2) {
+      return refuse("on_reach must be 0, 1 or 2");
+    }
+    if (limit.anchor_day < 1 || limit.anchor_day > 31) {
+      return refuse("anchor_day must be between 1 and 31");
+    }
     if (!db_.upsertLimit(&limit, error)) return std::string();
     char buf[96];
     std::snprintf(buf, sizeof(buf), "{\"id\":%lld}", static_cast<long long>(limit.id));
