@@ -170,7 +170,10 @@ jobs:
         run: flutter test
       - name: Build the Windows runner
         working-directory: app
-        run: flutter build windows --debug
+        run: |
+          flutter build windows --debug \
+            --dart-define=GX_COMMIT=${{ github.sha }} \
+            --dart-define=GX_BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   package-windows:
     name: Package the Windows build
     runs-on: windows-2022
@@ -191,7 +194,9 @@ jobs:
         working-directory: app
         run: |
           flutter pub get
-          flutter build windows --release
+          flutter build windows --release `
+            --dart-define=GX_COMMIT=${{ github.sha }} `
+            --dart-define=GX_BUILD_TIME=$((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))
       - name: Put the core next to the app, as the installer does
         run: |
           Copy-Item -Path "core\build\Release\gx_core.dll" -Destination "app\build\windows\x64\runner\Release\gexonet_core.dll" -Force

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../build_info.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/appearance.dart';
 import '../theme/gexo_colors.dart';
@@ -410,14 +411,31 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
             child: Text(l10n.appearanceSave)),
         /* The published page promised the first-run explanation would be
          * reopenable. There is no About screen and this needs none. */
+        /* «كيف يعمل» and, beside it, which build this is. Two builds went out
+         * overnight both numbered 0.1.2 and the only way to tell them apart was
+         * what the interface looked like; the commit and the build time come
+         * from the build itself, so they cannot go stale, and a build that
+         * carried neither draws nothing rather than a blank slot. */
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: TextButton(
-            style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 4)),
-            onPressed: () => widget.state.reopenFirstRun(),
-            child: Text(l10n.firstRunReopen),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              TextButton(
+                style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 4)),
+                onPressed: () => widget.state.reopenFirstRun(),
+                child: Text(l10n.firstRunReopen),
+              ),
+              if (BuildInfo.label.isNotEmpty) ...<Widget>[
+                const SizedBox(width: 8),
+                Text(BuildInfo.label,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(
+                        color: GexoColors.secondaryText, fontSize: 11)),
+              ],
+            ],
           ),
         ),
         if (_saved && _refusal.isEmpty)
