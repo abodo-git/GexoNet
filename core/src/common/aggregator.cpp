@@ -55,6 +55,14 @@ std::vector<MinuteRow> Aggregator::drainClosed(int64_t now_sec) {
   return out;
 }
 
+std::vector<MinuteRow> Aggregator::drainAll() {
+  std::vector<MinuteRow> out;
+  out.reserve(rows_.size());
+  for (const auto& kv : rows_) out.push_back(kv.second);
+  rows_.clear();
+  return out;
+}
+
 std::vector<MinuteRow> Aggregator::currentMinute(int64_t now_sec) const {
   const int64_t cutoff = floorMinute(now_sec);
   std::vector<MinuteRow> out;

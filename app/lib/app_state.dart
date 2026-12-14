@@ -281,7 +281,19 @@ class AppState extends ChangeNotifier {
   }
 
   /// Ends the app: the rectangle runs in a job object, so it goes with it.
-  void quit() {
+  ///
+  /// The core is stopped first, and that is not tidiness: the open minute lives
+  /// in memory until something closes it, and quitting used to exit the process
+  /// with that minute still in it. At a hundred megabits that is up to about
+  /// 750 MB per quit, and it is why the app's totals could never be reconciled
+  /// with Windows' own screen. stop() writes the closed minutes and the open
+  /// one, and only then does the process go.
+  Future<void> quit() async {
+    try {
+      await core.stop();
+    } catch (e) {
+      _log(e);
+    }
     io.exit(0);
   }
 
@@ -316,22 +328,23 @@ class AppState extends ChangeNotifier {
         'to': now + 60,
         'limit': 30,
       });
-      final Map<String, dynamic> month =
-          await core.query('history.top_apps', <String, Object?>{
-        'from': monthStart,
-        'to': now + 60,
-        'limit': 1,
-      });
+      /* The month's total, from the same series everything else reads.
+       *
+       * It used to be history.top_apps with limit 1: the biggest single
+       * program's bytes, printed under «هذا الشهر» as if it were the month. A
+       * figure that is the wrong figure is worse than a missing one, and the
+       * dashboard's month line is the one he was told to trust. */
+      final Map<String, dynamic> monthSeries = await core.query('history.series',
+          <String, Object?>{'from': monthStart, 'to': now + 60, 'granularity': 86400});
       final List<dynamic> raw = (top['apps'] as List<dynamic>?) ?? <dynamic>[];
       apps = raw
           .map((dynamic e) => AppUsage.fromJson(e as Map<String, dynamic>))
           .where((AppUsage a) => a.bytes > 0)
           .toList(growable: false);
-      final List<dynamic> monthRows = (month['apps'] as List<dynamic>?) ?? <dynamic>[];
-      monthBytes = monthRows.isEmpty
-          ? 0
-          : (monthRows.first as Map<String, dynamic>)['bytes'] as int? ?? 0;
-      todayBytes = apps.fold<int>(0, (int sum, AppUsage a) => sum + a.bytes);
+      monthBytes = ((monthSeries['points'] as List<dynamic>?) ?? <dynamic>[]).fold<int>(
+          0,
+          (int sum, dynamic point) =>
+              sum + (((point as Map<String, dynamic>)['bytes'] as num?)?.toInt() ?? 0));
 
       final Map<String, dynamic> series = await core.query('history.series',
           <String, Object?>{'from': now - 1800, 'to': now + 60, 'granularity': 60});
@@ -416,6 +429,11 @@ class AppState extends ChangeNotifier {
       );
       todayDownBytes = todayBuckets.isEmpty ? 0 : todayBuckets.first.down;
       todayUpBytes = todayBuckets.isEmpty ? 0 : todayBuckets.first.up;
+      /* One definition of today for the whole product. The dashboard used to
+       * add up the per-program rows and the strip added up the series, so the
+       * two windows he has open at once could disagree about the same day. Both
+       * now read this, which is the series. */
+      todayBytes = todayDownBytes + todayUpBytes;
       yesterdayStartSecond = last7Days.length >= 2
           ? last7Days[last7Days.length - 2].startSecond
           : dayStartSeconds;

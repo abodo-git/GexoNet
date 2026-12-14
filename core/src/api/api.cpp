@@ -241,7 +241,10 @@ class Runtime {
     etw_.stop();
     if (name_poller_.joinable()) name_poller_.join();
     if (ticker_.joinable()) ticker_.join();
+    /* The closed minutes first, then the one that is still open: quitting is
+     * the last chance anything in memory has to reach the database. */
     flushClosedMinutes(nowSeconds());
+    flushOpenMinute();
   }
 
   std::string liveSnapshot() {
@@ -758,6 +761,32 @@ class Runtime {
     /* Stored once, against the program that moved the bytes. The machine total
      * exists only for the live rates. */
     gx::RecordTransfer(&aggregator_, &rates_, ts_sec, app_id, e.dir, e.size);
+  }
+
+  /* The minute that is still open, written on the way out. Same failure rule as
+   * the closed minutes: a write that fails puts the rows back and counts it,
+   * rather than pretending the traffic was never there. */
+  void flushOpenMinute() {
+    const int64_t now = nowSeconds();
+    std::vector<MinuteRow> rows;
+    {
+      std::lock_guard<std::mutex> lock(data_mutex_);
+      rows = aggregator_.drainAll();
+    }
+    if (rows.empty()) return;
+    std::string error;
+    bool saved = false;
+    {
+      std::lock_guard<std::mutex> lock(db_mutex_);
+      saved = db_.isOpen() && db_.writeMinuteRows(rows, &error);
+    }
+    if (!saved) {
+      std::lock_guard<std::mutex> lock(data_mutex_);
+      ++persist_failures_;
+      return;
+    }
+    std::lock_guard<std::mutex> lock(db_mutex_);
+    if (db_.isOpen()) db_.rebuildRollups(now - 7200, now + 60, 0, &error);
   }
 
   void flushClosedMinutes(int64_t now) {

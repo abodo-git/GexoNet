@@ -35,6 +35,15 @@ class Aggregator {
    * Removes those rows from live state. Safe to call every second. */
   std::vector<MinuteRow> drainClosed(int64_t now_sec);
 
+  /* Every row, including the minute that is still open.
+   *
+   * drainClosed leaves the current minute in memory because it is not finished.
+   * On quit there is no later tick to finish it: the process exits and that
+   * minute is lost, which at a hundred megabits is up to about 750 MB per quit
+   * and is exactly why the app's totals could never be reconciled with
+   * Windows' own. Called once, on the way out. */
+  std::vector<MinuteRow> drainAll();
+
   /* Rows for the minute containing now_sec, for the live widget. */
   std::vector<MinuteRow> currentMinute(int64_t now_sec) const;
 

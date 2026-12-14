@@ -216,3 +216,35 @@ TEST(aggregator_gives_up_on_minutes_too_old_to_retry_and_counts_them) {
   CHECK_EQ(a.discardedBytes(), static_cast<uint64_t>(900));
   CHECK_EQ(a.liveRowCount(), static_cast<size_t>(0));
 }
+
+TEST(aggregator_drains_the_open_minute_on_the_way_out) {
+  /* Quitting is the last chance anything in memory has to reach the database.
+   * drainClosed deliberately leaves the current minute behind, because a minute
+   * that is still running is not finished; on quit there is no later tick to
+   * finish it, and the traffic in it used to be lost - up to about 750 MB at a
+   * hundred megabits for every quit. */
+  Aggregator a;
+  /* On a minute boundary, so "the open minute" in this test is one minute. */
+  const int64_t t = 1765449960;
+  a.add(t, 7, Direction::Down, 1000);
+  a.add(t + 30, 7, Direction::Up, 250);
+  a.add(t - 60, 8, Direction::Down, 400); /* the minute before, already closed */
+
+  /* The closed minute is drained first, as stop() does, and the open one is
+   * still there afterwards. */
+  const auto closed = a.drainClosed(t + 40);
+  CHECK_EQ(closed.size(), static_cast<size_t>(1));
+  CHECK_EQ(a.currentMinute(t + 40).size(), static_cast<size_t>(2));
+
+  const auto all = a.drainAll();
+  CHECK_EQ(all.size(), static_cast<size_t>(2));
+  const MinuteRow* down = findRow(all, 7, Direction::Down);
+  const MinuteRow* up = findRow(all, 7, Direction::Up);
+  CHECK(down != nullptr);
+  CHECK(up != nullptr);
+  if (down) CHECK_EQ(down->bytes, static_cast<uint64_t>(1000));
+  if (up) CHECK_EQ(up->bytes, static_cast<uint64_t>(250));
+  /* And nothing is left in memory to be counted twice. */
+  CHECK_EQ(a.currentMinute(t + 40).size(), static_cast<size_t>(0));
+  CHECK_EQ(a.liveRowCount(), static_cast<size_t>(0));
+}
