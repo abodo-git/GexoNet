@@ -327,6 +327,38 @@ void main() {
     expect(find.text('0'), findsNothing);
   });
 
+  testWidgets('at the smallest window «الباقي» keeps its figure', (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    core.settings['appearance'] = jsonEncode(<String, dynamic>{'view': 2});
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 42500000,
+      'up_bps': 3100000,
+      'top_app_bps': 18400000,
+      'events': 1200,
+      'bytes': 3000000000,
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      'top_name': 'chrome.exe',
+      'last_app_name': 'chrome.exe',
+      'last_app_bps': 500000,
+      'mode': 1,
+      'remaining_bytes': 58000000000,
+      'package_bytes': 107374182400,
+      'month_bytes': 49374182400,
+      'renew_day': 3,
+    });
+    // The smallest size the rectangle can be dragged to.
+    tester.view.physicalSize = const Size(180, 100);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await pumpWidgetCard(tester, core);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Rule 2: what is left is the one number the mode exists for, so it is the
+    // last thing to give way, not the first.
+    expect(find.text('58'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('«حساب الشهر» draws the chart the appearance asks for',
       (WidgetTester tester) async {
     final FakeCore core = FakeCore();
