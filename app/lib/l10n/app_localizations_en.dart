@@ -608,7 +608,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get limitBlockMigrated =>
-      'Your total limit was set to block, and a total limit does not block. GexoNet changed it to a warning, not you. To block a program, use Block programs.';
+      'Your total limit was set to block, and a total limit does not block. GexoNet changed it to a warning, not you. To block a program, set a limit on one program in Limits.';
 
   @override
   String get limitScopeLine => 'The whole line';

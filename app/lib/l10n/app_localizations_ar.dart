@@ -611,7 +611,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get limitBlockMigrated =>
-      'حدّك الكلي كان مضبوطًا على الحجب، والحد الكلي لا يحجب. غيّره GexoNet إلى تنبيه، لا أنت. لحجب برنامج، استخدم «حجب البرامج».';
+      'حدّك الكلي كان مضبوطًا على الحجب، والحد الكلي لا يحجب. غيّره GexoNet إلى تنبيه، لا أنت. لحجب برنامج، اضبط حدًّا على برنامج بعينه في «الحدود».';
 
   @override
   String get limitScopeLine => 'الخط كله';

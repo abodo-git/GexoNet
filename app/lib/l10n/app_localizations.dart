@@ -1094,7 +1094,7 @@ abstract class AppLocalizations {
   /// No description provided for @limitBlockMigrated.
   ///
   /// In en, this message translates to:
-  /// **'Your total limit was set to block, and a total limit does not block. GexoNet changed it to a warning, not you. To block a program, use Block programs.'**
+  /// **'Your total limit was set to block, and a total limit does not block. GexoNet changed it to a warning, not you. To block a program, set a limit on one program in Limits.'**
   String get limitBlockMigrated;
 
   /// No description provided for @limitScopeLine.
