@@ -273,5 +273,9 @@
       }
     }
   },
-  "firstRunReopen": "How it works"
+  "firstRunReopen": "How it works",
+  "todayNothingYet": "Nothing today yet.",
+  "historyNone": "No history yet. The record starts on the first day this PC uses the internet, and it stays on this PC.",
+  "yesterdayQuiet": "This PC used no internet that day.",
+  "limitsNoneBody": "No limits yet. A limit warns you or blocks at an amount you choose, 40 GB a month, say."
 }

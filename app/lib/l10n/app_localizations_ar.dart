@@ -534,4 +534,18 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get firstRunReopen => 'كيف يعمل';
+
+  @override
+  String get todayNothingYet => 'لم يمرّ شيء اليوم بعد.';
+
+  @override
+  String get historyNone =>
+      'لا يوجد سجل بعد. يبدأ السجل من أول يوم يستخدم فيه الجهاز الإنترنت، ويبقى على هذا الجهاز.';
+
+  @override
+  String get yesterdayQuiet => 'لم يستخدم الجهاز الإنترنت في هذا اليوم.';
+
+  @override
+  String get limitsNoneBody =>
+      'لا توجد حدود بعد. الحد ينبّهك أو يمنع عند مقدار تحدده، مثل 40 غيغابايت في الشهر.';
 }

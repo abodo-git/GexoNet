@@ -52,7 +52,9 @@ class LimitsScreen extends StatelessWidget {
         if (state.limits.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Text(l10n.noLimits,
+            /* What a limit is, not only that there is none: the empty screen is
+             * where a person learns what the screen is for. */
+            child: Text(l10n.limitsNoneBody,
                 style: const TextStyle(color: GexoColors.secondaryText)),
           )
         else

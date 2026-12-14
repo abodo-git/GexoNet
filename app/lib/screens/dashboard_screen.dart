@@ -91,6 +91,18 @@ class DashboardScreen extends StatelessWidget {
                      * the figures and not inside the program list: every row of
                      * that list is a program, and a row that is not a program
                      * teaches the person the list means something it does not. */
+                    /* A zero today is only allowed with its reason beside it:
+                     * the figure says 0 and the sentence says why it is 0. */
+                    if (state.todayFigure == 0)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          l10n.todayNothingYet,
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(
+                              color: GexoColors.secondaryText, fontSize: 12),
+                        ),
+                      ),
                     if (state.snapshot.adapterUnattributedBytes > 0)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),

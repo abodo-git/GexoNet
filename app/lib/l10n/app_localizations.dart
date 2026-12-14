@@ -964,6 +964,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'How it works'**
   String get firstRunReopen;
+
+  /// No description provided for @todayNothingYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing today yet.'**
+  String get todayNothingYet;
+
+  /// No description provided for @historyNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No history yet. The record starts on the first day this PC uses the internet, and it stays on this PC.'**
+  String get historyNone;
+
+  /// No description provided for @yesterdayQuiet.
+  ///
+  /// In en, this message translates to:
+  /// **'This PC used no internet that day.'**
+  String get yesterdayQuiet;
+
+  /// No description provided for @limitsNoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No limits yet. A limit warns you or blocks at an amount you choose, 40 GB a month, say.'**
+  String get limitsNoneBody;
 }
 
 class _AppLocalizationsDelegate

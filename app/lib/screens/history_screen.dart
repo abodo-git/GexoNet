@@ -49,6 +49,13 @@ class HistoryScreen extends StatelessWidget {
     final bool rtl = l10n.localeName == 'ar';
     final String locale = l10n.localeName;
 
+    /* No record at all is one fact about the whole screen, not two charts of
+     * zeros: a chart of nothing is a picture of a measurement that did not
+     * happen, and the person reads it as a broken chart. */
+    final bool noRecord = state.yesterdayBytes == 0 &&
+        state.last7Days.every((TrafficBucket b) => b.total == 0) &&
+        state.yesterdayApps.isEmpty;
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: <Widget>[
@@ -58,6 +65,10 @@ class HistoryScreen extends StatelessWidget {
                 .titleMedium
                 ?.copyWith(color: GexoColors.primaryText)),
         const SizedBox(height: 8),
+        if (noRecord)
+          Text(l10n.historyNone,
+              style: const TextStyle(color: GexoColors.secondaryText, fontSize: 13))
+        else ...[
         // The date is on the headline on purpose: "yesterday" is a calendar day
         // and the chart below is a rolling twenty-four hours, so the two are
         // different windows. Saying which day it is stops the two numbers
@@ -73,6 +84,14 @@ class HistoryScreen extends StatelessWidget {
                  * it belongs to, on the one line that says how much was used. */
                 '\u2066${formatBytes(state.yesterdayBytes)}\u2069'),
             style: const TextStyle(color: GexoColors.primaryText, fontSize: 18)),
+        /* A zero for a day that had nothing in it, with the reason under it: a
+         * quiet day is not a day the app failed to record. */
+        if (state.yesterdayBytes == 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(l10n.yesterdayQuiet,
+                style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
+          ),
         const SizedBox(height: 16),
         Text(l10n.last24Hours,
             style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
@@ -141,6 +160,7 @@ class HistoryScreen extends StatelessWidget {
             axisMax: axisMaximumFor(state.last24Hours
                 .fold<int>(0, (int m, TrafficBucket b) => b.total > m ? b.total : m)),
           ),
+        ],
       ],
     );
   }

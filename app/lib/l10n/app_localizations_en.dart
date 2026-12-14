@@ -530,4 +530,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get firstRunReopen => 'How it works';
+
+  @override
+  String get todayNothingYet => 'Nothing today yet.';
+
+  @override
+  String get historyNone =>
+      'No history yet. The record starts on the first day this PC uses the internet, and it stays on this PC.';
+
+  @override
+  String get yesterdayQuiet => 'This PC used no internet that day.';
+
+  @override
+  String get limitsNoneBody =>
+      'No limits yet. A limit warns you or blocks at an amount you choose, 40 GB a month, say.';
 }

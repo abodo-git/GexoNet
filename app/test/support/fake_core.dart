@@ -17,6 +17,7 @@ class FakeCore implements NetworkCore {
     this.eventAgeSeconds = 0,
     this.failHistory = false,
     this.emptyHistory = false,
+    this.quietYesterday = false,
     this.refuseRules = false,
     this.refuseLimits = false,
   }) : initialLimits = limits;
@@ -95,6 +96,9 @@ class FakeCore implements NetworkCore {
   /// Windows ended the measurement session, for the screens that have to say
   /// why a figure is zero or a list is empty.
   bool etwEnded = false;
+
+  /// A week with traffic but yesterday quiet, for the empty-day sentence.
+  bool quietYesterday = false;
 
   /// Nothing ever recorded: the fixture of a machine that has just been
   /// switched on, which is what the first run is about.
@@ -232,6 +236,21 @@ class FakeCore implements NetworkCore {
           ],
         };
       case 'history.series':
+        if (quietYesterday) {
+          final int now = nowSeconds ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
+          final int from = (params['from'] as int?) ?? (now - 1800);
+          final int to = (params['to'] as int?) ?? (now + 60);
+          /* Yesterday quiet: only the day before yesterday and older carry
+           * traffic, which is what a real quiet day looks like. */
+          final List<Map<String, dynamic>> points = <Map<String, dynamic>>[];
+          for (int ts = (from ~/ 86400) * 86400; ts < to; ts += 86400) {
+            final bool isYesterday = ts <= now - 86400 && ts > now - 2 * 86400;
+            if (isYesterday) continue;
+            points.add(<String, dynamic>{'ts': ts, 'dir': 0, 'bytes': 5000000});
+            points.add(<String, dynamic>{'ts': ts, 'dir': 1, 'bytes': 1000000});
+          }
+          return <String, dynamic>{'points': points};
+        }
         final int now = nowSeconds ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
         final int granularity = (params['granularity'] as int?) ?? 60;
         final int from = (params['from'] as int?) ?? (now - 1800);

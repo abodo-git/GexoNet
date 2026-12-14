@@ -46,7 +46,8 @@ void main() {
     await pumpShell(tester, FakeCore());
     await tester.tap(find.text('Limits'));
     await tester.pumpAndSettle();
-    expect(find.text('No limits yet'), findsOneWidget);
+    // The empty state says what a limit is, not only that there is none.
+    expect(find.textContaining('No limits yet. A limit warns you'), findsOneWidget);
   });
 
   testWidgets('a limit appears once the core reports it', (WidgetTester tester) async {
@@ -90,7 +91,7 @@ void main() {
     // And nothing was stored: the screen still says there is nothing yet.
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(find.text('No limits yet'), findsOneWidget);
+    expect(find.textContaining('No limits yet. A limit warns you'), findsOneWidget);
   });
 
   testWidgets('a stored budget closes the dialog', (WidgetTester tester) async {
