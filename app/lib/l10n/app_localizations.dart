@@ -1096,6 +1096,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your total limit was set to block, and a total limit does not block. GexoNet changed it to a warning, not you. To block a program, use Block programs.'**
   String get limitBlockMigrated;
+
+  /// No description provided for @limitScopeLine.
+  ///
+  /// In en, this message translates to:
+  /// **'The whole line'**
+  String get limitScopeLine;
+
+  /// No description provided for @limitScopeProgram.
+  ///
+  /// In en, this message translates to:
+  /// **'One program'**
+  String get limitScopeProgram;
+
+  /// No description provided for @limitChooseProgram.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a program'**
+  String get limitChooseProgram;
+
+  /// No description provided for @limitNoPrograms.
+  ///
+  /// In en, this message translates to:
+  /// **'No program has been recorded yet, so there is none to choose.'**
+  String get limitNoPrograms;
+
+  /// No description provided for @limitWarnOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Warns at {percent} percent'**
+  String limitWarnOnly(Object percent);
 }
 
 class _AppLocalizationsDelegate

@@ -609,4 +609,22 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get limitBlockMigrated =>
       'Your total limit was set to block, and a total limit does not block. GexoNet changed it to a warning, not you. To block a program, use Block programs.';
+
+  @override
+  String get limitScopeLine => 'The whole line';
+
+  @override
+  String get limitScopeProgram => 'One program';
+
+  @override
+  String get limitChooseProgram => 'Choose a program';
+
+  @override
+  String get limitNoPrograms =>
+      'No program has been recorded yet, so there is none to choose.';
+
+  @override
+  String limitWarnOnly(Object percent) {
+    return 'Warns at $percent percent';
+  }
 }

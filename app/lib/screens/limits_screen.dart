@@ -80,14 +80,21 @@ class LimitsScreen extends StatelessWidget {
                     style: const TextStyle(color: GexoColors.primaryText),
                   ),
                   subtitle: Text(
-                    l10n.limitDetail(
-                          '${limit.warnPercent}',
-                          limit.onReach == 2
-                              ? l10n.actionBlock
-                              : limit.onReach == 1
-                                  ? l10n.actionAlert
-                                  : l10n.actionNone,
-                        ) +
+                    /* A limit on the whole line can only warn, so naming the
+                     * action on its row states the only possible value as if it
+                     * were information - and after the migration every total
+                     * limit says the same thing there. The action is named only
+                     * where there is a choice to report. */
+                    (limit.scope == 0
+                            ? l10n.limitWarnOnly('${limit.warnPercent}')
+                            : l10n.limitDetail(
+                                '${limit.warnPercent}',
+                                limit.onReach == 2
+                                    ? l10n.actionBlock
+                                    : limit.onReach == 1
+                                        ? l10n.actionAlert
+                                        : l10n.actionNone,
+                              )) +
                         (limit.period == 1
                             ? '  -  ${l10n.billingDay('${limit.anchorDay}')}'
                             : ''),
@@ -108,6 +115,8 @@ class LimitsScreen extends StatelessWidget {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
     int period = 0;
     int onReach = 1;
+    int scope = 0;
+    int appId = 0;
     // The core's own sentence when it refuses the budget, shown in the dialog
     // and left there until the value is corrected.
     String? refusal;
@@ -122,6 +131,41 @@ class LimitsScreen extends StatelessWidget {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
+              /* Which limit this is. A limit on one program is the only kind
+               * that can block, because the core applies the block to the
+               * limit's own program. */
+              SegmentedButton<int>(
+                segments: <ButtonSegment<int>>[
+                  ButtonSegment<int>(value: 0, label: Text(l10n.limitScopeLine)),
+                  ButtonSegment<int>(value: 1, label: Text(l10n.limitScopeProgram)),
+                ],
+                selected: <int>{scope},
+                onSelectionChanged: (Set<int> v) => setLocal(() {
+                  scope = v.first;
+                  if (scope == 0) onReach = 1;
+                }),
+              ),
+              const SizedBox(height: 12),
+              if (scope == 1) ...<Widget>[
+                if (state.apps.isEmpty)
+                  Text(l10n.limitNoPrograms,
+                      style: const TextStyle(
+                          color: GexoColors.secondaryText, fontSize: 12))
+                else
+                  DropdownButton<int>(
+                    isExpanded: true,
+                    hint: Text(l10n.limitChooseProgram),
+                    value: appId == 0 ? null : appId,
+                    items: <DropdownMenuItem<int>>[
+                      for (final AppUsage app in state.apps)
+                        if (!app.isUnattributed)
+                          DropdownMenuItem<int>(
+                              value: app.appId, child: Text(app.name)),
+                    ],
+                    onChanged: (int? v) => setLocal(() => appId = v ?? 0),
+                  ),
+                const SizedBox(height: 12),
+              ],
               Row(
                 children: <Widget>[
                   Text(l10n.budgetGb),
@@ -149,15 +193,23 @@ class LimitsScreen extends StatelessWidget {
                 onSelectionChanged: (Set<int> v) => setLocal(() => period = v.first),
               ),
               const SizedBox(height: 12),
-              /* No «حجب» here. A limit on the whole line has no program to
-               * block: the core's block path applies one firewall rule for the
-               * limit's own program, and a total limit has none, so choosing
-               * block recorded block_failed and blocked nothing. A control that
-               * promises an action it cannot take is worse than a missing
-               * feature, because the person believes it is in force. */
-              Text(l10n.totalLimitWarnsOnly,
-                  style: const TextStyle(
-                      color: GexoColors.secondaryText, fontSize: 12)),
+              /* «حجب» appears only where it can happen. A limit on the whole
+               * line has no program to block, so choosing block there recorded
+               * block_failed and blocked nothing: a control that promises an
+               * action it cannot take is worse than a missing feature. */
+              if (scope == 0)
+                Text(l10n.totalLimitWarnsOnly,
+                    style: const TextStyle(
+                        color: GexoColors.secondaryText, fontSize: 12))
+              else
+                SegmentedButton<int>(
+                  segments: <ButtonSegment<int>>[
+                    ButtonSegment<int>(value: 1, label: Text(l10n.alert)),
+                    ButtonSegment<int>(value: 2, label: Text(l10n.block)),
+                  ],
+                  selected: <int>{onReach},
+                  onSelectionChanged: (Set<int> v) => setLocal(() => onReach = v.first),
+                ),
               const SizedBox(height: 8),
               if (refusal != null) ...<Widget>[
                 const SizedBox(height: 12),
@@ -185,11 +237,17 @@ class LimitsScreen extends StatelessWidget {
                 /* The dialog stays open on a refusal, with what was typed still
                  * in the fields: a budget that was not stored must not look
                  * stored. */
+                if (scope == 1 && appId == 0) {
+                  setLocal(() => refusal = l10n.limitChooseProgram);
+                  return;
+                }
                 final String? refused = await state.addLimit(
                   period: period,
                   bytes: (gb * 1000 * 1000 * 1000).round(),
                   warnPercent: percent.clamp(1, 100),
                   onReach: onReach,
+                  scope: scope,
+                  appId: appId,
                 );
                 if (refused == null) {
                   if (ctx.mounted) Navigator.pop(ctx);

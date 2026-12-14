@@ -657,9 +657,15 @@ class AppState extends ChangeNotifier {
     required int warnPercent,
     required int onReach,
     int anchorDay = 1,
+    /// 0 for the whole line, 1 for one program. A program limit is the only
+    /// kind that can block: the core applies the block to the limit's own
+    /// program, and the whole line has none.
+    int scope = 0,
+    int appId = 0,
   }) async {
     final Map<String, dynamic> reply = await core.request('limits.upsert', <String, Object?>{
-      'scope': 0,
+      'scope': scope,
+      'app_id': appId,
       'period': period,
       'bytes': bytes,
       'warn_percent': warnPercent,

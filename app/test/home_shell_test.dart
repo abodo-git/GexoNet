@@ -73,7 +73,11 @@ void main() {
     // figure are checked apart: the isolate characters are not part of either.
     expect(find.textContaining('Daily'), findsOneWidget);
     expect(find.textContaining('5 GB'), findsOneWidget);
-    expect(find.textContaining('block when reached'), findsOneWidget);
+    // A total limit can only warn, so its row names the threshold and not an
+    // action, and the migration that changed it says so once.
+    // The row names the threshold and no action, because a total limit has only
+    // one. The migration's own notice is asserted in its own test.
+    expect(find.textContaining('Warns at 80 percent'), findsOneWidget);
   });
 
   testWidgets('a refused budget keeps the dialog open and shows the reason', (WidgetTester tester) async {
@@ -137,6 +141,38 @@ void main() {
     state.limitBlockMigrated = false;
     await state.migrateTotalLimitsSetToBlock();
     expect(state.limitBlockMigrated, isFalse);
+  });
+
+  testWidgets('a program limit is written with its program, and it is the only kind that may block',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.refresh();
+    await state.addLimit(
+      period: 1,
+      bytes: 5000000000,
+      warnPercent: 80,
+      onReach: 2,
+      scope: 1,
+      appId: 7,
+    );
+    // The core refuses a program limit with no program, so the window must send
+    // both the scope and the id, not one of them.
+    expect(core.limits.last['scope'], 1);
+    expect(core.limits.last['app_id'], 7);
+
+    await pumpShell(tester, core);
+    await tester.tap(find.text('Limits').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add limit').first);
+    await tester.pumpAndSettle();
+    // The whole line first: no block on offer.
+    expect(find.text('Block'), findsNothing);
+    await tester.tap(find.text('One program').first);
+    await tester.pumpAndSettle();
+    // A program limit is the one that can block, so the choice appears there.
+    expect(find.text('Block'), findsOneWidget);
   });
 
   testWidgets('a total limit does not offer a block it cannot perform',
@@ -213,7 +249,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('يومي'), findsOneWidget);
     expect(find.textContaining('5 GB'), findsOneWidget);
-    expect(find.textContaining('حجب عند الوصول'), findsOneWidget);
+    expect(find.textContaining('ينبّه عند 80 بالمئة'), findsOneWidget);
 
     // The language button offers the other language, in that language.
     expect(find.text('English'), findsOneWidget);

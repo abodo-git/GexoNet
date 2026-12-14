@@ -612,4 +612,22 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get limitBlockMigrated =>
       'حدّك الكلي كان مضبوطًا على الحجب، والحد الكلي لا يحجب. غيّره GexoNet إلى تنبيه، لا أنت. لحجب برنامج، استخدم «حجب البرامج».';
+
+  @override
+  String get limitScopeLine => 'الخط كله';
+
+  @override
+  String get limitScopeProgram => 'برنامج بعينه';
+
+  @override
+  String get limitChooseProgram => 'اختر برنامجًا';
+
+  @override
+  String get limitNoPrograms =>
+      'لم يُسجَّل أي برنامج بعد، فلا برنامج تختاره الآن.';
+
+  @override
+  String limitWarnOnly(Object percent) {
+    return 'ينبّه عند $percent بالمئة';
+  }
 }

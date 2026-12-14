@@ -312,5 +312,10 @@
     }
   },
   "totalLimitWarnsOnly": "A total limit only warns. Blocking is for one program, not for the whole line.",
-  "limitBlockMigrated": "Your total limit was set to block, and a total limit does not block. GexoNet changed it to a warning, not you. To block a program, use Block programs."
+  "limitBlockMigrated": "Your total limit was set to block, and a total limit does not block. GexoNet changed it to a warning, not you. To block a program, use Block programs.",
+  "limitScopeLine": "The whole line",
+  "limitScopeProgram": "One program",
+  "limitChooseProgram": "Choose a program",
+  "limitNoPrograms": "No program has been recorded yet, so there is none to choose.",
+  "limitWarnOnly": "Warns at {percent} percent"
 }
