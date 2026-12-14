@@ -310,5 +310,6 @@
         "type": "int"
       }
     }
-  }
+  },
+  "totalLimitWarnsOnly": "A total limit warns; it cannot block. Blocking needs one program."
 }

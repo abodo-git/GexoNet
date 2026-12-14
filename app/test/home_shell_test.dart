@@ -105,6 +105,20 @@ void main() {
     expect(find.text('New limit'), findsNothing);
   });
 
+  testWidgets('a total limit does not offer a block it cannot perform',
+      (WidgetTester tester) async {
+    await pumpShell(tester, FakeCore());
+    await tester.tap(find.text('Limits').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add limit').first);
+    await tester.pumpAndSettle();
+
+    // The core applies a block to the limit's own program, and a total limit
+    // has none: choosing block recorded block_failed and blocked nothing.
+    expect(find.textContaining('cannot block'), findsOneWidget);
+    expect(find.text('Block'), findsNothing);
+  });
+
   testWidgets('access screen offers a switch per program', (WidgetTester tester) async {
     await pumpShell(
       tester,

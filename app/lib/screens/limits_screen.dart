@@ -138,14 +138,16 @@ class LimitsScreen extends StatelessWidget {
                 onSelectionChanged: (Set<int> v) => setLocal(() => period = v.first),
               ),
               const SizedBox(height: 12),
-              SegmentedButton<int>(
-                segments: <ButtonSegment<int>>[
-                  ButtonSegment<int>(value: 1, label: Text(l10n.alert)),
-                  ButtonSegment<int>(value: 2, label: Text(l10n.block)),
-                ],
-                selected: <int>{onReach},
-                onSelectionChanged: (Set<int> v) => setLocal(() => onReach = v.first),
-              ),
+              /* No «حجب» here. A limit on the whole line has no program to
+               * block: the core's block path applies one firewall rule for the
+               * limit's own program, and a total limit has none, so choosing
+               * block recorded block_failed and blocked nothing. A control that
+               * promises an action it cannot take is worse than a missing
+               * feature, because the person believes it is in force. */
+              Text(l10n.totalLimitWarnsOnly,
+                  style: const TextStyle(
+                      color: GexoColors.secondaryText, fontSize: 12)),
+              const SizedBox(height: 8),
               if (refusal != null) ...<Widget>[
                 const SizedBox(height: 12),
                 /* The core names the field and both bounds. The window shows

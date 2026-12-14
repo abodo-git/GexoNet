@@ -601,4 +601,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String stripPackageLine(String size, int day) {
     return 'Of $size, renews on day $day';
   }
+
+  @override
+  String get totalLimitWarnsOnly =>
+      'A total limit warns; it cannot block. Blocking needs one program.';
 }

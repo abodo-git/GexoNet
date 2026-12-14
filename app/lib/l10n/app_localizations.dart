@@ -1084,6 +1084,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Of {size}, renews on day {day}'**
   String stripPackageLine(String size, int day);
+
+  /// No description provided for @totalLimitWarnsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'A total limit warns; it cannot block. Blocking needs one program.'**
+  String get totalLimitWarnsOnly;
 }
 
 class _AppLocalizationsDelegate

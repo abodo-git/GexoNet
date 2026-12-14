@@ -604,4 +604,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String stripPackageLine(String size, int day) {
     return 'من $size، يتجدد يوم $day';
   }
+
+  @override
+  String get totalLimitWarnsOnly =>
+      'الحد الكلي ينبّه ولا يحجب: الحجب يحتاج برنامجًا بعينه.';
 }

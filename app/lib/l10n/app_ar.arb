@@ -195,5 +195,6 @@
   "whereItSits": "مكانها",
   "stripRemaining": "الباقي",
   "stripNoLimit": "لا حد شهري بعد. حدِّده في «الحدود» لترى الباقي.",
-  "stripPackageLine": "من {size}، يتجدد يوم {day}"
+  "stripPackageLine": "من {size}، يتجدد يوم {day}",
+  "totalLimitWarnsOnly": "الحد الكلي ينبّه ولا يحجب: الحجب يحتاج برنامجًا بعينه."
 }
