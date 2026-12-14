@@ -120,16 +120,27 @@ class AppHourChart extends StatelessWidget {
             const Expanded(flex: nameFlex, child: SizedBox.shrink()),
             Expanded(
               flex: chartFlex,
+              /* Each tick takes an equal share of the axis and shrinks to fit
+               * it, the same way the day chart's ticks do: as plain Texts in a
+               * spaceBetween row they kept their natural width and the row
+               * overflowed by up to fifty-four pixels at Windows' larger text
+               * sizes. */
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
                   for (final String label in tickLabels)
-                    if (label.isNotEmpty)
-                      Text(label,
-                          style: const TextStyle(
-                              color: GexoColors.secondaryText, fontSize: 10))
-                    else
-                      const SizedBox.shrink(),
+                    Expanded(
+                      child: label.isEmpty
+                          ? const SizedBox.shrink()
+                          : FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.center,
+                              child: Text(label,
+                                  maxLines: 1,
+                                  style: const TextStyle(
+                                      color: GexoColors.secondaryText,
+                                      fontSize: 10)),
+                            ),
+                    ),
                 ],
               ),
             ),

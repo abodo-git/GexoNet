@@ -290,6 +290,72 @@ void main() {
     expect(failures, isEmpty);
   });
 
+  testWidgets('the unattributed note holds at every text size, in both languages',
+      (WidgetTester tester) async {
+    /* The note under the totals is one wrapped sentence in a row of figures, and
+     * that row is where a long sentence at 225 percent overflows. Same walk as
+     * the settings pane: every text size, both languages, the narrowest window
+     * each size allows, on the dashboard and on the record, with an unattributed
+     * row in the data so the sentence is actually drawn. */
+    final List<String> failures = <String>[];
+    int checked = 0;
+    for (final String locale in <String>['en', 'ar']) {
+      for (final double scale in kScales) {
+        final FakeCore core = FakeCore(
+          nowSeconds: DateTime(2026, 12, 11, 14, 30).millisecondsSinceEpoch ~/ 1000,
+          apps: <Map<String, dynamic>>[
+            <String, dynamic>{'app_id': 0, 'name': ''},
+            for (int i = 1; i <= 6; i++)
+              <String, dynamic>{
+                'app_id': i,
+                'name': 'program-number-$i-with-a-long-name.exe',
+                'bytes': 1000000000 * i,
+              },
+          ],
+        );
+        final AppState state = await pumpShell(
+          tester,
+          locale: locale,
+          scale: scale,
+          width: windowFloorFor(scale).width,
+          core: core,
+        );
+        for (final IconData screen in <IconData>[
+          Icons.speed, // Usage: the note under today's figures
+          Icons.bar_chart, // History: the same sentence about yesterday
+        ]) {
+          await tester.tap(find.byIcon(screen).first);
+          await tester.pumpAndSettle();
+          final Finder scroller = find.byType(Scrollable).first;
+          final ScrollableState scroll =
+              tester.state<ScrollableState>(find.byType(Scrollable).first);
+          double last = -1;
+          for (int page = 0; page < 12; page++) {
+            checked++;
+            for (final String error in drainErrors(tester)) {
+              failures.add('$locale ${scale}x page $page: $error');
+            }
+            if (scroll.position.pixels >= scroll.position.maxScrollExtent) break;
+            if (scroll.position.pixels == last) break;
+            last = scroll.position.pixels;
+            await tester.drag(scroller, const Offset(0, -300));
+            await tester.pumpAndSettle();
+          }
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+        state.dispose();
+      }
+    }
+    // ignore: avoid_print
+    print('note walk: $checked pages, ${failures.length} with a layout error');
+    for (final String failure in failures) {
+      // ignore: avoid_print
+      print('  $failure');
+    }
+    expect(failures, isEmpty);
+  });
+
   testWidgets('the settings pane holds all the way down at every text size',
       (WidgetTester tester) async {
     /* The matrix above builds each screen's first frame. The settings pane is a
