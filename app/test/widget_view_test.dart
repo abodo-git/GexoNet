@@ -381,6 +381,9 @@ void main() {
         find.byWidgetPredicate((Widget w) =>
             w is CustomPaint && w.painter is TrafficColumnPainter),
         findsWidgets);
+    // The peak is the chart's summary, so the mode that draws the chart keeps
+    // it: a figure he had yesterday is not taken away for no reason.
+    expect(find.textContaining('Peak'), findsOneWidget);
   });
 
   testWidgets('with nothing published it draws zeroes and does not crash',

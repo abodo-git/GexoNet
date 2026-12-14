@@ -336,12 +336,13 @@ class _WidgetCardState extends State<WidgetCard> {
                                               '\u2066${formatBytes(_packageBytes)}\u2069',
                                               _renewDay))),
                               /* The peak of the last half hour is the chart's
-                               * summary, so it goes wherever the chart goes:
-                               * out of all three modes, since «سبب البطء» says
-                               * it never shows history and the other two ask
-                               * about the package and the month. Unknown mode
-                               * keeps it, as it always was. */
-                              peakVisible: _mode == -1,
+                               * summary, so it goes where the chart goes: out
+                               * of «سبب البطء» (which says it never shows
+                               * history) and out of «الباقي» (which carries the
+                               * package instead), and it stays in «حساب الشهر»,
+                               * where the chart is. Unknown mode keeps it, as it
+                               * always was. */
+                              peakVisible: _mode == 2 || _mode == -1,
                               stoppedLabel: l10n?.stripStopped ?? '',
                               chartBeforeStopLabel: l10n?.chartBeforeStop ?? '',
                               peakWindowLabel: l10n?.peakWindow ?? '',
