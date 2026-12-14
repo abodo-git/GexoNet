@@ -365,4 +365,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get peakWindow => 'Peak in the last 30 minutes';
+
+  @override
+  String unattributedTraffic(String bytes) {
+    return 'Traffic we could not name: $bytes';
+  }
 }

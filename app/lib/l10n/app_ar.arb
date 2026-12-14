@@ -96,5 +96,6 @@
   "stripStopped": "توقّف القياس",
   "stripBehind": "لسه ما اتسجلش",
   "chartBeforeStop": "آخر 30 دقيقة قبل توقّف القياس",
-  "peakWindow": "الذروة في آخر 30 دقيقة"
+  "peakWindow": "الذروة في آخر 30 دقيقة",
+  "unattributedTraffic": "حركة لم نعرف مصدرها: {bytes}", "@unattributedTraffic": {"placeholders": {"bytes": {"type": "String"}}}
 }

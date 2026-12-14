@@ -63,7 +63,7 @@ class DashboardScreen extends StatelessWidget {
                      * belongs to. The strip has done it this way since it was
                      * written, which is why its Arabic numbers never broke. */
                     _labelled(
-                      formatBytes(state.todayBytes).toString(),
+                      formatBytes(state.todayFigure).toString(),
                       l10n.today,
                       const TextStyle(color: GexoColors.primaryText),
                       rtl: l10n.localeName == 'ar',
@@ -74,6 +74,20 @@ class DashboardScreen extends StatelessWidget {
                       const TextStyle(color: GexoColors.secondaryText),
                       rtl: l10n.localeName == 'ar',
                     ),
+                    /* What the card saw that the meter could not name, under
+                     * the figures and not inside the program list: every row of
+                     * that list is a program, and a row that is not a program
+                     * teaches the person the list means something it does not. */
+                    if (state.snapshot.adapterUnattributedBytes > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          l10n.unattributedTraffic(
+                              formatBytes(state.snapshot.adapterUnattributedBytes).toString()),
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12),
+                        ),
+                      ),
                   ],
                 ),
               ),

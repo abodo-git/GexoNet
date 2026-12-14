@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/app_state.dart';
+import 'package:gexonet/core/network_core.dart';
 
 import 'support/fake_core.dart';
 
@@ -54,5 +57,44 @@ void main() {
     expect(state.todayBytes, isNot(fromRows),
         reason: 'today is the series total, not the sum of the rows it lists; '
             'the rows are the top thirty programs and the series is the day');
+  });
+
+  test('today is the card\'s figure, and the gap is shown rather than hidden', () async {
+    /* The decision: «today» is what the network card saw, because that is the
+     * number a person compares with Windows' own screen. What the meter could
+     * name is a subset of it, and the difference is a line under the total
+     * rather than a total that quietly excludes megabytes. */
+    final FakeCore core = FakeCore(nowSeconds: midday.millisecondsSinceEpoch ~/ 1000);
+    final AppState state = AppState(core, clock: () => midday);
+    await state.loadStatus();
+    await state.refresh();
+    final int fromSeries = state.todayDownBytes + state.todayUpBytes;
+
+    // The card has now been read, and it saw more than the meter could name.
+    state.snapshot = LiveSnapshot(
+      downBps: 0,
+      upBps: 0,
+      topAppId: 0,
+      topAppBps: 0,
+      events: 0,
+      bytes: 0,
+      lostEvents: 0,
+      decodeFailures: 0,
+      lateEvents: 0,
+      lateBytes: 0,
+      adapterDownBytes: fromSeries + 2000,
+      adapterUpBytes: 1000,
+      adapterUnattributedBytes: 3000,
+    );
+    await state.publishLive();
+
+    expect(state.snapshot.hasAdapterFigures, isTrue);
+    // One number for today, and it is the card's.
+    final Map<String, dynamic> published =
+        jsonDecode(core.settings['live'] as String) as Map<String, dynamic>;
+    expect(published['today_down_bytes'], fromSeries + 2000);
+    expect(published['today_up_bytes'], 1000);
+    expect(state.snapshot.adapterBytes, fromSeries + 3000);
+    expect(state.snapshot.adapterUnattributedBytes, 3000);
   });
 }

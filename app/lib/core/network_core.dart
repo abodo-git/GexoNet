@@ -24,6 +24,9 @@ class LiveSnapshot {
     this.unsavedBytes = 0,
     this.discardedBytes = 0,
     this.etwEnded = false,
+    this.adapterDownBytes = 0,
+    this.adapterUpBytes = 0,
+    this.adapterUnattributedBytes = 0,
     this.lastAppName = '',
     this.lastAppBps = 0,
   });
@@ -63,6 +66,21 @@ class LiveSnapshot {
   /// True when Windows ended the ETW session without being asked to. The rates
   /// then decay to zero and an idle machine looks exactly the same.
   final bool etwEnded;
+
+  /// Today as the network card saw it, and how much of that the app could not
+  /// name. The card's counters are the ground truth a person compares against
+  /// Windows' own screen, so the figure shown as today is this one and the
+  /// difference is a line under it rather than something hidden.
+  final int adapterDownBytes;
+  final int adapterUpBytes;
+  final int adapterUnattributedBytes;
+
+  /// Today as the card saw it, both directions together.
+  int get adapterBytes => adapterDownBytes + adapterUpBytes;
+
+  /// True when the card's counters have been read today, so a caller can tell
+  /// "nothing has moved" from "nothing has been read".
+  bool get hasAdapterFigures => adapterDownBytes + adapterUpBytes > 0;
 
   /// The most recent program to move bytes, and what it is doing now. The
   /// rectangle shows this one, not the biggest of the day.
@@ -110,6 +128,9 @@ class LiveSnapshot {
         unsavedBytes: _int(json['unsaved_bytes']),
         discardedBytes: _int(json['discarded_bytes']),
         etwEnded: json['etw_ended'] == true,
+        adapterDownBytes: _int(json['adapter_down_bytes']),
+        adapterUpBytes: _int(json['adapter_up_bytes']),
+        adapterUnattributedBytes: _int(json['adapter_unattributed_bytes']),
         lastAppName: (json['last_app_name'] as String?) ?? '',
         lastAppBps: _num(json['last_app_bps']),
       );

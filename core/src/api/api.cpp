@@ -23,11 +23,13 @@
 #include <utility>
 #include <vector>
 
+#include "common/adapter_day.h"
 #include "common/aggregator.h"
 #include "common/rate_window.h"
 #include "common/name_attempt.h"
 #include "common/pid_registry.h"
 #include "common/transfer_sink.h"
+#include "win/adapter_sampler.h"
 #include "store/db.h"
 #include "common/limits.h"
 #include "common/local_day.h"
@@ -266,11 +268,13 @@ class Runtime {
                                                             : std::string();
     const double last_app_bps =
         last_app_id_ != 0 ? rates_.rate(last_app_id_, Direction::Down, now, 3) : 0.0;
-    char buf[1280];
+    char buf[1536];
     std::snprintf(buf, sizeof(buf),
                   "{\"down_bps\":%.0f,\"up_bps\":%.0f,\"top_app_id\":%u,"
                   "\"top_app_name\":\"%s\","
                   "\"top_app_bps\":%.0f,\"events\":%llu,\"bytes\":%llu,"
+                  "\"adapter_down_bytes\":%llu,\"adapter_up_bytes\":%llu,"
+                  "\"adapter_unattributed_bytes\":%llu,"
                   "\"lost_events\":%llu,\"decode_failures\":%llu,"
                   "\"late_events\":%llu,\"late_bytes\":%llu,"
                   "\"persist_failures\":%llu,\"unsaved_bytes\":%llu,"
@@ -284,6 +288,10 @@ class Runtime {
                   has_top ? static_cast<double>(top_bytes) / 10.0 : 0.0,
                   static_cast<unsigned long long>(stats.events),
                   static_cast<unsigned long long>(stats.bytes),
+                  static_cast<unsigned long long>(adapter_down_),
+                  static_cast<unsigned long long>(adapter_up_),
+                  static_cast<unsigned long long>(
+                      gx::UnattributedBytes(adapter_down_ + adapter_up_, attributed_today_)),
                   static_cast<unsigned long long>(stats.lost),
                   static_cast<unsigned long long>(stats.decode_failures),
                   static_cast<unsigned long long>(aggregator_.lateEvents()),
@@ -636,6 +644,39 @@ class Runtime {
     return static_cast<int64_t>(std::mktime(&local) - std::mktime(&utc));
   }
 
+  /* Local midnight for the day containing now_sec. Built from the local
+   * calendar rather than by subtracting the current offset from the epoch,
+   * because on the two days a year the offset moves those are different
+   * instants and the day would start an hour early or late. */
+  static int64_t localDayStartSeconds(int64_t now_sec) {
+    const std::time_t t = static_cast<std::time_t>(now_sec);
+    std::tm local{};
+#ifdef _WIN32
+    localtime_s(&local, &t);
+#else
+    localtime_r(&t, &local);
+#endif
+    local.tm_hour = 0;
+    local.tm_min = 0;
+    local.tm_sec = 0;
+    local.tm_isdst = -1;
+    return static_cast<int64_t>(std::mktime(&local));
+  }
+
+  /* One reading of the interfaces, on the same five-second cadence as the
+   * flush. Reading it every second would be a syscall per second for a number
+   * that only changes the day's total. */
+  void sampleAdapterDay(int64_t now) {
+    std::vector<gx::AdapterSample> samples;
+    std::string error;
+    if (!gx::sampleAdapters(&samples, &error)) return;
+    const int64_t day_start = localDayStartSeconds(now);
+    std::lock_guard<std::mutex> lock(data_mutex_);
+    if (!adapter_day_.observe(samples, day_start)) return;
+    adapter_down_ = adapter_day_.downBytes();
+    adapter_up_ = adapter_day_.upBytes();
+  }
+
   static int64_t nowSeconds() {
     return static_cast<int64_t>(std::chrono::duration_cast<std::chrono::seconds>(
                                     std::chrono::system_clock::now().time_since_epoch())
@@ -950,6 +991,17 @@ class Runtime {
       }
       if (++tick % 5 == 0) {
         flushClosedMinutes(now);
+        sampleAdapterDay(now);
+        {
+          /* What the meter could name today, from the rows it has written. The
+           * difference against the card is the line under the total. */
+          std::lock_guard<std::mutex> lock(db_mutex_);
+          if (db_.isOpen()) {
+            const uint64_t named = db_.totalBytes(localDayStartSeconds(now), now);
+            std::lock_guard<std::mutex> data_lock(data_mutex_);
+            attributed_today_ = named;
+          }
+        }
         /* Budgets are checked on the same cadence as the flush, against what
          * has actually been written, so a warn or a block follows real bytes
          * rather than an in-memory guess. */
@@ -957,6 +1009,15 @@ class Runtime {
       }
     }
   }
+
+  /* Today as the network card saw it, and what the app could not name. The
+   * card's counters are the ground truth a person compares against Windows'
+   * own screen, so «today» is their figure and the difference is shown under
+   * it rather than hidden. */
+  gx::AdapterDayCounter adapter_day_;
+  uint64_t adapter_down_ = 0;
+  uint64_t adapter_up_ = 0;
+  uint64_t attributed_today_ = 0;
 
   mutable std::mutex start_mutex_;
   mutable std::mutex data_mutex_;

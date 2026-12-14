@@ -201,5 +201,6 @@
   "stripStopped": "Measurement stopped",
   "stripBehind": "Not recorded yet",
   "chartBeforeStop": "The last 30 minutes before counting stopped",
-  "peakWindow": "Peak in the last 30 minutes"
+  "peakWindow": "Peak in the last 30 minutes",
+  "unattributedTraffic": "Traffic we could not name: {bytes}", "@unattributedTraffic": {"placeholders": {"bytes": {"type": "String"}}}
 }

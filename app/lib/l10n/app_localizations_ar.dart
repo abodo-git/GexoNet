@@ -371,4 +371,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get peakWindow => 'الذروة في آخر 30 دقيقة';
+
+  @override
+  String unattributedTraffic(String bytes) {
+    return 'حركة لم نعرف مصدرها: $bytes';
+  }
 }

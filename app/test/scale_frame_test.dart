@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/app_state.dart';
 import 'package:gexonet/layout/window_floor.dart';
+import 'package:gexonet/core/network_core.dart';
 import 'package:gexonet/main.dart';
 
 import 'support/fake_core.dart';
@@ -51,5 +52,45 @@ void main() {
     await tester.pumpWidget(GexoNetApp(state: state));
     await tester.pumpAndSettle();
     await expectLater(find.byType(GexoNetApp), matchesGoldenFile('goldens/shell_ar_225.png'));
+  });
+
+  testWidgets('the dashboard shows what it could not name', skip: !Platform.isLinux,
+      (WidgetTester tester) async {
+    await loadRealFonts();
+    tester.view.physicalSize = const Size(900, 560);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final FakeCore core = FakeCore(
+      nowSeconds: DateTime(2026, 12, 11, 14, 30).millisecondsSinceEpoch ~/ 1000,
+      apps: <Map<String, dynamic>>[
+        <String, dynamic>{'app_id': 1, 'name': 'chrome.exe', 'bytes': 3100000000},
+        <String, dynamic>{'app_id': 2, 'name': 'steam.exe', 'bytes': 1200000000},
+      ],
+    );
+    final AppState state =
+        AppState(core, clock: () => DateTime(2026, 12, 11, 14, 30));
+    await state.loadStatus();
+    await state.refresh();
+    /* The card saw more than the meter could name. The dashboard shows the
+     * card's figure and the difference under it. */
+    state.snapshot = const LiveSnapshot(
+      downBps: 0,
+      upBps: 0,
+      topAppId: 0,
+      topAppBps: 0,
+      events: 0,
+      bytes: 0,
+      lostEvents: 0,
+      decodeFailures: 0,
+      lateEvents: 0,
+      lateBytes: 0,
+      adapterDownBytes: 800000000,
+      adapterUpBytes: 40000000,
+      adapterUnattributedBytes: 210000000,
+    );
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(GexoNetApp),
+        matchesGoldenFile('goldens/dashboard_unattributed.png'));
   });
 }

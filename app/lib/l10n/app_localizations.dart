@@ -676,6 +676,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Peak in the last 30 minutes'**
   String get peakWindow;
+
+  /// No description provided for @unattributedTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'Traffic we could not name: {bytes}'**
+  String unattributedTraffic(String bytes);
 }
 
 class _AppLocalizationsDelegate

@@ -143,8 +143,12 @@ class AppState extends ChangeNotifier {
           // he is downloading or uploading, which is the only thing a total on
           // that window is for. Read from the same daily series the History
           // chart draws, so the two screens cannot disagree.
-          'today_down_bytes': todayDownBytes,
-          'today_up_bytes': todayUpBytes,
+          // The card's directions when it has been read, so the strip and the
+          // dashboard show one number for today, and it is the card's.
+          'today_down_bytes':
+              snapshot.hasAdapterFigures ? snapshot.adapterDownBytes : todayDownBytes,
+          'today_up_bytes':
+              snapshot.hasAdapterFigures ? snapshot.adapterUpBytes : todayUpBytes,
           // The naming counters travel with the published figures so the
           // packaging check can read them from the record it already opens.
           'name_cache_hits': snapshot.nameCacheHits,
@@ -433,7 +437,14 @@ class AppState extends ChangeNotifier {
        * add up the per-program rows and the strip added up the series, so the
        * two windows he has open at once could disagree about the same day. Both
        * now read this, which is the series. */
-      todayBytes = todayDownBytes + todayUpBytes;
+      /* Today is the card's figure when the card has been read: it is the
+       * number a person can compare with Windows' own screen, and the traffic
+       * the meter could not name is the difference, shown under it rather than
+       * left out of the total. Before the first reading there is nothing to
+       * compare, so the series total stands. */
+      todayBytes = snapshot.hasAdapterFigures
+          ? snapshot.adapterBytes
+          : todayDownBytes + todayUpBytes;
       yesterdayStartSecond = last7Days.length >= 2
           ? last7Days[last7Days.length - 2].startSecond
           : dayStartSeconds;
@@ -479,6 +490,11 @@ class AppState extends ChangeNotifier {
 
   int todayBytes = 0;
   int monthBytes = 0;
+
+  /// Today's figure as the whole product shows it: the card's when the card has
+  /// been read, the series otherwise. One definition, read by the dashboard, the
+  /// published strip figures and the tests.
+  int get todayFigure => snapshot.hasAdapterFigures ? snapshot.adapterBytes : todayBytes;
 
   /// Today's totals, each direction on its own. Summing them is what the strip
   /// used to show; two directions cannot be read out of one number.
