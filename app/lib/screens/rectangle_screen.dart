@@ -308,12 +308,9 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
       child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(l10n.appearanceSection,
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
-                ?.copyWith(color: GexoColors.primaryText)),
-        const SizedBox(height: 8),
+        /* No heading of its own: «ماذا تعرض» is the group and «ما يعرضه
+         * الشريط» says what the radios change. A third heading between them
+         * named the same thing twice and made one screen read as three. */
         Text(l10n.stripShows,
             style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
         for (final (StripView view, String label) in views)
