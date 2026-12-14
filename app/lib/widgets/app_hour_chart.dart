@@ -63,6 +63,9 @@ class AppHourChart extends StatelessWidget {
             const SizedBox(width: nameWidth),
             Expanded(
               child: Text('${top.value} ${top.unit}',
+                  /* One Latin run: an Arabic window drew this scale as
+                   * "MB 250", the unit in front of its figure. */
+                  textDirection: TextDirection.ltr,
                   textAlign: rtl ? TextAlign.left : TextAlign.right,
                   style: const TextStyle(
                       color: GexoColors.secondaryText, fontSize: 10)),
@@ -92,6 +95,10 @@ class AppHourChart extends StatelessWidget {
                   SizedBox(
                     width: totalWidth,
                     child: Text(formatBytes(app.bytes).toString(),
+                        /* The figure and its unit are one Latin run: without
+                         * this an Arabic window drew "MB 714", the unit in
+                         * front of the number it belongs to. */
+                        textDirection: TextDirection.ltr,
                         textAlign: rtl ? TextAlign.left : TextAlign.right,
                         style: const TextStyle(
                             color: GexoColors.secondaryText, fontSize: 12)),

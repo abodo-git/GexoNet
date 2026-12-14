@@ -659,12 +659,6 @@ abstract class AppLocalizations {
   /// **'GexoNet could not save what it counted: {bytes} is waiting to be written. It keeps trying; the record is behind until the write succeeds.'**
   String notSaved(Object bytes);
 
-  /// No description provided for @unattributed.
-  ///
-  /// In en, this message translates to:
-  /// **'Traffic whose program was not identified'**
-  String get unattributed;
-
   /// No description provided for @stripStopped.
   ///
   /// In en, this message translates to:
@@ -688,12 +682,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fastest in the last 30 minutes'**
   String get peakWindow;
-
-  /// No description provided for @unattributedTraffic.
-  ///
-  /// In en, this message translates to:
-  /// **'Traffic we could not name: {bytes}'**
-  String unattributedTraffic(String bytes);
 
   /// No description provided for @appearanceSection.
   ///
@@ -1132,6 +1120,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'that program'**
   String get limitThatProgram;
+
+  /// No description provided for @todayUnattributedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Of today\'s total, {bytes} is traffic we could not name, so it is not in the list of programs.'**
+  String todayUnattributedNote(String bytes);
+
+  /// No description provided for @yesterdayUnattributedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Of yesterday\'s total, {bytes} is traffic we could not name, so it is not in the list of programs.'**
+  String yesterdayUnattributedNote(String bytes);
+
+  /// No description provided for @modeMonthChartSize.
+  ///
+  /// In en, this message translates to:
+  /// **'The chart needs 260 wide by 150 tall. Smaller than that, the strip keeps the numbers alone.'**
+  String get modeMonthChartSize;
+
+  /// No description provided for @modeNoChartSize.
+  ///
+  /// In en, this message translates to:
+  /// **'No chart in this mode, and its smallest size is 180 wide by 100 tall.'**
+  String get modeNoChartSize;
 }
 
 class _AppLocalizationsDelegate

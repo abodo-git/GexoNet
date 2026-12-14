@@ -362,9 +362,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get unattributed => 'Traffic whose program was not identified';
-
-  @override
   String get stripStopped => 'Measurement stopped';
 
   @override
@@ -375,11 +372,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get peakWindow => 'Fastest in the last 30 minutes';
-
-  @override
-  String unattributedTraffic(String bytes) {
-    return 'Traffic we could not name: $bytes';
-  }
 
   @override
   String get appearanceSection => 'Appearance';
@@ -632,4 +624,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get limitThatProgram => 'that program';
+
+  @override
+  String todayUnattributedNote(String bytes) {
+    return 'Of today\'s total, $bytes is traffic we could not name, so it is not in the list of programs.';
+  }
+
+  @override
+  String yesterdayUnattributedNote(String bytes) {
+    return 'Of yesterday\'s total, $bytes is traffic we could not name, so it is not in the list of programs.';
+  }
+
+  @override
+  String get modeMonthChartSize =>
+      'The chart needs 260 wide by 150 tall. Smaller than that, the strip keeps the numbers alone.';
+
+  @override
+  String get modeNoChartSize =>
+      'No chart in this mode, and its smallest size is 180 wide by 100 tall.';
 }

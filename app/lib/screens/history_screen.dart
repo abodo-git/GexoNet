@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -84,6 +86,20 @@ class HistoryScreen extends StatelessWidget {
                  * it belongs to, on the one line that says how much was used. */
                 '\u2066${formatBytes(state.yesterdayBytes)}\u2069'),
             style: const TextStyle(color: GexoColors.primaryText, fontSize: 18)),
+        /* The same sentence as the dashboard's, for the same reason: the list
+         * of yesterday's programs does not add up to yesterday's figure, and
+         * the bytes it cannot account for belong on the figure, not in the
+         * list. Absent at zero. */
+        if (state.yesterdayUnattributed > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              l10n.yesterdayUnattributedNote(
+                  formatBytes(state.yesterdayUnattributed).toString()),
+              style: const TextStyle(
+                  color: GexoColors.secondaryText, fontSize: 12),
+            ),
+          ),
         /* A zero for a day that had nothing in it, with the reason under it: a
          * quiet day is not a day the app failed to record. */
         if (state.yesterdayBytes == 0)
@@ -127,17 +143,27 @@ class HistoryScreen extends StatelessWidget {
           Text(l10n.noData,
               style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12))
         else
-          ...state.yesterdayApps.take(8).map((AppUsage app) => Padding(
+          /* Programs only: a list of programs cannot carry a row that is not a
+           * program. What it cannot name is said under the figure above. */
+          ...state.yesterdayApps
+              .where((AppUsage app) => !app.isUnattributed)
+              .take(8)
+              .map((AppUsage app) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: 3),
                 child: Row(
                   children: <Widget>[
                     Expanded(
                       child: Text(
-                          app.isUnattributed ? l10n.unattributed : app.name,
+                          app.name,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: GexoColors.primaryText)),
                     ),
+                    /* Isolated: in an Arabic window this read "MB 271", the
+                     * unit in front of the number it belongs to. */
                     Text(formatBytes(app.bytes).toString(),
+                        /* intl also defines a TextDirection, so the name alone
+                         * here is not the one the painter reads. */
+                        textDirection: ui.TextDirection.ltr,
                         style: const TextStyle(color: GexoColors.secondaryText)),
                   ],
                 ),

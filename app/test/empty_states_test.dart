@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/app_state.dart';
+import 'package:gexonet/format/units.dart';
 import 'package:gexonet/main.dart';
 
 import 'support/fake_core.dart';
@@ -55,6 +56,58 @@ void main() {
 
     expect(find.text('This PC used no internet that day.'), findsOneWidget);
     expect(find.text('Last 24 hours'), findsOneWidget);
+  });
+
+  /* The bytes no program row carries are explained on the total they are part
+   * of. They are not a row in the list of programs: a list of programs that
+   * contains something that is not a program teaches the reader the list means
+   * something it does not, and it is the reason the rows did not add up. */
+  testWidgets('traffic with no program is said on the total, not listed as a program',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore(apps: <Map<String, dynamic>>[
+      <String, dynamic>{'app_id': 0, 'name': ''},
+      <String, dynamic>{'app_id': 1, 'name': 'chrome.exe'},
+    ]);
+    final AppState state = await pump(tester, core);
+
+    expect(state.todayUnattributed, greaterThan(0));
+    expect(
+        find.textContaining(
+            '${formatBytes(state.todayUnattributed)} is traffic we could not name, so it is not in the list'),
+        findsOneWidget);
+    // The row that is not a program is gone from the list, and the program that
+    // is one is still there.
+    expect(find.text('Traffic whose program was not identified'), findsNothing);
+    expect(find.text('chrome.exe'), findsWidgets);
+  });
+
+  testWidgets('a day with nothing unattributed carries no such sentence',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore(apps: <Map<String, dynamic>>[
+      <String, dynamic>{'app_id': 1, 'name': 'chrome.exe'},
+    ]);
+    final AppState state = await pump(tester, core);
+
+    expect(state.todayUnattributed, 0);
+    expect(find.textContaining('could not name'), findsNothing);
+  });
+
+  testWidgets('the history screen says the same thing about yesterday, in Arabic',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore(apps: <Map<String, dynamic>>[
+      <String, dynamic>{'app_id': 0, 'name': ''},
+      <String, dynamic>{'app_id': 1, 'name': 'chrome.exe'},
+    ]);
+    final AppState state = await pump(tester, core, locale: 'ar');
+    expect(state.yesterdayUnattributed, greaterThan(0));
+    await tester.tap(find.text('السجل').first);
+    await tester.pumpAndSettle();
+
+    expect(
+        find.textContaining(
+            'من مجموع أمس ${formatBytes(state.yesterdayUnattributed)} حركة لم نعرف مصدرها'),
+        findsOneWidget);
+    expect(find.text('بيانات برنامج لم يُتعرَّف عليه'), findsNothing);
   });
 
   testWidgets('the limits screen with no limits says what a limit is',

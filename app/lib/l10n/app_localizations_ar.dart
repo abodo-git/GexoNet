@@ -368,9 +368,6 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get unattributed => 'بيانات برنامج لم يُتعرَّف عليه';
-
-  @override
   String get stripStopped => 'توقّف القياس';
 
   @override
@@ -381,11 +378,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get peakWindow => 'أسرع في آخر 30 دقيقة';
-
-  @override
-  String unattributedTraffic(String bytes) {
-    return 'حركة لم نعرف مصدرها: $bytes';
-  }
 
   @override
   String get appearanceSection => 'المظهر';
@@ -635,4 +627,22 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get limitThatProgram => 'ذلك البرنامج';
+
+  @override
+  String todayUnattributedNote(String bytes) {
+    return 'من مجموع اليوم $bytes حركة لم نعرف مصدرها، فهي ليست في قائمة البرامج.';
+  }
+
+  @override
+  String yesterdayUnattributedNote(String bytes) {
+    return 'من مجموع أمس $bytes حركة لم نعرف مصدرها، فهي ليست في قائمة البرامج.';
+  }
+
+  @override
+  String get modeMonthChartSize =>
+      'الرسم يحتاج 260 عرض في 150 ارتفاع. أصغر من ذلك، يبقى الشريط بالأرقام وحدها.';
+
+  @override
+  String get modeNoChartSize =>
+      'لا رسم في هذا الوضع، وأصغر حجم له 180 عرض في 100 ارتفاع.';
 }

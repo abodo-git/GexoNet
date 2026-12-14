@@ -94,19 +94,10 @@
   "hideRectangle": "إخفاء الاستهلاك المباشر",
   "quitStopsMeter": "«إنهاء» يوقف القياس ويُغلق «الاستهلاك المباشر»، مهما كان إعداد «إنهاء» في شريط المهام.",
   "notSaved": "لم يستطع GexoNet حفظ ما عَدّه: {bytes} في انتظار الحفظ. سيظل يحاول، والسجل متأخر حتى تنجح الكتابة.",
-  "unattributed": "بيانات برنامج لم يُتعرَّف عليه",
   "stripStopped": "توقّف القياس",
   "stripBehind": "لسه ما اتسجلش",
   "chartBeforeStop": "آخر 30 دقيقة قبل توقّف القياس",
   "peakWindow": "أسرع في آخر 30 دقيقة",
-  "unattributedTraffic": "حركة لم نعرف مصدرها: {bytes}",
-  "@unattributedTraffic": {
-    "placeholders": {
-      "bytes": {
-        "type": "String"
-      }
-    }
-  },
   "appearanceSection": "المظهر",
   "stripShows": "ما يعرضه الشريط",
   "stripShowsFigures": "الأرقام",
@@ -203,5 +194,23 @@
   "limitChooseProgram": "اختر برنامجًا",
   "limitNoPrograms": "لم يُسجَّل أي برنامج بعد، فلا برنامج تختاره الآن.",
   "limitWarnOnly": "ينبّه عند {percent} بالمئة",
-  "limitThatProgram": "ذلك البرنامج"
+  "limitThatProgram": "ذلك البرنامج",
+  "todayUnattributedNote": "من مجموع اليوم {bytes} حركة لم نعرف مصدرها، فهي ليست في قائمة البرامج.",
+  "@todayUnattributedNote": {
+    "placeholders": {
+      "bytes": {
+        "type": "String"
+      }
+    }
+  },
+  "yesterdayUnattributedNote": "من مجموع أمس {bytes} حركة لم نعرف مصدرها، فهي ليست في قائمة البرامج.",
+  "@yesterdayUnattributedNote": {
+    "placeholders": {
+      "bytes": {
+        "type": "String"
+      }
+    }
+  },
+  "modeMonthChartSize": "الرسم يحتاج 260 عرض في 150 ارتفاع. أصغر من ذلك، يبقى الشريط بالأرقام وحدها.",
+  "modeNoChartSize": "لا رسم في هذا الوضع، وأصغر حجم له 180 عرض في 100 ارتفاع."
 }

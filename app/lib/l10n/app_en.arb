@@ -199,19 +199,10 @@
   "hideRectangle": "Hide live usage",
   "quitStopsMeter": "Quit stops measuring and closes live usage, whatever the Exit setting says.",
   "notSaved": "GexoNet could not save what it counted: {bytes} is waiting to be written. It keeps trying; the record is behind until the write succeeds.",
-  "unattributed": "Traffic whose program was not identified",
   "stripStopped": "Measurement stopped",
   "stripBehind": "Not recorded yet",
   "chartBeforeStop": "The last 30 minutes before counting stopped",
   "peakWindow": "Fastest in the last 30 minutes",
-  "unattributedTraffic": "Traffic we could not name: {bytes}",
-  "@unattributedTraffic": {
-    "placeholders": {
-      "bytes": {
-        "type": "String"
-      }
-    }
-  },
   "appearanceSection": "Appearance",
   "stripShows": "What the strip shows",
   "stripShowsFigures": "The figures",
@@ -332,5 +323,23 @@
       }
     }
   },
-  "limitThatProgram": "that program"
+  "limitThatProgram": "that program",
+  "todayUnattributedNote": "Of today's total, {bytes} is traffic we could not name, so it is not in the list of programs.",
+  "@todayUnattributedNote": {
+    "placeholders": {
+      "bytes": {
+        "type": "String"
+      }
+    }
+  },
+  "yesterdayUnattributedNote": "Of yesterday's total, {bytes} is traffic we could not name, so it is not in the list of programs.",
+  "@yesterdayUnattributedNote": {
+    "placeholders": {
+      "bytes": {
+        "type": "String"
+      }
+    }
+  },
+  "modeMonthChartSize": "The chart needs 260 wide by 150 tall. Smaller than that, the strip keeps the numbers alone.",
+  "modeNoChartSize": "No chart in this mode, and its smallest size is 180 wide by 100 tall."
 }

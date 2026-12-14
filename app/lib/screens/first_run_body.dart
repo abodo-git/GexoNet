@@ -81,10 +81,17 @@ class _FirstRunBodyState extends State<FirstRunBody> {
   }
 
   List<Widget> _question(AppLocalizations l10n) {
-    final List<(int, String, String, String)> modes = <(int, String, String, String)>[
-      (0, l10n.modeSlowName, l10n.modeSlowLine, l10n.modeSlowLeaves),
-      (1, l10n.modeLeftName, l10n.modeLeftLine, l10n.modeLeftLeaves),
-      (2, l10n.modeMonthName, l10n.modeMonthLine, l10n.modeMonthLeaves),
+    /* The fourth line is the measured size, not a guess: the month mode draws
+     * its chart from 260 by 150 and the other two draw none at all, which is a
+     * designed state and not a squeezed one. */
+    final List<(int, String, String, String, String)> modes =
+        <(int, String, String, String, String)>[
+      (0, l10n.modeSlowName, l10n.modeSlowLine, l10n.modeSlowLeaves,
+          l10n.modeNoChartSize),
+      (1, l10n.modeLeftName, l10n.modeLeftLine, l10n.modeLeftLeaves,
+          l10n.modeNoChartSize),
+      (2, l10n.modeMonthName, l10n.modeMonthLine, l10n.modeMonthLeaves,
+          l10n.modeMonthChartSize),
     ];
     return <Widget>[
       Text(l10n.firstRunQuestion,
@@ -96,13 +103,15 @@ class _FirstRunBodyState extends State<FirstRunBody> {
       Text(l10n.firstRunIntro,
           style: const TextStyle(color: GexoColors.secondaryText, fontSize: 13)),
       const SizedBox(height: 16),
-      for (final (int value, String name, String line, String leaves) in modes)
+      for (final (int value, String name, String line, String leaves,
+              String size) in modes)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: _ModeCard(
             name: name,
             line: line,
             leaves: leaves,
+            size: size,
             selected: _chosen == value,
             onTap: () => setState(() => _chosen = value),
           ),
@@ -189,6 +198,7 @@ class _ModeCard extends StatelessWidget {
     required this.name,
     required this.line,
     required this.leaves,
+    required this.size,
     required this.selected,
     required this.onTap,
   });
@@ -196,6 +206,7 @@ class _ModeCard extends StatelessWidget {
   final String name;
   final String line;
   final String leaves;
+  final String size;
   final bool selected;
   final VoidCallback onTap;
 
@@ -240,6 +251,9 @@ class _ModeCard extends StatelessWidget {
             Text(line, style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
             const SizedBox(height: 2),
             Text(leaves, style: const TextStyle(color: GexoColors.secondaryText, fontSize: 11)),
+            const SizedBox(height: 2),
+            Text(size,
+                style: const TextStyle(color: GexoColors.secondaryText, fontSize: 11)),
           ],
         ),
       ),

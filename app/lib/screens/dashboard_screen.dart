@@ -19,9 +19,16 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
-    final int peak = state.apps.isEmpty
+    /* Programs only. The bytes whose program was not identified are not a
+     * program, and a list of programs cannot contain a row that is not one:
+     * they are explained where they matter, on the total above, and only when
+     * there are any. */
+    final List<AppUsage> programs = state.apps
+        .where((AppUsage a) => !a.isUnattributed)
+        .toList(growable: false);
+    final int peak = programs.isEmpty
         ? 0
-        : state.apps.map((AppUsage a) => a.bytes).reduce((int a, int b) => a > b ? a : b);
+        : programs.map((AppUsage a) => a.bytes).reduce((int a, int b) => a > b ? a : b);
 
     /* The first run replaces the dashboard's body rather than sitting over it
      * in a dialog: a dialog over a screen of zeros still leaves the zeros
@@ -88,10 +95,6 @@ class DashboardScreen extends StatelessWidget {
                       const TextStyle(color: GexoColors.secondaryText),
                       rtl: l10n.localeName == 'ar',
                     ),
-                    /* What the card saw that the meter could not name, under
-                     * the figures and not inside the program list: every row of
-                     * that list is a program, and a row that is not a program
-                     * teaches the person the list means something it does not. */
                     /* A zero today is only allowed with its reason beside it:
                      * the figure says 0 and the sentence says why it is 0. */
                     if (state.todayFigure == 0)
@@ -104,20 +107,25 @@ class DashboardScreen extends StatelessWidget {
                               color: GexoColors.secondaryText, fontSize: 12),
                         ),
                       ),
-                    if (state.snapshot.adapterUnattributedBytes > 0)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          l10n.unattributedTraffic(
-                              formatBytes(state.snapshot.adapterUnattributedBytes).toString()),
-                          textAlign: TextAlign.end,
-                          style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12),
-                        ),
-                      ),
                   ],
                 ),
               ),
             ],
+          ),
+        /* Why the program list does not add up to the figure above it: the
+         * bytes no program row carries are explained on the total they are part
+         * of, and not as a row in a list of programs. Absent at zero, because a
+         * line that says "0 unattributed" every day teaches people to stop
+         * reading it. */
+        if (state.todayUnattributed > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              l10n.todayUnattributedNote(
+                  formatBytes(state.todayUnattributed).toString()),
+              style: const TextStyle(
+                  color: GexoColors.secondaryText, fontSize: 12),
+            ),
           ),
         if (state.elevated) ...<Widget>[
           const SizedBox(height: 12),
@@ -228,7 +236,7 @@ class DashboardScreen extends StatelessWidget {
         const SizedBox(height: 8),
         if (!state.elevated)
           const SizedBox.shrink()
-        else if (state.apps.isEmpty)
+        else if (programs.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
             /* Zero with a reason, never zero on its own: the session may be
@@ -242,7 +250,7 @@ class DashboardScreen extends StatelessWidget {
                 style: const TextStyle(color: GexoColors.secondaryText)),
           )
         else
-          ...state.apps.map((AppUsage app) => _AppRow(app: app, peak: peak)),
+          ...programs.map((AppUsage app) => _AppRow(app: app, peak: peak)),
       ],
     );
   }
@@ -328,7 +336,6 @@ class _AppRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final double share = peak <= 0 ? 0 : app.bytes / peak;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
@@ -337,9 +344,7 @@ class _AppRow extends StatelessWidget {
           Expanded(
             flex: 3,
             child: Text(
-                // A row with no program name is a category, not a program: it
-                // says so in the user's language.
-                app.isUnattributed ? l10n.unattributed : app.name,
+                app.name,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: GexoColors.primaryText)),
           ),

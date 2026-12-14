@@ -552,6 +552,22 @@ class AppState extends ChangeNotifier {
   /// published strip figures and the tests.
   int get todayFigure => snapshot.hasAdapterFigures ? snapshot.adapterBytes : todayBytes;
 
+  /// The part of [todayFigure] that no program row accounts for: the card's own
+  /// count of what it could not name once the card has been read, and otherwise
+  /// the series row that carries no program. It is the difference the program
+  /// list cannot show, so it is said under the total instead, and only when it
+  /// is not zero.
+  int get todayUnattributed => snapshot.hasAdapterFigures
+      ? snapshot.adapterUnattributedBytes
+      : apps
+          .where((AppUsage a) => a.isUnattributed)
+          .fold<int>(0, (int sum, AppUsage a) => sum + a.bytes);
+
+  /// The same difference for the day before, out of that day's rows.
+  int get yesterdayUnattributed => yesterdayApps
+      .where((AppUsage a) => a.isUnattributed)
+      .fold<int>(0, (int sum, AppUsage a) => sum + a.bytes);
+
   /// Today's totals, each direction on its own. Summing them is what the strip
   /// used to show; two directions cannot be read out of one number.
   /// Whether he has been through the first run, and which of the three modes
