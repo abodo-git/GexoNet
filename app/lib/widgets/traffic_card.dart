@@ -31,6 +31,10 @@ class TrafficCard extends StatelessWidget {
     this.todayUpBytes = 0,
     this.stale = false,
     this.bucketSeconds = 5,
+    this.stoppedLabel = '',
+    this.behindLabel = '',
+    this.meterStopped = false,
+    this.recordBehind = false,
   });
 
   final List<TrafficBucket> buckets;
@@ -68,6 +72,16 @@ class TrafficCard extends StatelessWidget {
   /// A small close button on the card. It hides the rectangle and nothing else:
   /// the meter lives in the dashboard, so hiding this window costs no data, and
   /// the switch in the window brings it back.
+
+  /// What the strip says when counting has stopped, and when the record is
+  /// behind. 0 bps on a stopped meter is a lie, and the difference between
+  /// nothing moving and nothing being measured is what stops a person
+  /// distrusting the numbers. Empty strings mean the caller supplied no words,
+  /// and then nothing is drawn.
+  final String stoppedLabel;
+  final String behindLabel;
+  final bool meterStopped;
+  final bool recordBehind;
 
   /// How long each column covers. The peak is divided by this, never by a
   /// number written next to the code.
@@ -128,6 +142,9 @@ class TrafficCard extends StatelessWidget {
           mainAxisAlignment:
               roomForChart ? MainAxisAlignment.start : MainAxisAlignment.spaceBetween,
           children: <Widget>[
+            if (meterStopped && stoppedLabel.isNotEmpty) _notice(stoppedLabel, compact),
+            if (!meterStopped && recordBehind && behindLabel.isNotEmpty)
+              _notice(behindLabel, compact),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -245,6 +262,23 @@ class TrafficCard extends StatelessWidget {
           );
         }),
       ),
+      ),
+    );
+  }
+
+  /// One line saying the figures are not the whole truth, above them rather
+  /// than beside them: a note under a figure reads as a footnote to it, and
+  /// this is not a footnote.
+  Widget _notice(String text, bool compact) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: compact ? 4 : 6),
+      child: Text(
+        text,
+        textDirection: TextDirection.ltr,
+        style: TextStyle(
+          color: GexoColors.primaryText,
+          fontSize: compact ? 10 : 12,
+        ),
       ),
     );
   }

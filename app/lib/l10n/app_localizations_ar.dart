@@ -359,4 +359,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get unattributed => 'بيانات برنامج لم يُتعرَّف عليه';
+
+  @override
+  String get stripStopped => 'توقّف القياس';
+
+  @override
+  String get stripBehind => 'لسه ما اتسجلش';
 }

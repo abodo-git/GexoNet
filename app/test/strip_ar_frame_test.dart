@@ -54,4 +54,34 @@ void main() {
     await expectLater(
         find.byType(WidgetCard), matchesGoldenFile('goldens/strip_ar.png'));
   });
+
+  testWidgets('the strip says the meter stopped, in Arabic', skip: !Platform.isLinux,
+      (WidgetTester tester) async {
+    await loadRealFonts();
+    tester.view.physicalSize = const Size(520, 150);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final FakeCore core =
+        FakeCore(nowSeconds: DateTime(2026, 12, 11, 14, 30).millisecondsSinceEpoch ~/ 1000);
+    core.settings['locale'] = 'ar';
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 0,
+      'up_bps': 0,
+      'bytes': 0,
+      'today_down_bytes': 0,
+      'today_up_bytes': 0,
+      'etw_ended': 1,
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
+      'last_app_name': '',
+      'last_app_bps': 0,
+    });
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: WidgetCard(core: core, clock: () => DateTime(2026, 12, 11, 14, 30)),
+    ));
+    await tester.pump(const Duration(milliseconds: 200));
+    await expectLater(
+        find.byType(WidgetCard), matchesGoldenFile('goldens/strip_ar_stopped.png'));
+  });
 }

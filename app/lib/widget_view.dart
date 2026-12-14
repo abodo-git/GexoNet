@@ -76,6 +76,10 @@ class _WidgetCardState extends State<WidgetCard> {
   /// Today's totals by direction, as last published.
   int _todayDownBytes = 0;
   int _todayUpBytes = 0;
+  /// Windows ended the measurement session, or the record is behind. The strip
+  /// is the only window he usually has open, so it has to be able to say both.
+  bool _meterStopped = false;
+  bool _recordBehind = false;
   Timer? _poll;
 
   @override
@@ -166,6 +170,9 @@ class _WidgetCardState extends State<WidgetCard> {
           /* The day's two directions, published apart. Read with a zero
            * fallback so an older dashboard that only published the sum leaves
            * the strip drawing zeroes rather than throwing the figures away. */
+          _meterStopped = (values['etw_ended'] as num?)?.toInt() == 1;
+          _recordBehind = ((values['unsaved_bytes'] as num?)?.toInt() ?? 0) > 0 ||
+              ((values['lost_events'] as num?)?.toInt() ?? 0) > 0;
           _todayDownBytes = (values['today_down_bytes'] as num?)?.toInt() ?? 0;
           _todayUpBytes = (values['today_up_bytes'] as num?)?.toInt() ?? 0;
         }
@@ -260,7 +267,11 @@ class _WidgetCardState extends State<WidgetCard> {
                               downLabel: l10n?.liveDown ?? '',
                               upLabel: l10n?.liveUp ?? '',
                               todayLabel: l10n?.today ?? '',
-                              todayDownBytes: _todayDownBytes,
+                              stoppedLabel: l10n?.stripStopped ?? '',
+          behindLabel: l10n?.stripBehind ?? '',
+          meterStopped: _meterStopped,
+          recordBehind: _recordBehind,
+          todayDownBytes: _todayDownBytes,
                               todayUpBytes: _todayUpBytes,
                               snapshot: _snapshot,
                               rtl: rtl,

@@ -353,4 +353,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unattributed => 'Traffic whose program was not identified';
+
+  @override
+  String get stripStopped => 'Measurement stopped';
+
+  @override
+  String get stripBehind => 'Not recorded yet';
 }

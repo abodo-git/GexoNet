@@ -145,6 +145,49 @@ void main() {
     expect(find.text('الذروة'), findsOneWidget);
   });
 
+  testWidgets('a stopped meter says so on the strip, in the window\'s language',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    core.settings['locale'] = 'ar';
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 0,
+      'up_bps': 0,
+      'bytes': 0,
+      'today_down_bytes': 0,
+      'today_up_bytes': 0,
+      'etw_ended': 1,
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      'last_app_name': '',
+      'last_app_bps': 0,
+    });
+    await pumpWidgetCard(tester, core);
+    await tester.pump(const Duration(milliseconds: 100));
+    /* Zero while the meter is stopped is a lie; zero while nothing is moving is
+     * the truth. The strip is the only window he usually has open, so it says
+     * which one it is, in the language the window is in. */
+    expect(find.text('توقّف القياس'), findsOneWidget);
+  });
+
+  testWidgets('a running meter says nothing about stopping', (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    core.settings['locale'] = 'ar';
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 1000,
+      'up_bps': 100,
+      'bytes': 1000,
+      'today_down_bytes': 900,
+      'today_up_bytes': 100,
+      'etw_ended': 0,
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      'last_app_name': 'chrome.exe',
+      'last_app_bps': 500,
+    });
+    await pumpWidgetCard(tester, core);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('توقّف القياس'), findsNothing);
+    expect(find.text('لسه ما اتسجلش'), findsNothing);
+  });
+
   testWidgets('with nothing published it draws zeroes and does not crash',
       (WidgetTester tester) async {
     await pumpWidgetCard(tester, FakeCore());

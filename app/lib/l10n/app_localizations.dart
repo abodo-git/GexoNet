@@ -652,6 +652,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Traffic whose program was not identified'**
   String get unattributed;
+
+  /// No description provided for @stripStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Measurement stopped'**
+  String get stripStopped;
+
+  /// No description provided for @stripBehind.
+  ///
+  /// In en, this message translates to:
+  /// **'Not recorded yet'**
+  String get stripBehind;
 }
 
 class _AppLocalizationsDelegate
