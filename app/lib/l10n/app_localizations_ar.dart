@@ -365,4 +365,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get stripBehind => 'لسه ما اتسجلش';
+
+  @override
+  String get chartBeforeStop => 'آخر 30 دقيقة قبل توقّف القياس';
+
+  @override
+  String get peakWindow => 'الذروة في آخر 30 دقيقة';
 }

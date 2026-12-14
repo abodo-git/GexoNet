@@ -199,5 +199,7 @@
   "notSaved": "GexoNet could not save what it counted: {bytes} is waiting to be written. It keeps trying; the record is behind until the write succeeds.",
   "unattributed": "Traffic whose program was not identified",
   "stripStopped": "Measurement stopped",
-  "stripBehind": "Not recorded yet"
+  "stripBehind": "Not recorded yet",
+  "chartBeforeStop": "The last 30 minutes before counting stopped",
+  "peakWindow": "Peak in the last 30 minutes"
 }

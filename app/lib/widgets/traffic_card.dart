@@ -35,6 +35,8 @@ class TrafficCard extends StatelessWidget {
     this.behindLabel = '',
     this.meterStopped = false,
     this.recordBehind = false,
+    this.chartBeforeStopLabel = '',
+    this.peakWindowLabel = '',
   });
 
   final List<TrafficBucket> buckets;
@@ -82,6 +84,14 @@ class TrafficCard extends StatelessWidget {
   final String behindLabel;
   final bool meterStopped;
   final bool recordBehind;
+
+  /// What the bars are when counting has stopped, and which window the peak
+  /// belongs to. A stopped meter must not look busy: the columns are real data
+  /// from before the stop, so they stay, dimmed, with the period written on
+  /// them rather than a full-brightness chart under a header that says nothing
+  /// is being counted.
+  final String chartBeforeStopLabel;
+  final String peakWindowLabel;
 
   /// How long each column covers. The peak is divided by this, never by a
   /// number written next to the code.
@@ -194,7 +204,7 @@ class TrafficCard extends StatelessWidget {
                               if (peakLabel.isNotEmpty) ...<Widget>[
                                 const SizedBox(width: 4),
                                 Text(
-                                  peakLabel,
+                                  peakWindowLabel.isEmpty ? peakLabel : peakWindowLabel,
                                   style: TextStyle(
                                     color: GexoColors.secondaryText,
                                     fontSize: compact ? 10 : 12,
@@ -211,6 +221,17 @@ class TrafficCard extends StatelessWidget {
             ),
             if (roomForChart) ...<Widget>[
               SizedBox(height: compact ? 6 : 10),
+              if (meterStopped && chartBeforeStopLabel.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Text(
+                    chartBeforeStopLabel,
+                    style: TextStyle(
+                      color: GexoColors.secondaryText,
+                      fontSize: compact ? 9 : 10,
+                    ),
+                  ),
+                ),
               if (bounded)
                 Expanded(
                   child: CustomPaint(
@@ -227,12 +248,19 @@ class TrafficCard extends StatelessWidget {
                   ),
                 ),
             ],
-            SizedBox(height: compact ? 6 : 8),
+            if (!(meterStopped && snapshot.lastAppName.isEmpty))
+              SizedBox(height: compact ? 6 : 8),
             /* One line: the last program to use the connection and what it is
              * doing. Not a list, not a truncated list, not "and four more".
              * Nothing here is a control: the strip displays, it does not take
-             * clicks, and the body of the window passes the mouse through. */
-            Row(
+             * clicks, and the body of the window passes the mouse through.
+             *
+             * Not drawn when counting is stopped and nothing is named: "0 bps —"
+             * is an unlabelled figure with a dash where its subject should be,
+             * which is a number with no meaning on the card he reads at a
+             * glance. */
+            if (!(meterStopped && snapshot.lastAppName.isEmpty))
+              Row(
                 children: <Widget>[
                   Flexible(
                     child: Text(

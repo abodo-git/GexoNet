@@ -664,6 +664,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not recorded yet'**
   String get stripBehind;
+
+  /// No description provided for @chartBeforeStop.
+  ///
+  /// In en, this message translates to:
+  /// **'The last 30 minutes before counting stopped'**
+  String get chartBeforeStop;
+
+  /// No description provided for @peakWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak in the last 30 minutes'**
+  String get peakWindow;
 }
 
 class _AppLocalizationsDelegate

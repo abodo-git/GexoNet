@@ -142,7 +142,9 @@ void main() {
     expect(find.text('تنزيل'), findsOneWidget);
     expect(find.text('رفع'), findsOneWidget);
     expect(find.text('اليوم'), findsNWidgets(2));
-    expect(find.text('الذروة'), findsOneWidget);
+    // The peak names the window it belongs to now: a peak with no period is a
+    // number the person cannot place.
+    expect(find.textContaining('الذروة'), findsOneWidget);
   });
 
   testWidgets('a stopped meter says so on the strip, in the window\'s language',

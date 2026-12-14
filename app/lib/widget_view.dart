@@ -268,6 +268,8 @@ class _WidgetCardState extends State<WidgetCard> {
                               upLabel: l10n?.liveUp ?? '',
                               todayLabel: l10n?.today ?? '',
                               stoppedLabel: l10n?.stripStopped ?? '',
+          chartBeforeStopLabel: l10n?.chartBeforeStop ?? '',
+          peakWindowLabel: l10n?.peakWindow ?? '',
           behindLabel: l10n?.stripBehind ?? '',
           meterStopped: _meterStopped,
           recordBehind: _recordBehind,

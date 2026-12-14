@@ -359,4 +359,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stripBehind => 'Not recorded yet';
+
+  @override
+  String get chartBeforeStop => 'The last 30 minutes before counting stopped';
+
+  @override
+  String get peakWindow => 'Peak in the last 30 minutes';
 }
