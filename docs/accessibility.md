@@ -26,20 +26,28 @@ The overflows that sweep found, and what fixed each:
 
 ## The window floor
 
-The dashboard window cannot be made smaller than 360x440 client (the frame and
-title bar are added for the DPI). That is measured, not chosen, and the height
-is what binds rather than the width: at 100 percent text, 400 high overflows at
-every width tried and 420 is the first that holds, because the rail's five
-destinations and its two buttons need that much room; 300 wide is where the live
-figure row breaks. 360x440 leaves a little air on both.
+The floor follows the text size, because the rail carries words and words grow.
+At 100 percent the window cannot be dragged below 382x440 client (the frame and
+title bar are added by the DPI); the rail needs 132 and the body needs 250, and
+the 250 is measured, not chosen: the Arabic rail label after the rename
+(«الاستهلاك المباشر», «البرامج») and the Limits header both overflowed at the
+old 360 width. At 225 percent the floor is 725x440: the rail takes 234 and the
+body 428, which is the smallest that holds at that text size. Between the two
+the width is a straight line through those two measured points
+(`app/lib/layout/window_floor.dart`, `windowFloorFor`), and over-estimating
+costs a slightly wider minimum while under-estimating costs a clipped word.
+
+The height does not follow the text: 440 at every size, because every screen
+scrolls and the height only has to hold the rail and one row. The height is
+what binds at 100 percent (400 high overflowed at every width tried, 420 was
+the first that held).
+
 `accessibility_test.dart` builds every screen at the floor in both languages and
 fails if the layout stops fitting. My first pass at this measured width against a
 tall window and set 360x280, which failed as soon as the height was real: a floor
-measured on one axis at a time is not a measurement of the floor.
-
-The floor does not scale with the text. At 225 percent even 500 px wide
-overflows and 560 is the smallest that holds; a floor that scaled would be 720
-wide at 225 percent, which nobody would keep at the default size.
+measured on one axis at a time is not a measurement of the floor. The runner
+enforces the floor from the text size on every change, so the number the test
+uses and the number the window obeys are the same function.
 
 ## The size the window opens at
 

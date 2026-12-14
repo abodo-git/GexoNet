@@ -1,20 +1,23 @@
 # GexoNet: what you are installing, and how to take it off again
 
 GexoNet measures how much internet each program on the machine uses, keeps that
-history, warns or blocks when a budget is reached, and shows a small rectangle
-on the desktop with the live numbers. The interface is in Arabic and English,
+history, warns or blocks when a budget is reached, and shows **live usage** in a
+small window on the desktop: down and up right now, today's total, the peak in
+the last thirty minutes with its window named, the last thirty minutes as
+columns, and the program using the most. It says **Measurement stopped** when
+Windows ends the tracing session it reads, and **Not recorded yet** when a write
+has failed and the record is behind. The interface is in Arabic and English,
 and the language button at the bottom of the left rail switches between them;
 the choice is remembered.
 
 ## What you should see after installing
 
-The dashboard opens, and the small rectangle appears on the desktop with the live
-figures, the last thirty minutes as columns, and the program using the most right
-now. **Closing the dashboard window hides it; it does not quit the app.** The
-rectangle stays on screen and measurement carries on, which is the point of it.
+The dashboard opens, and live usage appears on the desktop with the figures
+above. **Closing the dashboard window hides it; it does not quit the app.** The
+live usage stays on screen and measurement carries on, which is the point of it.
 To bring the dashboard back, start GexoNet again from the Start Menu: it finds the
 window already running instead of starting a second meter. To stop everything,
-use **Quit** at the bottom of the dashboard's rail: the rectangle closes with it.
+use **Quit** at the bottom of the dashboard's rail: live usage closes with it.
 
 ## What the installer puts on the machine
 
@@ -28,7 +31,7 @@ use **Quit** at the bottom of the dashboard's rail: the rectangle closes with it
   under Task Scheduler Library; deleting it stops GexoNet starting at login and
   nothing else.
 - Your history lives in `%LOCALAPPDATA%\GexoNet\` (one SQLite file), and the
-  rectangle's size and position in `HKCU\Software\GexoNet`.
+  live usage window's size and position in `HKCU\Software\GexoNet`.
 
 ## Why it asks for administrator rights
 
@@ -79,7 +82,7 @@ These three depend on your machine and your screen, so only you can check them.
 Each takes under a minute:
 
 1. **Fullscreen hiding.** Play a fullscreen video, then start a game in
-   fullscreen. The rectangle should disappear in both, and come back when you
+   fullscreen. Live usage should disappear in both, and come back when you
    leave fullscreen, in the same place and the same size.
 2. **It keeps measuring while hidden.** Note the total, watch a video in
    fullscreen for a few minutes, then leave fullscreen. The total should have

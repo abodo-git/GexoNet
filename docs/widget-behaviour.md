@@ -33,14 +33,24 @@ Hiding is a setting and the default. If he would rather see the rectangle over a
 Ignoring the mouse is the one setting that takes away the thing you would use to
 change it back: the rectangle takes no clicks, and the switch that turns it off
 lives in the dashboard, which he may have closed. So there are two keys, both
-global, registered by the process that needs them:
+global, and **both registered by the dashboard process** (not one each by the
+process that uses them): the rectangle's process dies with the dashboard through
+the job object, so the dashboard is always alive when a key is needed, and one
+owner means one place that knows whether the key was really ours.
 
-- **Ctrl+Alt+L** (rectangle process) turns ignoring the mouse off, saves it, and
-  brings the rectangle forward so he can grab it at once. It only ever turns it
-  off; the switch is the way to turn it on.
-- **Ctrl+Alt+G** (dashboard process) shows the dashboard again after it was
-  closed. Closing the dashboard hides it and keeps measuring, so without a key
-  the only way back was launching the app again.
+- **Ctrl+Alt+L** turns ignoring the mouse off, saves it, and brings the rectangle
+  forward so he can grab it at once. It only ever turns it off; the switch is the
+  way to turn it on. The rectangle picks the change up within a second, because
+  both windows read the same saved setting.
+- **Ctrl+Alt+G** shows the dashboard again after it was closed. Closing the
+  dashboard hides it and keeps measuring, so without a key the only way back was
+  launching the app again.
+
+When another program already owns one of the keys, registration fails and the
+failure is written to the desktop settings, so the Rectangle screen can say
+"another program has this key" at the moment it is true. Neither key is
+registered in the rectangle's own process (widget mode), where it would only be
+able to act on itself.
 
 Both are in the Rectangle screen's own words, not only here, because a key
 nobody can find is the same as no key.

@@ -2,7 +2,9 @@
 
 A Windows program that measures, manages and records internet usage: which programs and services use the connection and how much, a small resizable rectangle on the desktop showing recent usage, current speed and the top program right now, per-program firewall control, and daily and monthly limit alerts. Arabic and English.
 
-**Status: planning.** No application code yet. The detailed plan is in [PLAN.md](PLAN.md).
+**Status: working build.** A Windows core that reads per-process network traffic from
+ETW, a Flutter window over it through FFI, and an installer built in CI. The plan is in
+[PLAN.md](PLAN.md); what is measured and how is in [docs/](docs/).
 
 ## Planned shape
 
