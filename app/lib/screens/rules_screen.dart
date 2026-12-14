@@ -8,10 +8,26 @@ import '../theme/gexo_colors.dart';
 
 /// Which programs may use the network. The intent is stored here; applying it
 /// to Windows Firewall is the administrator-gated step.
-class RulesScreen extends StatelessWidget {
+class RulesScreen extends StatefulWidget {
   const RulesScreen({super.key, required this.state});
 
   final AppState state;
+
+  @override
+  State<RulesScreen> createState() => _RulesScreenState();
+}
+
+class _RulesScreenState extends State<RulesScreen> {
+  AppState get state => widget.state;
+
+  @override
+  void initState() {
+    super.initState();
+    /* Ask Windows what it really has as the screen opens. The screen shows the
+     * answer beside each program, so a block whose rule is gone says so
+     * instead of looking like a block that is in force. */
+    state.checkFirewallRules();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +49,13 @@ class RulesScreen extends StatelessWidget {
           l10n.blockingNote,
           style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12),
         ),
+        // A read that failed is said out loud: otherwise the screen looks the
+        // same whether every rule is in force or none could be checked.
+        if (state.firewallReadFailed) ...<Widget>[
+          const SizedBox(height: 4),
+          Text(l10n.ruleCheckFailed,
+              style: const TextStyle(color: Color(0xFFFFD180), fontSize: 12)),
+        ],
         const SizedBox(height: 8),
         /* A wrap rather than a row: the button's label is a full sentence, and
          * at Windows' larger text sizes it and the refusal notice together are
@@ -71,12 +94,24 @@ class RulesScreen extends StatelessWidget {
               title: Text(app.name,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: GexoColors.primaryText)),
-              subtitle: Text(
-                l10n.appToday(
-                  formatBytes(app.bytes).toString(),
-                  blocked ? l10n.blocked : l10n.allowed,
-                ),
-                style: const TextStyle(color: GexoColors.secondaryText),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    l10n.appToday(
+                      formatBytes(app.bytes).toString(),
+                      blocked ? l10n.blocked : l10n.allowed,
+                    ),
+                    style: const TextStyle(color: GexoColors.secondaryText),
+                  ),
+                  // He asked for a block and Windows no longer has the rule.
+                  // Saying "blocked" here would be a promise nothing keeps.
+                  if (rule != null && state.ruleMissingInFirewall(rule))
+                    Text(
+                      l10n.ruleGone,
+                      style: const TextStyle(color: Color(0xFFFFD180), fontSize: 12),
+                    ),
+                ],
               ),
             );
           }),

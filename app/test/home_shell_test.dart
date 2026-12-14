@@ -13,6 +13,7 @@ import 'support/fake_core.dart';
 void main() {
   requestedScreenTests();
   historyFailureOnEveryScreenTests();
+  firewallRuleCheckTests();
   stayAfterExitTests();
   Future<void> pumpShell(WidgetTester tester, FakeCore core) async {
     final AppState state = AppState(core);
@@ -591,5 +592,79 @@ void historyFailureOnEveryScreenTests() {
       expect(find.text(sentence), findsOneWidget,
           reason: 'the failure line must still be there on $destination');
     }
+  });
+}
+
+/// A block the app recorded is not a block Windows is enforcing: the rule can
+/// vanish under us. The Access screen says so instead of promising a block
+/// nothing keeps, and a firewall it cannot read is said out loud rather than
+/// drawn as "every rule is gone".
+void firewallRuleCheckTests() {
+  Map<String, dynamic> blockedRule(int appId) => <String, dynamic>{
+        'id': appId,
+        'app_id': appId,
+        'direction': 0,
+        'action': 1,
+        'source': 'manual',
+      };
+
+  testWidgets('a block whose Windows rule vanished says it is gone',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore(
+      apps: <Map<String, dynamic>>[
+        <String, dynamic>{'app_id': 1, 'name': 'chrome.exe', 'bytes': 3000000},
+      ],
+      rules: <Map<String, dynamic>>[blockedRule(1)],
+    );
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.refresh();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Access'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('The Windows Firewall rule is gone'), findsOneWidget);
+  });
+
+  testWidgets('a rule Windows still has says nothing extra', (WidgetTester tester) async {
+    final FakeCore core = FakeCore(
+      apps: <Map<String, dynamic>>[
+        <String, dynamic>{'app_id': 1, 'name': 'chrome.exe', 'bytes': 3000000},
+      ],
+      rules: <Map<String, dynamic>>[blockedRule(1)],
+    )..firewallPresent = <Map<String, dynamic>>[
+        <String, dynamic>{'app_id': 1, 'outbound': true},
+      ];
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.refresh();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Access'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('The Windows Firewall rule is gone'), findsNothing);
+    expect(find.textContaining('could not read Windows Firewall'), findsNothing);
+  });
+
+  testWidgets('a firewall it cannot read is said, not drawn as an empty one',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore(
+      apps: <Map<String, dynamic>>[
+        <String, dynamic>{'app_id': 1, 'name': 'chrome.exe', 'bytes': 3000000},
+      ],
+      rules: <Map<String, dynamic>>[blockedRule(1)],
+    )..firewallReadError = 'the Windows Firewall API is not reachable';
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.refresh();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Access'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('could not read Windows Firewall'), findsOneWidget);
+    expect(find.textContaining('The Windows Firewall rule is gone'), findsNothing);
   });
 }

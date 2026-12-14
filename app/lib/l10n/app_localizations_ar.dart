@@ -317,6 +317,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsFailed => 'تعذّر حفظ هذا الإعداد.';
 
   @override
+  String get ruleGone =>
+      'قاعدة جدار حماية Windows اختفت. البرنامج غير محجوب الآن؛ أطفئ هذا الخيار ثم أعد تشغيله لتُكتب القاعدة من جديد.';
+
+  @override
+  String get ruleCheckFailed =>
+      'تعذّرت قراءة جدار حماية Windows الآن، فلا يستطيع GexoNet أن يقول إن كانت هذه القواعد سارية.';
+
+  @override
   String get ruleRefused =>
       'لم يقبل Windows التغيير، لذا لم يُحجب البرنامج. التفاصيل في gexonet.log.';
 

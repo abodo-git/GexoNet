@@ -37,6 +37,7 @@
 #include "common/local_time.h"
 #include "win/etw_consumer.h"
 #include "win/desktop_settings.h"
+#include "common/rule_name.h"
 #include "win/firewall.h"
 #include "win/notify.h"
 #include "win/process_map.h"
@@ -1258,6 +1259,31 @@ char* gexonet_query(const char* method, const char* params_json) {
   if (m == "rules.list") {
     const std::string json = Runtime::instance().rulesList(&error);
     return Dup(json.empty() ? "{\"error\":\"" + JsonEscape(error) + "\"}" : json);
+  }
+  /* Which of the rules this app wrote are still in Windows Firewall.
+   *
+   * The screen reads its own table for what he asked for, and this for what
+   * Windows actually has. A read that fails returns an error and no list, so a
+   * firewall the app cannot read is never shown as "every rule is gone". */
+  if (m == "firewall.present") {
+    std::string list_error;
+    const std::vector<std::string> found = gx::ListGexoNetRules(&list_error);
+    if (!list_error.empty()) {
+      return Dup("{\"error\":\"" + JsonEscape(list_error) + "\"}");
+    }
+    std::string out = "{\"rules\":[";
+    bool first = true;
+    for (const std::string& entry : found) {
+      gx::RuleName parsed;
+      if (!gx::ParseGexoNetRuleName(entry, &parsed)) continue;
+      char buf[128];
+      std::snprintf(buf, sizeof(buf), "%s{\"app_id\":%lld,\"outbound\":%s}", first ? "" : ",",
+                    static_cast<long long>(parsed.app_id), parsed.outbound ? "true" : "false");
+      out += buf;
+      first = false;
+    }
+    out += "]}";
+    return Dup(out);
   }
   if (m == "settings.get") {
     const std::string json = Runtime::instance().settingsGet(params_json, &error);

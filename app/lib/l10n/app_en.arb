@@ -186,6 +186,8 @@
       }
     }
   },
+  "ruleGone": "The Windows Firewall rule is gone. The program is not blocked; switch this off and on again to write it.",
+  "ruleCheckFailed": "GexoNet could not read Windows Firewall just now, so it cannot say whether these rules are in force.",
   "ruleRefused": "Windows did not accept the change, so the program is not blocked. The details are in gexonet.log.",
   "measurementStopped": "Measurement stopped: Windows closed the session GexoNet reads. Restart GexoNet to measure again.",
   "showAll": "Show all",

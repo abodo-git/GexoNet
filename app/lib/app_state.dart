@@ -541,6 +541,50 @@ class AppState extends ChangeNotifier {
   /// be in Arabic.
   String? lastRuleErrorKey;
 
+  /// The rules Windows Firewall really has, as "app id:out|in".
+  ///
+  /// Read from the firewall, not from the app's own table: a rule can vanish
+  /// under us (a firewall reset, a group policy, a program that moved), and a
+  /// screen that only reads its own table keeps saying blocked while the
+  /// program talks. Empty when the read failed, which is why
+  /// [firewallReadFailed] exists: "could not read" is not "all gone".
+  Set<String> firewallPresent = <String>{};
+  bool firewallReadFailed = false;
+
+  /// True when he asked for a block and Windows no longer has the rule.
+  bool ruleMissingInFirewall(RuleView rule) =>
+      !firewallReadFailed &&
+      rule.action == 1 &&
+      !firewallPresent.contains('${rule.appId}:${rule.direction == 0 ? 'out' : 'in'}');
+
+  /// Ask Windows which of our rules are still there. Called when the Access
+  /// screen opens and after a change, not on the five-second tick: enumerating
+  /// every firewall rule every five seconds is work nobody asked for.
+  Future<void> checkFirewallRules() async {
+    try {
+      final Map<String, dynamic> reply = await core.query('firewall.present');
+      final Object? error = reply['error'];
+      if (error != null) {
+        _log(error.toString());
+        firewallReadFailed = true;
+        firewallPresent = <String>{};
+      } else {
+        firewallReadFailed = false;
+        firewallPresent = <String>{
+          for (final dynamic e in (reply['rules'] as List<dynamic>?) ?? <dynamic>[])
+            if (e is Map<String, dynamic>)
+              '${(e['app_id'] as num?)?.toInt() ?? 0}:'
+                  '${e['outbound'] == true ? 'out' : 'in'}',
+        };
+      }
+    } catch (e) {
+      _log(e);
+      firewallReadFailed = true;
+      firewallPresent = <String>{};
+    }
+    notifyListeners();
+  }
+
   Future<void> setRule({required int appId, required bool blocked}) async {
     final Map<String, dynamic> reply = await core.request('rules.set', <String, Object?>{
       'app_id': appId,
@@ -561,6 +605,7 @@ class AppState extends ChangeNotifier {
     final Map<String, dynamic> reply = await core.request('firewall.revert_all');
     final bool applied = reply['applied'] as bool? ?? false;
     if (!applied) _log(reply['error'] ?? 'could not remove the rules');
+    await checkFirewallRules();
     lastRuleErrorKey = applied ? null : 'ruleRefused';
     await refresh();
   }

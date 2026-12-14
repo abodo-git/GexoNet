@@ -35,6 +35,13 @@ class FakeCore implements NetworkCore {
   /// difference between "now" and "last night" is the whole question.
   final int eventAgeSeconds;
 
+  /// What Windows Firewall reports it has, as the core would return it.
+  List<Map<String, dynamic>> firewallPresent = <Map<String, dynamic>>[];
+
+  /// Set to make the firewall read itself fail, which is not the same as an
+  /// empty firewall.
+  String? firewallReadError;
+
   /// Makes the history reads fail, for the case where the database stops
   /// answering while the meter keeps measuring.
   bool failHistory;
@@ -139,6 +146,14 @@ class FakeCore implements NetworkCore {
         return <String, dynamic>{'limits': limits};
       case 'rules.list':
         return <String, dynamic>{'rules': rules};
+      case 'firewall.present':
+        /* The default is "the firewall has every rule the app wrote", which is
+         * the healthy case; a test sets firewallPresent or firewallReadError to
+         * exercise a rule that vanished or a firewall that cannot be read. */
+        if (firewallReadError != null) {
+          return <String, dynamic>{'error': firewallReadError};
+        }
+        return <String, dynamic>{'rules': firewallPresent};
       case 'widget.settings':
         return <String, dynamic>{
           'always_on_top': settings['always_on_top'] ?? true,

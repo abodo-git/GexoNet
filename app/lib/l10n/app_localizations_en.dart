@@ -311,6 +311,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsFailed => 'That setting could not be saved.';
 
   @override
+  String get ruleGone =>
+      'The Windows Firewall rule is gone. The program is not blocked; switch this off and on again to write it.';
+
+  @override
+  String get ruleCheckFailed =>
+      'GexoNet could not read Windows Firewall just now, so it cannot say whether these rules are in force.';
+
+  @override
   String get ruleRefused =>
       'Windows did not accept the change, so the program is not blocked. The details are in gexonet.log.';
 

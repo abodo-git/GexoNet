@@ -581,6 +581,18 @@ abstract class AppLocalizations {
   /// **'That setting could not be saved.'**
   String get settingsFailed;
 
+  /// No description provided for @ruleGone.
+  ///
+  /// In en, this message translates to:
+  /// **'The Windows Firewall rule is gone. The program is not blocked; switch this off and on again to write it.'**
+  String get ruleGone;
+
+  /// No description provided for @ruleCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'GexoNet could not read Windows Firewall just now, so it cannot say whether these rules are in force.'**
+  String get ruleCheckFailed;
+
   /// No description provided for @ruleRefused.
   ///
   /// In en, this message translates to:
