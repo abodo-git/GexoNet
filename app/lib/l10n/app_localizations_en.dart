@@ -527,4 +527,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String appearanceRefusedContrast(String ratio, String need) {
     return 'Those two are too close to tell apart: $ratio to 1, and $need is the least this needs. Nothing was changed.';
   }
+
+  @override
+  String get firstRunReopen => 'How it works';
 }

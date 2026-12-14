@@ -958,6 +958,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Those two are too close to tell apart: {ratio} to 1, and {need} is the least this needs. Nothing was changed.'**
   String appearanceRefusedContrast(String ratio, String need);
+
+  /// No description provided for @firstRunReopen.
+  ///
+  /// In en, this message translates to:
+  /// **'How it works'**
+  String get firstRunReopen;
 }
 
 class _AppLocalizationsDelegate

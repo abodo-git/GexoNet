@@ -292,6 +292,15 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
           ),
         const SizedBox(height: 12),
         FilledButton(onPressed: _save, child: Text(l10n.appearanceSave)),
+        /* The published page promised the first-run explanation would be
+         * reopenable. There is no About screen and this needs none. */
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: () => widget.state.reopenFirstRun(),
+            child: Text(l10n.firstRunReopen),
+          ),
+        ),
         if (_saved && _refusal.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 8),

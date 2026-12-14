@@ -272,5 +272,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "firstRunReopen": "How it works"
 }

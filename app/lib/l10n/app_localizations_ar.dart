@@ -531,4 +531,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String appearanceRefusedContrast(String ratio, String need) {
     return 'اللونان متقاربان أكثر من اللازم: $ratio إلى 1، وأقل ما يحتاجه هذا $need. لم يتغيّر شيء.';
   }
+
+  @override
+  String get firstRunReopen => 'كيف يعمل';
 }

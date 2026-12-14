@@ -7,7 +7,7 @@ import 'package:gexonet/core/network_core.dart';
 class FakeCore implements NetworkCore {
   FakeCore({
     this.apps = const <Map<String, dynamic>>[],
-    this.limits = const <Map<String, dynamic>>[],
+    List<Map<String, dynamic>> limits = const <Map<String, dynamic>>[],
     this.rules = const <Map<String, dynamic>>[],
     this.elevated = true,
     this.taskExists = true,
@@ -16,12 +16,15 @@ class FakeCore implements NetworkCore {
     this.nowSeconds,
     this.eventAgeSeconds = 0,
     this.failHistory = false,
+    this.emptyHistory = false,
     this.refuseRules = false,
     this.refuseLimits = false,
-  });
+  }) : initialLimits = limits;
 
   final List<Map<String, dynamic>> apps;
-  final List<Map<String, dynamic>> limits;
+  late final List<Map<String, dynamic>> limits =
+      List<Map<String, dynamic>>.of(initialLimits);
+  final List<Map<String, dynamic>> initialLimits;
   final List<Map<String, dynamic>> rules;
   bool elevated;
   bool taskExists;
@@ -93,6 +96,17 @@ class FakeCore implements NetworkCore {
   /// why a figure is zero or a list is empty.
   bool etwEnded = false;
 
+  /// Nothing ever recorded: the fixture of a machine that has just been
+  /// switched on, which is what the first run is about.
+  bool emptyHistory = false;
+
+  /// Whether the first run has been answered. True by default, because every
+  /// test that is not about the first run is about a window that has been used.
+  bool welcomed = true;
+
+  /// The mode the first run wrote, when a test cares.
+  int? mode;
+
   @override
   Future<LiveSnapshot> snapshot() async => LiveSnapshot(
         downBps: 1000000,
@@ -116,6 +130,14 @@ class FakeCore implements NetworkCore {
       [Map<String, Object?> params = const <String, Object?>{}]) async {
     if (failHistory && method.startsWith('history.')) {
       throw Exception('the database is not answering');
+    }
+    if (emptyHistory && method.startsWith('history.')) {
+      return <String, dynamic>{
+        'points': <Map<String, dynamic>>[],
+        'apps': <Map<String, dynamic>>[],
+        'hours': <Map<String, dynamic>>[],
+        'rules': <Map<String, dynamic>>[],
+      };
     }
     switch (method) {
       case 'history.top_apps':
@@ -253,7 +275,10 @@ class FakeCore implements NetworkCore {
           ],
         };
       case 'settings.get':
-        return <String, dynamic>{'value': settings[params['key'] as String? ?? '']};
+        final String key = params['key'] as String? ?? '';
+        if (key == 'welcomed') return <String, dynamic>{'value': welcomed ? '1' : ''};
+        if (key == 'mode') return <String, dynamic>{'value': mode?.toString() ?? ''};
+        return <String, dynamic>{'value': settings[key]};
       case 'snapshot.live':
         final LiveSnapshot s = await snapshot();
         return <String, dynamic>{
@@ -300,8 +325,21 @@ class FakeCore implements NetworkCore {
        * that sentence, not to write its own. */
       return <String, dynamic>{'error': 'warn_percent must be between 1 and 100'};
     }
+    if (method == 'limits.upsert') {
+      /* Recorded where limits.list reads, so a test can prove the package step
+       * wrote what the Limits screen would have written. */
+      limits.add(<String, dynamic>{
+        'id': limits.length + 1,
+        ...params,
+      });
+      return <String, dynamic>{'id': limits.length};
+    }
     if (method == 'settings.update') {
-      settings[params['key'] as String? ?? ''] = params['value'] as String? ?? '';
+      final String key = params['key'] as String? ?? '';
+      final String value = params['value'] as String? ?? '';
+      settings[key] = value;
+      if (key == 'welcomed') welcomed = value == '1';
+      if (key == 'mode') mode = int.tryParse(value);
       return <String, dynamic>{'saved': true};
     }
     return <String, dynamic>{'ok': true};
