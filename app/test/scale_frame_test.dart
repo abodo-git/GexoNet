@@ -54,7 +54,8 @@ void main() {
     await expectLater(find.byType(GexoNetApp), matchesGoldenFile('goldens/shell_ar_225.png'));
   });
 
-  testWidgets('the dashboard shows what it could not name', skip: !Platform.isLinux,
+  testWidgets('the dashboard says the meter stopped and shows what it could not name',
+      skip: !Platform.isLinux,
       (WidgetTester tester) async {
     await loadRealFonts();
     tester.view.physicalSize = const Size(900, 560);
@@ -87,10 +88,11 @@ void main() {
       adapterDownBytes: 800000000,
       adapterUpBytes: 40000000,
       adapterUnattributedBytes: 210000000,
+      etwEnded: true,
     );
     await tester.pumpWidget(GexoNetApp(state: state));
     await tester.pumpAndSettle();
     await expectLater(find.byType(GexoNetApp),
-        matchesGoldenFile('goldens/dashboard_unattributed.png'));
+        matchesGoldenFile('goldens/dashboard_unattributed_stopped.png'));
   });
 }

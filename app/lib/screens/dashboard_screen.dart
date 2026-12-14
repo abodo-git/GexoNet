@@ -101,7 +101,14 @@ class DashboardScreen extends StatelessWidget {
           SizedBox(
             height: 64,
             width: double.infinity,
-            child: TrafficColumns(buckets: state.buckets, rtl: l10n.localeName == 'ar'),
+            /* Dimmed when counting has stopped, for the same reason the strip's
+             * chart is: the columns are real data from before the stop, and a
+             * full-brightness chart under a red line saying the meter stopped
+             * still reads at a glance as current activity. */
+            child: Opacity(
+              opacity: state.snapshot.etwEnded ? 0.35 : 1.0,
+              child: TrafficColumns(buckets: state.buckets, rtl: l10n.localeName == 'ar'),
+            ),
           ),
           const SizedBox(height: 16),
         ],
