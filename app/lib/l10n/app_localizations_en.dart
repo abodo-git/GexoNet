@@ -544,4 +544,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get limitsNoneBody =>
       'No limits yet. A limit warns you or blocks at an amount you choose, 40 GB a month, say.';
+
+  @override
+  String programsNoneYet(String time) {
+    return 'No traffic yet. Programs appear here after the first internet use, and counting has been on since $time.';
+  }
 }

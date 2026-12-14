@@ -106,6 +106,19 @@ class AppState extends ChangeNotifier {
       }
       await core.start();
       started = true;
+      /* When counting began, so the empty program list can say how long it has
+       * been running instead of leaving a bare zero. Written once: a restart
+       * does not reset the answer, because the record did not start over. */
+      final Map<String, dynamic> sinceReply =
+          await core.query('settings.get', <String, Object?>{'key': 'counting_since'});
+      final String since = (sinceReply['value'] as String?) ?? '';
+      if (since.isEmpty) {
+        await core.request('settings.update',
+            <String, Object?>{'key': 'counting_since', 'value': '${_clock().millisecondsSinceEpoch ~/ 1000}'});
+        countingSinceSecond = _clock().millisecondsSinceEpoch ~/ 1000;
+      } else {
+        countingSinceSecond = int.tryParse(since) ?? 0;
+      }
       _ticks = core.ticks.listen((LiveSnapshot s) {
         snapshot = s;
         _lastTickAt = _clock();
@@ -509,6 +522,10 @@ class AppState extends ChangeNotifier {
   /// history counts as answered (see [adoptExistingHistory]).
   bool welcomed = false;
   int mode = -1;
+
+  /// Local seconds when counting started, written once on the first start. Zero
+  /// until it is known.
+  int countingSinceSecond = 0;
 
   /// The mode a person picks in the first run, as the strip is drawn: «سبب
   /// البطء» and «الباقي» are the figures and the program; «حساب الشهر» adds the

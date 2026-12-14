@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
+import '../format/digits.dart';
 import '../format/units.dart';
 import '../widgets/traffic_columns.dart';
 import 'first_run_body.dart';
@@ -229,9 +230,14 @@ class DashboardScreen extends StatelessWidget {
         else if (state.apps.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
-            // Zero with a reason, never zero on its own: the session may be
-            // running perfectly and simply have nothing to report yet.
-            child: Text(state.started ? l10n.waitingForTraffic : l10n.noData,
+            /* Zero with a reason, never zero on its own: the session may be
+             * running perfectly and simply have nothing to report yet, and
+             * since when it has been running is the fact that makes the empty
+             * list a measurement rather than a failure. */
+            child: Text(
+                state.started && state.countingSinceSecond > 0
+                    ? l10n.programsNoneYet(_clockLabel(state.countingSinceSecond))
+                    : (state.started ? l10n.waitingForTraffic : l10n.noData),
                 style: const TextStyle(color: GexoColors.secondaryText)),
           )
         else
@@ -244,6 +250,13 @@ class DashboardScreen extends StatelessWidget {
   /// order is the same in both languages: the Latin figure first, then the word
   /// in the reader's language. One string cannot do this, because the bidi
   /// algorithm decides the order and puts the unit on the wrong side in Arabic.
+  /// The time of day, in Latin digits whatever the locale: it sits inside a
+  /// sentence, and one screen does not use two numeral systems.
+  String _clockLabel(int second) {
+    final DateTime at = DateTime.fromMillisecondsSinceEpoch(second * 1000);
+    return latinDigits('${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}');
+  }
+
   Widget _labelled(String figure, String word, TextStyle style, {required bool rtl}) {
     /* The word on its own line above the figure, both flush to the same edge.
      * Side by side they fought for width and the word lost: «هذا الشهر» was

@@ -548,4 +548,9 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get limitsNoneBody =>
       'لا توجد حدود بعد. الحد ينبّهك أو يمنع عند مقدار تحدده، مثل 40 غيغابايت في الشهر.';
+
+  @override
+  String programsNoneYet(String time) {
+    return 'لم يمرّ استهلاك بعد. تظهر البرامج هنا بعد أول استخدام للإنترنت، والقياس يعمل منذ $time.';
+  }
 }

@@ -9,6 +9,7 @@ import 'support/fake_core.dart';
 /// screen says why, in the same view. Each of these is a place where it did
 /// not.
 void main() {
+  programsNoneYetTests();
   Future<AppState> pump(WidgetTester tester, FakeCore core, {String locale = 'en'}) async {
     tester.view.physicalSize = const Size(1000, 700);
     tester.view.devicePixelRatio = 1.0;
@@ -62,5 +63,25 @@ void main() {
     await tester.tap(find.text('Limits').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('A limit warns you or blocks'), findsOneWidget);
+  });
+}
+
+/// The program list on a machine that has not used the internet yet: the empty
+/// list is a measurement, and it says since when.
+void programsNoneYetTests() {
+  testWidgets('the empty program list says since when counting has been on',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore(emptyHistory: true);
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.start();
+    addTearDown(state.dispose);
+    await state.refresh();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('counting has been on since'), findsOneWidget);
+    // The time is written down once, so a restart does not reset the answer.
+    expect(core.settings['counting_since'], isNotNull);
   });
 }

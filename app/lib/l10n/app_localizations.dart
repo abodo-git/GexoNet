@@ -988,6 +988,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No limits yet. A limit warns you or blocks at an amount you choose, 40 GB a month, say.'**
   String get limitsNoneBody;
+
+  /// No description provided for @programsNoneYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No traffic yet. Programs appear here after the first internet use, and counting has been on since {time}.'**
+  String programsNoneYet(String time);
 }
 
 class _AppLocalizationsDelegate
