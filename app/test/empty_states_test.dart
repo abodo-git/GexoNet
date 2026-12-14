@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/app_state.dart';
+import 'package:gexonet/core/models.dart';
 import 'package:gexonet/format/units.dart';
 import 'package:gexonet/main.dart';
 
@@ -71,9 +72,16 @@ void main() {
     final AppState state = await pump(tester, core);
 
     expect(state.todayUnattributed, greaterThan(0));
+    /* The figure is the screen's own subtraction: what it draws as the total
+     * minus what it draws for the rows. A reader who does the sum on the frame
+     * lands on this number exactly. */
+    final int rows = state.apps
+        .where((AppUsage a) => !a.isUnattributed)
+        .fold<int>(0, (int sum, AppUsage a) => sum + displayBytes(a.bytes));
+    expect(state.todayUnattributedShown, displayBytes(state.todayFigure) - rows);
     expect(
         find.textContaining(
-            '${formatBytes(state.todayUnattributed)} is traffic we could not name, so it is not in the list'),
+            '${formatBytes(state.todayUnattributedShown)} is traffic we could not name, so it is not in the list'),
         findsOneWidget);
     // The row that is not a program is gone from the list, and the program that
     // is one is still there.
@@ -105,7 +113,7 @@ void main() {
 
     expect(
         find.textContaining(
-            'من مجموع أمس ${formatBytes(state.yesterdayUnattributed)} حركة لم نعرف مصدرها'),
+            'من مجموع أمس ${formatBytes(state.yesterdayUnattributedShown)} حركة لم نعرف مصدرها'),
         findsOneWidget);
     expect(find.text('بيانات برنامج لم يُتعرَّف عليه'), findsNothing);
   });

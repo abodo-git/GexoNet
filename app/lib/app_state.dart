@@ -9,6 +9,7 @@ import 'theme/appearance.dart';
 import 'core/models.dart';
 import 'core/network_core.dart';
 import 'format/calendar.dart';
+import 'format/units.dart';
 
 /// Everything the screens read, refreshed from the core.
 class AppState extends ChangeNotifier {
@@ -563,7 +564,40 @@ class AppState extends ChangeNotifier {
           .where((AppUsage a) => a.isUnattributed)
           .fold<int>(0, (int sum, AppUsage a) => sum + a.bytes);
 
+  /// What the note under today's total carries: the figure the screen draws as
+  /// the total, minus the figures it draws for the program rows, so a reader who
+  /// subtracts the screen's own numbers lands on it exactly. Zero when there is
+  /// no unattributed traffic at all - the note is not there then - and one
+  /// megabyte when the true amount is above zero but the rounded figures cancel,
+  /// because a note that vanishes is a worse lie than a small number.
+  int get todayUnattributedShown {
+    if (todayUnattributed <= 0) return 0;
+    int rows = 0;
+    for (final AppUsage app in apps) {
+      if (!app.isUnattributed) rows += displayBytes(app.bytes);
+    }
+    final int remainder = displayBytes(todayFigure) - rows;
+    return remainder > 0 ? remainder : 1000000;
+  }
+
   /// The same difference for the day before, out of that day's rows.
+  /// Yesterday's program rows, in the order the record shows them.
+  List<AppUsage> get yesterdayPrograms => yesterdayApps
+      .where((AppUsage a) => !a.isUnattributed)
+      .toList(growable: false);
+
+  /// The same figure as [todayUnattributedShown] for the day before, over the
+  /// rows the record actually shows.
+  int get yesterdayUnattributedShown {
+    if (yesterdayUnattributed <= 0) return 0;
+    int rows = 0;
+    for (final AppUsage app in yesterdayPrograms.take(8)) {
+      rows += displayBytes(app.bytes);
+    }
+    final int remainder = displayBytes(yesterdayBytes) - rows;
+    return remainder > 0 ? remainder : 1000000;
+  }
+
   int get yesterdayUnattributed => yesterdayApps
       .where((AppUsage a) => a.isUnattributed)
       .fold<int>(0, (int sum, AppUsage a) => sum + a.bytes);

@@ -53,6 +53,31 @@ Formatted formatBitsPerSecond(double bitsPerSecond) {
   return Formatted(_trim(value, decimals), _bitUnits[index]);
 }
 
+/// The byte count [formatBytes] actually draws, put back into bytes: the same
+/// figure after its own rounding, in the unit it was drawn in.
+///
+/// Two figures a person is meant to subtract from each other have to subtract
+/// on the screen, not only in the data, so the difference a note carries is
+/// computed from these and not from the measured values.
+int displayBytes(int bytes, {UnitStyle style = UnitStyle.si}) {
+  if (bytes <= 0) return 0;
+  final int base = style == UnitStyle.si ? 1000 : 1024;
+  final List<String> units = style == UnitStyle.si ? _byteUnitsSi : _byteUnitsIec;
+  int index = 0;
+  double value = bytes.toDouble();
+  while (value >= base && index < units.length - 1) {
+    value /= base;
+    index++;
+  }
+  final int decimals = value >= 100 ? 0 : (value >= 10 ? 1 : 2);
+  final double drawn = double.parse(_trim(value, decimals));
+  double scale = 1;
+  for (int i = 0; i < index; i++) {
+    scale *= base;
+  }
+  return (drawn * scale).round();
+}
+
 /// A byte count, in the chosen unit style.
 Formatted formatBytes(int bytes, {UnitStyle style = UnitStyle.si}) {
   if (bytes <= 0) return const Formatted('0', 'B');

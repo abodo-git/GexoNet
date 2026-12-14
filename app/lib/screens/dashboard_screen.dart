@@ -117,12 +117,12 @@ class DashboardScreen extends StatelessWidget {
          * of, and not as a row in a list of programs. Absent at zero, because a
          * line that says "0 unattributed" every day teaches people to stop
          * reading it. */
-        if (state.todayUnattributed > 0)
+        if (state.todayUnattributedShown > 0)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
               l10n.todayUnattributedNote(
-                  formatBytes(state.todayUnattributed).toString()),
+                  formatBytes(state.todayUnattributedShown).toString()),
               style: const TextStyle(
                   color: GexoColors.secondaryText, fontSize: 12),
             ),

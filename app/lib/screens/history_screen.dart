@@ -90,12 +90,12 @@ class HistoryScreen extends StatelessWidget {
          * of yesterday's programs does not add up to yesterday's figure, and
          * the bytes it cannot account for belong on the figure, not in the
          * list. Absent at zero. */
-        if (state.yesterdayUnattributed > 0)
+        if (state.yesterdayUnattributedShown > 0)
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               l10n.yesterdayUnattributedNote(
-                  formatBytes(state.yesterdayUnattributed).toString()),
+                  formatBytes(state.yesterdayUnattributedShown).toString()),
               style: const TextStyle(
                   color: GexoColors.secondaryText, fontSize: 12),
             ),
@@ -145,8 +145,7 @@ class HistoryScreen extends StatelessWidget {
         else
           /* Programs only: a list of programs cannot carry a row that is not a
            * program. What it cannot name is said under the figure above. */
-          ...state.yesterdayApps
-              .where((AppUsage app) => !app.isUnattributed)
+          ...state.yesterdayPrograms
               .take(8)
               .map((AppUsage app) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: 3),

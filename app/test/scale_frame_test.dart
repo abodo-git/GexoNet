@@ -36,8 +36,11 @@ void main() {
     final FakeCore core = FakeCore(
       nowSeconds: DateTime(2026, 12, 11, 14, 30).millisecondsSinceEpoch ~/ 1000,
       apps: <Map<String, dynamic>>[
-        <String, dynamic>{'app_id': 1, 'name': 'chrome.exe', 'bytes': 3100000000},
-        <String, dynamic>{'app_id': 2, 'name': 'steam.exe', 'bytes': 1200000000},
+        /* The rows and the total have to be a state the app can produce: the
+         * note is the screen's own subtraction, so a fixture whose rows are
+         * larger than its total draws a note it would never draw in life. */
+        <String, dynamic>{'app_id': 1, 'name': 'chrome.exe', 'bytes': 430000000},
+        <String, dynamic>{'app_id': 2, 'name': 'steam.exe', 'bytes': 200000000},
       ],
     );
     /* The clock is pinned for the same reason the core's is: today's totals come
