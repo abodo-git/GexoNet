@@ -77,6 +77,10 @@ class FakeCore implements NetworkCore {
   int unsavedBytes = 0;
   int discardedBytes = 0;
 
+  /// Windows ended the measurement session, for the screens that have to say
+  /// why a figure is zero or a list is empty.
+  bool etwEnded = false;
+
   @override
   Future<LiveSnapshot> snapshot() async => LiveSnapshot(
         downBps: 1000000,
@@ -89,6 +93,7 @@ class FakeCore implements NetworkCore {
         decodeFailures: 0,
         lateEvents: 0,
         lateBytes: 0,
+        etwEnded: etwEnded,
         persistFailures: persistFailures,
         unsavedBytes: unsavedBytes,
         discardedBytes: discardedBytes,

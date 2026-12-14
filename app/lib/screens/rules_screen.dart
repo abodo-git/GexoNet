@@ -78,11 +78,20 @@ class _RulesScreenState extends State<RulesScreen> {
           ],
         ),
         const SizedBox(height: 12),
+        /* An empty list has two possible reasons and they are not the same:
+         * nothing has used the connection yet, or Windows ended the session we
+         * read and there is nothing to list. Saying "no programs seen yet"
+         * while the meter is stopped explains the zero with the wrong reason,
+         * which is worse than not explaining it. */
         if (state.apps.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Text(l10n.noPrograms,
-                style: const TextStyle(color: GexoColors.secondaryText)),
+            child: Text(
+                state.snapshot.etwEnded ? l10n.measurementStopped : l10n.noPrograms,
+                style: TextStyle(
+                    color: state.snapshot.etwEnded
+                        ? const Color(0xFFE57373)
+                        : GexoColors.secondaryText)),
           )
         else
           ...state.apps.map((AppUsage app) {

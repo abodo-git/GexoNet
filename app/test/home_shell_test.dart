@@ -14,6 +14,7 @@ void main() {
   requestedScreenTests();
   historyFailureOnEveryScreenTests();
   firewallRuleCheckTests();
+  emptyListReasonTests();
   stayAfterExitTests();
   Future<void> pumpShell(WidgetTester tester, FakeCore core) async {
     final AppState state = AppState(core);
@@ -666,5 +667,48 @@ void firewallRuleCheckTests() {
 
     expect(find.textContaining('could not read Windows Firewall'), findsOneWidget);
     expect(find.textContaining('The Windows Firewall rule is gone'), findsNothing);
+  });
+}
+
+/// The zero rule: a zero is only allowed when the screen says why. An empty
+/// list on the Access screen has two possible reasons, and "no programs seen
+/// yet" is the wrong one when Windows has ended the measurement session.
+void emptyListReasonTests() {
+  testWidgets('a stopped meter explains the empty Access list as stopped',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore()..etwEnded = true;
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.start();
+    addTearDown(state.dispose);
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    // The live figures arrive as a tick, not from refresh: without one the
+    // window still holds the empty snapshot and knows nothing about a stop.
+    core.emitTick(await core.snapshot());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Access'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Measurement stopped'), findsWidgets);
+    expect(find.text('No programs seen yet'), findsNothing);
+  });
+
+  testWidgets('a running meter with nothing seen says so', (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.start();
+    addTearDown(state.dispose);
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    core.emitTick(await core.snapshot());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Access'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No programs seen yet'), findsOneWidget);
   });
 }

@@ -38,6 +38,10 @@ void main() {
     upBps: 3100000,
     topAppId: 7,
     topAppBps: 18400000,
+    // Named, so the goldens show the program line with a subject: a line
+    // drawn without one is the defect this fixture used to hide.
+    lastAppName: 'chrome.exe',
+    lastAppBps: 18400000,
     events: 1000,
     bytes: 12884901888,
     lostEvents: 0,

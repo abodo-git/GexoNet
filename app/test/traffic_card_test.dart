@@ -5,6 +5,7 @@ import 'package:gexonet/core/network_core.dart';
 import 'package:gexonet/widgets/traffic_card.dart';
 
 void main() {
+  programLineNeedsASubjectTests();
   const LiveSnapshot snapshot = LiveSnapshot(
     downBps: 1850000,
     upBps: 240000,
@@ -97,5 +98,79 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.text('0'), findsWidgets);
+  });
+}
+
+/// A line with no subject is not a line: the strip draws the program row only
+/// when there is a program to name, whatever the meter is doing.
+void programLineNeedsASubjectTests() {
+  const LiveSnapshot running = LiveSnapshot(
+    downBps: 42500000,
+    upBps: 3100000,
+    topAppId: 7,
+    topAppBps: 18400000,
+    events: 10,
+    bytes: 1000,
+    lostEvents: 0,
+    decodeFailures: 0,
+    lateEvents: 0,
+    lateBytes: 0,
+  );
+
+  Future<void> pump(WidgetTester tester, LiveSnapshot snapshot) => tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 520,
+              height: 150,
+              child: TrafficCard(
+                buckets: <TrafficBucket>[
+                  for (int i = 0; i < 12; ++i)
+                    TrafficBucket(startSecond: i * 5, down: 1000000, up: 200000),
+                ],
+                snapshot: snapshot,
+                rtl: false,
+                compact: false,
+                downLabel: 'Down',
+                upLabel: 'Up',
+                totalLabel: 'Today',
+                peakLabel: 'Peak',
+                todayLabel: 'Today',
+              ),
+            ),
+          ),
+        ),
+      );
+
+  testWidgets('a running strip with no program named draws no program row',
+      (WidgetTester tester) async {
+    await pump(tester, running);
+    await tester.pumpAndSettle();
+    // The header still says 42.5 Mbps; a "0 bps" line under it would contradict
+    // the figure above it.
+    expect(find.textContaining('42.5'), findsOneWidget);
+    expect(find.text('0 bps'), findsNothing);
+  });
+
+  testWidgets('a named program draws its own rate', (WidgetTester tester) async {
+    await pump(
+        tester,
+        const LiveSnapshot(
+          downBps: 42500000,
+          upBps: 3100000,
+          topAppId: 7,
+          topAppBps: 18400000,
+          lastAppName: 'chrome.exe',
+          lastAppBps: 18400000,
+          events: 10,
+          bytes: 1000,
+          lostEvents: 0,
+          decodeFailures: 0,
+          lateEvents: 0,
+          lateBytes: 0,
+        ));
+    await tester.pumpAndSettle();
+    expect(find.text('chrome.exe'), findsOneWidget);
+    expect(find.textContaining('18.4'), findsOneWidget);
   });
 }

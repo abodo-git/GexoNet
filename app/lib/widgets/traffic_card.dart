@@ -259,7 +259,11 @@ class TrafficCard extends StatelessWidget {
                   ),
                 ),
             ],
-            if (!(meterStopped && snapshot.lastAppName.isEmpty))
+            /* Only when a program is named. With no name the line would be a
+             * dash where the subject should be and a zero where its rate
+             * should be, under a header that may say 42.5 Mbps: a figure that
+             * contradicts the one above it. */
+            if (snapshot.lastAppName.isNotEmpty)
               SizedBox(height: compact ? 6 : 8),
             /* One line: the last program to use the connection and what it is
              * doing. Not a list, not a truncated list, not "and four more".
@@ -270,12 +274,12 @@ class TrafficCard extends StatelessWidget {
              * is an unlabelled figure with a dash where its subject should be,
              * which is a number with no meaning on the card he reads at a
              * glance. */
-            if (!(meterStopped && snapshot.lastAppName.isEmpty))
+            if (snapshot.lastAppName.isNotEmpty)
               Row(
                 children: <Widget>[
                   Flexible(
                     child: Text(
-                      snapshot.lastAppName.isEmpty ? '\u2014' : snapshot.lastAppName,
+                      snapshot.lastAppName,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: GexoColors.primaryText,
