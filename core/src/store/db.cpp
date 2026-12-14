@@ -516,8 +516,9 @@ bool Database::appNames(std::vector<AppTotal>* totals, std::string* error) const
     return false;
   }
   sqlite3_stmt* st = nullptr;
-  if (sqlite3_prepare_v2(db_, "SELECT display_name, exe_path FROM apps WHERE id = ?1", -1, &st,
-                         nullptr) != SQLITE_OK) {
+  if (sqlite3_prepare_v2(db_,
+                         "SELECT display_name, exe_path, is_system FROM apps WHERE id = ?1",
+                         -1, &st, nullptr) != SQLITE_OK) {
     if (error) *error = SqlError(db_, "preparing the app name lookup");
     return false;
   }
@@ -530,6 +531,7 @@ bool Database::appNames(std::vector<AppTotal>* totals, std::string* error) const
       const unsigned char* path = sqlite3_column_text(st, 1);
       total.name = name && *name ? reinterpret_cast<const char*>(name)
                                  : (path ? reinterpret_cast<const char*>(path) : "");
+      total.is_system = sqlite3_column_int(st, 2) != 0;
     } else {
       total.name = total.app_id == 0 ? "All programs" : "Unknown";
     }

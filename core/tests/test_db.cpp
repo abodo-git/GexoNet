@@ -324,6 +324,50 @@ TEST(db_program_list_adds_up_to_the_record_for_the_same_window) {
   CHECK(resolved);
 }
 
+/* A session-0 row is a service, and the list has to say so: the app prints one
+ * label for all of Windows' services together, and it can only do that from a
+ * flag that survived the database rather than from an English name that a
+ * different Windows build translates. */
+TEST(db_the_program_list_says_which_rows_are_services) {
+  Database db;
+  std::string error;
+  CHECK(OpenFresh(&db, "serviceflag", &error));
+  const int64_t minute = 1765450000 - (1765450000 % 60);
+
+  gx::AppRecord service;
+  service.exe_path = "C:\\Windows\\System32\\svchost.exe";
+  service.display_name = "Host Process for Windows Services";
+  service.first_seen = minute;
+  service.is_system = true;
+  CHECK(db.upsertApp(&service, &error));
+
+  gx::AppRecord program;
+  program.exe_path = "C:\\Program Files\\Browser\\browser.exe";
+  program.display_name = "Browser";
+  program.first_seen = minute;
+  program.is_system = false;
+  CHECK(db.upsertApp(&program, &error));
+
+  CHECK(db.writeMinuteRows(std::vector<MinuteRow>{
+                               Row(minute, static_cast<uint32_t>(service.id), Direction::Down, 900),
+                               Row(minute, static_cast<uint32_t>(program.id), Direction::Down, 100)},
+                           &error));
+  std::vector<gx::AppTotal> tops;
+  CHECK(db.topApps(minute, minute + 60, 10, &tops, &error));
+  CHECK(db.appNames(&tops, &error));
+  bool saw_service = false, saw_program = false;
+  for (const gx::AppTotal& t : tops) {
+    if (t.name == "Host Process for Windows Services") {
+      saw_service = t.is_system;
+    }
+    if (t.name == "Browser") {
+      saw_program = !t.is_system;
+    }
+  }
+  CHECK(saw_service);
+  CHECK(saw_program);
+}
+
 /* The version 3 migration removes the duplicated machine-total rows, and it
  * only does so when every one of them reconciles with the program rows for the
  * same minute. */

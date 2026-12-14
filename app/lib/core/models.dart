@@ -5,11 +5,22 @@ library;
 import '../chart/minute_buckets.dart';
 
 class AppUsage {
-  const AppUsage({required this.appId, required this.name, required this.bytes});
+  const AppUsage({
+    required this.appId,
+    required this.name,
+    required this.bytes,
+    this.isService = false,
+  });
 
   final int appId;
   final String name;
   final int bytes;
+
+  /// True for a row the core saw in session 0: Windows' own services and system
+  /// processes. Several of them share one executable, so the row is not one
+  /// program a person started, and the screens say so instead of printing a
+  /// process name in a list headed "programs".
+  final bool isService;
 
   /// A row whose program could not be identified. The record keeps its bytes
   /// under app id 0, and the window labels them in the user's language rather
@@ -23,6 +34,7 @@ class AppUsage {
         // data never carries a name it made up.
         name: (json['name'] as String?)?.trim() ?? '',
         bytes: (json['bytes'] as num?)?.toInt() ?? 0,
+        isService: json['is_system'] == true,
       );
 }
 

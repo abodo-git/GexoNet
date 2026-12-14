@@ -118,6 +118,29 @@ void main() {
     expect(find.text('بيانات برنامج لم يُتعرَّف عليه'), findsNothing);
   });
 
+  /* A row from session 0 is every service on the machine together, not one
+   * program a person started. It says so in the user's language, and the name
+   * Windows gave it is still there one hover away. */
+  testWidgets('a services row says it is services, and keeps the system name in a tooltip',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore(apps: <Map<String, dynamic>>[
+      <String, dynamic>{
+        'app_id': 1,
+        'name': 'Host Process for Windows Services',
+        'is_system': true,
+      },
+      <String, dynamic>{'app_id': 2, 'name': 'chrome.exe'},
+    ]);
+    await pump(tester, core, locale: 'ar');
+
+    expect(find.text('خدمات ويندوز'), findsWidgets);
+    // The technical name is not printed as a row name, and it is not lost.
+    expect(find.text('Host Process for Windows Services'), findsNothing);
+    expect(find.byTooltip('Host Process for Windows Services'), findsOneWidget);
+    // A normal program row is untouched.
+    expect(find.text('chrome.exe'), findsWidgets);
+  });
+
   testWidgets('the limits screen with no limits says what a limit is',
       (WidgetTester tester) async {
     await pump(tester, FakeCore());

@@ -103,6 +103,9 @@ bool queryProcess(uint32_t pid, ProcessInfo* out) {
   out->create_time = (static_cast<uint64_t>(created.dwHighDateTime) << 32) |
                      created.dwLowDateTime;
 
+  DWORD session = 0;
+  if (ProcessIdToSessionId(pid, &session)) out->is_service = session == 0;
+
   std::vector<wchar_t> path(32768);
   DWORD path_len = static_cast<DWORD>(path.size());
   if (!QueryFullProcessImageNameW(h, 0, path.data(), &path_len)) {

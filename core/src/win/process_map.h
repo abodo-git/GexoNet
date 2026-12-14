@@ -15,6 +15,10 @@ struct ProcessInfo {
   std::string display_name; /* version-resource description, else file name */
   std::string company;
   std::string package_id;   /* packaged (Store) apps only */
+  /* Session 0 is where Windows runs its services and its own system processes;
+   * a program a person launched is never there. It is the only honest test the
+   * machine gives for "this is not one program the user started". */
+  bool is_service = false;
 };
 
 /* Fills out for one pid. Returns false when the process has already exited or

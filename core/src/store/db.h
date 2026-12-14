@@ -25,6 +25,7 @@ struct AppTotal {
   uint32_t app_id = 0;
   uint64_t bytes = 0;
   std::string name; /* filled by appNames */
+  bool is_system = false; /* filled by appNames: a session-0 process */
 };
 
 /* A stored firewall intent. The Windows side turns it into a rule; the table is

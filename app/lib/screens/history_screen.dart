@@ -152,10 +152,18 @@ class HistoryScreen extends StatelessWidget {
                 child: Row(
                   children: <Widget>[
                     Expanded(
-                      child: Text(
-                          app.name,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: GexoColors.primaryText)),
+                      child: app.isService
+                          ? Tooltip(
+                              message: app.name,
+                              child: Text(l10n.servicesRow,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      color: GexoColors.primaryText)),
+                            )
+                          : Text(app.name,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: GexoColors.primaryText)),
                     ),
                     /* Isolated: in an Arabic window this read "MB 271", the
                      * unit in front of the number it belongs to. */

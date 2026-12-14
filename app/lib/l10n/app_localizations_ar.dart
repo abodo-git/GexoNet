@@ -645,4 +645,7 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get modeNoChartSize =>
       'لا رسم في هذا الوضع، وأصغر حجم له 180 عرض في 100 ارتفاع.';
+
+  @override
+  String get servicesRow => 'خدمات ويندوز';
 }

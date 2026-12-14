@@ -157,6 +157,7 @@ class FakeCore implements NetworkCore {
                 'app_id': apps[i]['app_id'],
                 'name': apps[i]['name'],
                 'bytes': _share(total, i),
+                'is_system': apps[i]['is_system'] == true,
               },
           ],
         };

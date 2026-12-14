@@ -1144,6 +1144,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No chart in this mode, and its smallest size is 180 wide by 100 tall.'**
   String get modeNoChartSize;
+
+  /// No description provided for @servicesRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows services'**
+  String get servicesRow;
 }
 
 class _AppLocalizationsDelegate

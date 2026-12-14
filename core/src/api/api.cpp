@@ -581,10 +581,12 @@ class Runtime {
     std::string out = "{\"apps\":[";
     for (size_t i = 0; i < rows.size(); ++i) {
       char buf[256];
-      std::snprintf(buf, sizeof(buf), "%s{\"app_id\":%u,\"bytes\":%llu,\"name\":\"%s\"}",
+      std::snprintf(buf, sizeof(buf),
+                    "%s{\"app_id\":%u,\"bytes\":%llu,\"name\":\"%s\",\"is_system\":%s}",
                     i ? "," : "", rows[i].app_id,
                     static_cast<unsigned long long>(rows[i].bytes),
-                    JsonEscape(rows[i].name).c_str());
+                    JsonEscape(rows[i].name).c_str(),
+                    rows[i].is_system ? "true" : "false");
       out += buf;
     }
     out += "]}";
@@ -821,6 +823,7 @@ class Runtime {
         record.display_name = info.display_name;
         record.company = info.company;
         record.package_id = info.package_id;
+        record.is_system = info.is_service;
         record.first_seen = ts_sec;
         std::lock_guard<std::mutex> db_lock(db_mutex_);
         if (db_.isOpen() && db_.upsertApp(&record, nullptr)) {

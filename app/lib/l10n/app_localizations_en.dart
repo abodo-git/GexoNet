@@ -642,4 +642,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get modeNoChartSize =>
       'No chart in this mode, and its smallest size is 180 wide by 100 tall.';
+
+  @override
+  String get servicesRow => 'Windows services';
 }

@@ -336,6 +336,7 @@ class _AppRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final double share = peak <= 0 ? 0 : app.bytes / peak;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
@@ -343,10 +344,20 @@ class _AppRow extends StatelessWidget {
         children: <Widget>[
           Expanded(
             flex: 3,
-            child: Text(
-                app.name,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: GexoColors.primaryText)),
+            child: app.isService
+                /* Every service on the machine shares one executable, so this
+                 * row is all of them together and not one program a person
+                 * started. The name the system gave it stays one hover away
+                 * rather than being thrown away. */
+                ? Tooltip(
+                    message: app.name,
+                    child: Text(l10n.servicesRow,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: GexoColors.primaryText)),
+                  )
+                : Text(app.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: GexoColors.primaryText)),
           ),
           Expanded(
             flex: 4,
