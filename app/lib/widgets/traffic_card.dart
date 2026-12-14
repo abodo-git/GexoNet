@@ -211,13 +211,12 @@ class TrafficCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: <Widget>[
                 if (hasHeadline)
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: _headline(compact, downColour),
-                    ),
-                  )
+                  /* No FittedBox here. Scaling the block to fit made the whole
+                   * headline shrink when the sentence under it got longer: the
+                   * same label came out three pixels narrower and five pixels
+                   * higher, so the two states of one card did not share a
+                   * baseline. The note wraps to a second line instead. */
+                  Flexible(child: _headline(compact, downColour))
                 else ...<Widget>[
                   Flexible(
                     child: FittedBox(
@@ -412,42 +411,95 @@ class TrafficCard extends StatelessWidget {
   }
 
   Widget _headline(bool compact, Color colour) {
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          if (headlineLabel.isNotEmpty)
-            Text(headlineLabel,
-                style: TextStyle(
-                    color: GexoColors.secondaryText, fontSize: compact ? 9 : 11)),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
+    final bool isDash = headlineValue == '—';
+    /* The block is anchored to the reading start: right in Arabic, left in
+     * English. The column inherits the card's direction so the label and the
+     * note line up with the figure instead of hugging the opposite edge, and
+     * only the figure's own row is pinned to LTR, because a number and its unit
+     * are one Latin run in both languages.
+     *
+     * The dash is drawn in the same widget and the same size as a figure, with
+     * a line height the two share and a width where a figure would be. Drawn at
+     * body size it was a 20 by 2 stray rule, 54 pixels from where the number
+     * sits: "no number here" has to occupy the number's box, not whisper beside
+     * it. */
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        if (headlineLabel.isNotEmpty)
+          Text(headlineLabel,
+              style: TextStyle(
+                  color: GexoColors.secondaryText, fontSize: compact ? 9 : 11)),
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            /* Baseline alignment puts the dash higher than the figure it
+             * replaces, because a dash has no baseline worth aligning to. End
+             * alignment seats both boxes on the same bottom edge, so the two
+             * states share one optical centre. */
+            crossAxisAlignment:
+                isDash ? CrossAxisAlignment.end : CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: <Widget>[
-              Text(
-                headlineValue,
-                textDirection: TextDirection.ltr,
-                style: TextStyle(
-                  color: colour,
-                  fontSize: compact ? 24 : 34,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+              SizedBox(
+                width: isDash ? (compact ? 40 : 56) : null,
+                /* The dash keeps the figure's box even though its own glyph is
+                 * shorter: centred in a box the height of a line of figures, it
+                 * sits where the number sits. */
+                height: isDash ? (compact ? 24 : 34) * 1.15 : null,
+                child: isDash
+                    ? Center(
+                        child: Text(
+                          headlineValue,
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                            color: colour,
+                            fontSize: compact ? 24 : 34,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      )
+                    : Text(
+                  headlineValue,
+                  textDirection: TextDirection.ltr,
+                  /* A forced strut, so the dash's box is the figure's box: a
+                   * dash has no ascender or descender of its own, and without
+                   * this it sat three pixels high in a shorter box. */
+                  strutStyle: StrutStyle(
+                    fontSize: compact ? 24 : 34,
+                    height: 1.15,
+                    forceStrutHeight: true,
+                  ),
+                  style: TextStyle(
+                    color: colour,
+                    fontSize: compact ? 24 : 34,
+                    height: 1.15,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
-              const SizedBox(width: 3),
-              Text(headlineUnit,
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(color: colour, fontSize: compact ? 10 : 12)),
+              if (headlineUnit.isNotEmpty) ...<Widget>[
+                const SizedBox(width: 3),
+                Text(headlineUnit,
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(color: colour, fontSize: compact ? 10 : 12)),
+              ],
             ],
           ),
-          if (headlineNote.isNotEmpty)
-            Text(headlineNote,
-                style: TextStyle(
-                    color: GexoColors.secondaryText, fontSize: compact ? 9 : 11)),
-        ],
-      ),
+        ),
+        if (headlineNote.isNotEmpty)
+          /* One line at the smallest sizes. The figure is what this mode exists
+           * for and it never gives way; the sentence under it can be cut, and a
+           * cut sentence is better than a card that overflows its window. */
+          Text(headlineNote,
+              maxLines: compact ? 1 : 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  color: GexoColors.secondaryText, fontSize: compact ? 9 : 11)),
+      ],
     );
   }
 
