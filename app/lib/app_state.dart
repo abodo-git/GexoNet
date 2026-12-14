@@ -125,6 +125,9 @@ class AppState extends ChangeNotifier {
         notifyListeners();
       });
       await refresh();
+      /* After the first read, before anything is drawn: a total limit that was
+       * set to block is rewritten to a warning once, and the window says so. */
+      await migrateTotalLimitsSetToBlock();
       /* History is read again on a timer: ticks carry the live figures only, so
        * without this the program list and the totals stay at their first,
        * empty read and the window says 0 B forever. */
@@ -670,6 +673,56 @@ class AppState extends ChangeNotifier {
     }
     await refresh();
     return null;
+  }
+
+  /// The key that makes the migration below happen once and only once. A notice
+  /// on every launch is a notice people learn to dismiss without reading.
+  static const String limitBlockMigratedKey = 'limit_block_migrated';
+
+  /// Set when this launch changed a total limit that was set to block. The
+  /// screen shows one line saying GexoNet changed it, not the person.
+  bool limitBlockMigrated = false;
+
+  /// A total limit cannot block: the core applies a block to the limit's own
+  /// program, and a total limit has none, so those rows fired block_failed and
+  /// blocked nothing. The choice is gone from the screen; this rewrites the rows
+  /// that already carry it, once, and says so.
+  ///
+  /// Only rows that are total-scoped with block set are touched. A per-program
+  /// limit with block is legitimate, and a sweep that guesses by "looks wrong"
+  /// would eat exactly the rows the feature is for.
+  Future<void> migrateTotalLimitsSetToBlock() async {
+    try {
+      final Map<String, dynamic> done =
+          await core.query('settings.get', <String, Object?>{'key': limitBlockMigratedKey});
+      if ((done['value'] as String?) == '1') return;
+      final List<LimitView> total = limits
+          .where((LimitView l) => l.scope == 0 && l.onReach == 2)
+          .toList(growable: false);
+      for (final LimitView l in total) {
+        // The same shape addLimit writes for a warning, so the row is one the
+        // rest of the app already understands.
+        await core.request('limits.upsert', <String, Object?>{
+          'id': l.id,
+          'scope': 0,
+          'period': l.period,
+          'bytes': l.bytes,
+          'warn_percent': l.warnPercent,
+          'on_reach': 1,
+          'anchor_day': l.anchorDay,
+        });
+      }
+      await core.request('settings.update', <String, Object?>{
+        'key': limitBlockMigratedKey,
+        'value': '1',
+      });
+      if (total.isNotEmpty) {
+        limitBlockMigrated = true;
+        await refresh();
+      }
+    } catch (e) {
+      _log(e);
+    }
   }
 
   Future<void> deleteLimit(int id) async {

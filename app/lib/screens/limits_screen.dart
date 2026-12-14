@@ -48,6 +48,15 @@ class LimitsScreen extends StatelessWidget {
             ),
           ],
         ),
+        /* One line, once, when this launch changed a setting the person chose:
+         * a total limit set to block became a warning, because a total limit
+         * cannot block. It says GexoNet changed it, not the person, and where
+         * blocking actually lives. */
+        if (state.limitBlockMigrated) ...<Widget>[
+          const SizedBox(height: 12),
+          Text(l10n.limitBlockMigrated,
+              style: const TextStyle(color: GexoColors.up, fontSize: 12)),
+        ],
         const SizedBox(height: 12),
         if (state.limits.isEmpty)
           Padding(
@@ -64,7 +73,9 @@ class LimitsScreen extends StatelessWidget {
                   title: Text(
                     l10n.limitSummary(
                       limit.period == 0 ? l10n.daily : l10n.monthly,
-                      formatBytes(limit.bytes).toString(),
+                      // The size is a Latin run inside an Arabic sentence:
+                      // unisolated it reorders and the row reads "GB 40".
+                      '\u2066${formatBytes(limit.bytes)}\u2069',
                     ),
                     style: const TextStyle(color: GexoColors.primaryText),
                   ),

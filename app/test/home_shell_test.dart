@@ -69,7 +69,10 @@ void main() {
     );
     await tester.tap(find.text('Limits'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Daily 5 GB'), findsOneWidget);
+    // The size is isolated from the sentence around it, so the word and the
+    // figure are checked apart: the isolate characters are not part of either.
+    expect(find.textContaining('Daily'), findsOneWidget);
+    expect(find.textContaining('5 GB'), findsOneWidget);
     expect(find.textContaining('block when reached'), findsOneWidget);
   });
 
@@ -105,6 +108,37 @@ void main() {
     expect(find.text('New limit'), findsNothing);
   });
 
+  testWidgets('a total limit set to block is changed to a warning, once', (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    core.limits.add(<String, dynamic>{
+      'id': 1, 'scope': 0, 'app_id': 0, 'period': 1, 'bytes': 40000000000,
+      'warn_percent': 80, 'on_reach': 2, 'anchor_day': 1, 'enabled': true,
+    });
+    core.limits.add(<String, dynamic>{
+      'id': 2, 'scope': 1, 'app_id': 7, 'period': 1, 'bytes': 5000000000,
+      'warn_percent': 80, 'on_reach': 2, 'anchor_day': 1, 'enabled': true,
+    });
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.refresh();
+    await state.migrateTotalLimitsSetToBlock();
+
+    final Map<String, dynamic> total =
+        core.limits.firstWhere((Map<String, dynamic> l) => l['id'] == 1);
+    final Map<String, dynamic> perProgram =
+        core.limits.firstWhere((Map<String, dynamic> l) => l['id'] == 2);
+    // The total limit becomes a warning; a per-program limit set to block is
+    // legitimate and is not touched by the sweep.
+    expect(total['on_reach'], 1);
+    expect(perProgram['on_reach'], 2);
+    expect(state.limitBlockMigrated, isTrue);
+
+    // Once: a second launch finds the key set and changes nothing.
+    state.limitBlockMigrated = false;
+    await state.migrateTotalLimitsSetToBlock();
+    expect(state.limitBlockMigrated, isFalse);
+  });
+
   testWidgets('a total limit does not offer a block it cannot perform',
       (WidgetTester tester) async {
     await pumpShell(tester, FakeCore());
@@ -115,7 +149,7 @@ void main() {
 
     // The core applies a block to the limit's own program, and a total limit
     // has none: choosing block recorded block_failed and blocked nothing.
-    expect(find.textContaining('cannot block'), findsOneWidget);
+    expect(find.textContaining('Blocking is for one program'), findsOneWidget);
     expect(find.text('Block'), findsNothing);
   });
 
@@ -177,7 +211,8 @@ void main() {
     // A limit reads in Arabic on the limits screen.
     await tester.tap(find.text('الحدود'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('يومي 5 GB'), findsOneWidget);
+    expect(find.textContaining('يومي'), findsOneWidget);
+    expect(find.textContaining('5 GB'), findsOneWidget);
     expect(find.textContaining('حجب عند الوصول'), findsOneWidget);
 
     // The language button offers the other language, in that language.

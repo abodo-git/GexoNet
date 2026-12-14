@@ -604,5 +604,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get totalLimitWarnsOnly =>
-      'A total limit warns; it cannot block. Blocking needs one program.';
+      'A total limit only warns. Blocking is for one program, not for the whole line.';
+
+  @override
+  String get limitBlockMigrated =>
+      'Your total limit was set to block, and a total limit does not block. GexoNet changed it to a warning, not you. To block a program, use Block programs.';
 }

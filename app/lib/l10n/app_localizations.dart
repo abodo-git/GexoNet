@@ -1088,8 +1088,14 @@ abstract class AppLocalizations {
   /// No description provided for @totalLimitWarnsOnly.
   ///
   /// In en, this message translates to:
-  /// **'A total limit warns; it cannot block. Blocking needs one program.'**
+  /// **'A total limit only warns. Blocking is for one program, not for the whole line.'**
   String get totalLimitWarnsOnly;
+
+  /// No description provided for @limitBlockMigrated.
+  ///
+  /// In en, this message translates to:
+  /// **'Your total limit was set to block, and a total limit does not block. GexoNet changed it to a warning, not you. To block a program, use Block programs.'**
+  String get limitBlockMigrated;
 }
 
 class _AppLocalizationsDelegate

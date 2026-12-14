@@ -220,8 +220,10 @@ void main() {
           reason: 'the limits screen must not overflow at text scale $scale');
 
       final int builtFirst = find.byType(ListTile).evaluate().length;
-      final String last = AppLocalizationsEn()
-          .limitSummary('Monthly', formatBytes(count * 500000000).toString());
+      // The row isolates the size from the sentence around it, so the expected
+      // string carries the same isolates.
+      final String last = AppLocalizationsEn().limitSummary(
+          'Monthly', '\u2066${formatBytes(count * 500000000)}\u2069');
       await tester.scrollUntilVisible(find.text(last), 400,
           maxScrolls: 400, scrollable: find.byType(Scrollable).first);
       expect(find.text(last), findsOneWidget,

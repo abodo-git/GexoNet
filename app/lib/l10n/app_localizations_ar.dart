@@ -607,5 +607,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get totalLimitWarnsOnly =>
-      'الحد الكلي ينبّه ولا يحجب: الحجب يحتاج برنامجًا بعينه.';
+      'الحد الكلي ينبّه فقط. الحجب يكون لبرنامج بعينه، لا للخط كله.';
+
+  @override
+  String get limitBlockMigrated =>
+      'حدّك الكلي كان مضبوطًا على الحجب، والحد الكلي لا يحجب. غيّره GexoNet إلى تنبيه، لا أنت. لحجب برنامج، استخدم «حجب البرامج».';
 }

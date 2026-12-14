@@ -346,7 +346,16 @@ class FakeCore implements NetworkCore {
     }
     if (method == 'limits.upsert') {
       /* Recorded where limits.list reads, so a test can prove the package step
-       * wrote what the Limits screen would have written. */
+       * wrote what the Limits screen would have written. An id in the request
+       * updates that row, as the core does; without one the row is new. */
+      final int? existing = (params['id'] as num?)?.toInt();
+      if (existing != null && existing > 0) {
+        final int at = limits.indexWhere((Map<String, dynamic> l) => l['id'] == existing);
+        if (at >= 0) {
+          limits[at] = <String, dynamic>{...limits[at], ...params};
+          return <String, dynamic>{'id': existing};
+        }
+      }
       limits.add(<String, dynamic>{
         'id': limits.length + 1,
         ...params,
