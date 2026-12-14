@@ -94,6 +94,33 @@ void main() {
     expect(find.textContaining('Saved'), findsNothing);
   });
 
+  testWidgets('a colour value reads left to right inside an Arabic window',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final AppState state = AppState(FakeCore());
+    await state.loadStatus();
+    await state.refresh();
+    state.localeCode = 'ar';
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الاستهلاك المباشر'));
+    await tester.pumpAndSettle();
+
+    // In an Arabic window the '#' was drawn at the end ("F2F3F5#"), a string
+    // that is not the colour that will be saved. The value fields are Latin
+    // and left to right in both languages.
+    final Iterable<TextField> fields = tester.widgetList<TextField>(find.byType(TextField));
+    final Iterable<TextField> colourFields = fields.where((TextField f) =>
+        (f.controller?.text ?? '').startsWith('#'));
+    expect(colourFields.length, 4);
+    for (final TextField field in colourFields) {
+      expect(field.textDirection, TextDirection.ltr,
+          reason: '${field.controller!.text} has to read left to right');
+    }
+  });
+
   testWidgets('the strip paints the bars and colours it was given',
       (WidgetTester tester) async {
     await tester.pumpWidget(MaterialApp(

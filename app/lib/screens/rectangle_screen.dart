@@ -259,6 +259,12 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
                 Expanded(
                   child: TextField(
                     controller: _fields[key],
+                    /* A colour value is Latin and left to right in both
+                     * languages: in an Arabic window the '#' was drawn at the
+                     * wrong end ("F2F3F5#"), which is a colour that reads as a
+                     * different string from the one that will be saved. */
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.left,
                     decoration: InputDecoration(
                       labelText: label,
                       hintText: l10n.appearanceHint,
