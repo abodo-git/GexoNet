@@ -546,7 +546,7 @@ class AppState extends ChangeNotifier {
     final Map<String, dynamic> modeReply =
         await core.query('settings.get', <String, Object?>{'key': 'mode'});
     final int? stored = int.tryParse((modeReply['value'] as String?) ?? '');
-    mode = (stored != null && stored >= 0 && stored <= 2) ? stored : -1;
+    mode = (stored != null && stored >= 0 && stored <= 2) ? stored : modeWhenUnset;
   }
 
   /// An install that has history was in use before the first run existed: it is

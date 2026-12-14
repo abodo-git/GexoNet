@@ -4,6 +4,11 @@ import 'dart:convert';
 /// four colours. The rules live in the core (common/appearance.h), which refuses
 /// a pair of colours a person cannot read and says so in words; this is the
 /// shape the window reads and writes, not a second set of rules.
+/// The mode drawn when none has been chosen. One definition, read by the
+/// dashboard, the settings screen and the strip: three fallbacks for the same
+/// missing value would let one machine show two modes at once.
+const int modeWhenUnset = 2;
+
 enum StripView { figuresOnly, figuresAndProgram, all }
 
 enum BarStyle { columns, slimColumns, dots }
