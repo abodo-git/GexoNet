@@ -170,6 +170,47 @@ void main() {
     expect(find.text('توقّف القياس'), findsOneWidget);
   });
 
+  testWidgets('the chart is dimmed while counting is stopped, and only then',
+      (WidgetTester tester) async {
+    /* The defect this holds: the opacity was written into the wrong branch of
+     * the card and never reached the painter, so the chart drew at full
+     * strength under a header saying counting had stopped. A test that reads
+     * the number the painter is given catches that; a test that reads the
+     * header would not. */
+    Future<double?> opacityOnCard(WidgetTester tester, int etwEnded) async {
+      /* Unmount first: the card keeps its state, and a second pump of the same
+       * widget type would read the previous card's numbers rather than the new
+       * ones. That is exactly how this test first passed 1.0 for a stopped
+       * meter. */
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      final FakeCore core = FakeCore();
+      core.settings['locale'] = 'ar';
+      core.settings['live'] = jsonEncode(<String, dynamic>{
+        'down_bps': 0,
+        'up_bps': 0,
+        'bytes': 0,
+        'today_down_bytes': 0,
+        'today_up_bytes': 0,
+        'etw_ended': etwEnded,
+        'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        'last_app_name': 'chrome.exe',
+        'last_app_bps': 0,
+      });
+      await pumpWidgetCard(tester, core);
+      await tester.pump(const Duration(milliseconds: 100));
+      final Finder chart = find.byWidgetPredicate(
+          (Widget w) => w is CustomPaint && w.painter != null);
+      if (chart.evaluate().isEmpty) return null;
+      final Finder wrapper = find.ancestor(of: chart.first, matching: find.byType(Opacity));
+      if (wrapper.evaluate().isEmpty) return 1.0;
+      return tester.widget<Opacity>(wrapper.first).opacity;
+    }
+
+    expect(await opacityOnCard(tester, 0), 1.0);
+    expect(await opacityOnCard(tester, 1), 0.35);
+  });
+
   testWidgets('a running meter says nothing about stopping', (WidgetTester tester) async {
     final FakeCore core = FakeCore();
     core.settings['locale'] = 'ar';
