@@ -52,16 +52,22 @@ class AppHourChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final int maximum = axisMax ?? axisMaximumFor(peakOf(apps));
     final Formatted top = formatBytes(maximum);
-    const double nameWidth = 130;
-    const double totalWidth = 78;
+    /* Shares of the row rather than fixed pixel columns: at the window floor
+     * with Windows' larger text the two fixed columns plus a chart came to
+     * twenty-nine pixels more than the row had, and the row overflowed. Every
+     * row takes the same shares, so the columns still line up down the chart. */
+    const int nameFlex = 3;
+    const int chartFlex = 5;
+    const int totalFlex = 2;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Row(
           children: <Widget>[
-            const SizedBox(width: nameWidth),
+            const Expanded(flex: nameFlex, child: SizedBox.shrink()),
             Expanded(
+              flex: chartFlex,
               child: Text('${top.value} ${top.unit}',
                   /* One Latin run: an Arabic window drew this scale as
                    * "MB 250", the unit in front of its figure. */
@@ -70,7 +76,7 @@ class AppHourChart extends StatelessWidget {
                   style: const TextStyle(
                       color: GexoColors.secondaryText, fontSize: 10)),
             ),
-            const SizedBox(width: totalWidth),
+            const Expanded(flex: totalFlex, child: SizedBox.shrink()),
           ],
         ),
         const SizedBox(height: 4),
@@ -81,19 +87,20 @@ class AppHourChart extends StatelessWidget {
               height: rowHeight,
               child: Row(
                 children: <Widget>[
-                  SizedBox(
-                    width: nameWidth,
+                  Expanded(
+                    flex: nameFlex,
                     child: Text(app.name,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                             color: GexoColors.primaryText, fontSize: 12)),
                   ),
                   Expanded(
+                    flex: chartFlex,
                     child: TrafficColumns(
                         buckets: app.hours, rtl: rtl, maxTotal: maximum),
                   ),
-                  SizedBox(
-                    width: totalWidth,
+                  Expanded(
+                    flex: totalFlex,
                     child: Text(formatBytes(app.bytes).toString(),
                         /* The figure and its unit are one Latin run: without
                          * this an Arabic window drew "MB 714", the unit in
@@ -110,8 +117,9 @@ class AppHourChart extends StatelessWidget {
         const SizedBox(height: 4),
         Row(
           children: <Widget>[
-            const SizedBox(width: nameWidth),
+            const Expanded(flex: nameFlex, child: SizedBox.shrink()),
             Expanded(
+              flex: chartFlex,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
@@ -125,7 +133,7 @@ class AppHourChart extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: totalWidth),
+            const Expanded(flex: totalFlex, child: SizedBox.shrink()),
           ],
         ),
       ],
