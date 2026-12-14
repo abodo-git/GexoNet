@@ -167,6 +167,40 @@ void main() {
     expect(selected.groupValue, StripView.figuresAndProgram);
   });
 
+  testWidgets('at a wide window the groups are two columns, at a narrow one a single list',
+      (WidgetTester tester) async {
+    Future<void> open(WidgetTester tester, Size size) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      final AppState state = AppState(FakeCore()..mode = 2);
+      await state.loadStatus();
+      await state.refresh();
+      await tester.pumpWidget(GexoNetApp(state: state));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Live usage').first);
+      await tester.pumpAndSettle();
+    }
+
+    addTearDown(tester.view.reset);
+    await open(tester, const Size(1280, 720));
+    // Two columns, and all four group headings are in the tree at once.
+    expect(find.byType(SingleChildScrollView), findsOneWidget);
+    expect(find.byType(ListView), findsNothing);
+    for (final String heading in <String>[
+      'Where it is',
+      'Out of your way',
+      'What it shows',
+      'When you close it',
+    ]) {
+      expect(find.text(heading), findsOneWidget, reason: 'heading $heading');
+    }
+
+    await open(tester, const Size(900, 560));
+    // The same screen at the golden size is one scrolling list.
+    expect(find.byType(ListView), findsOneWidget);
+    expect(find.byType(SingleChildScrollView), findsNothing);
+  });
+
   testWidgets('the strip paints the bars and colours it was given',
       (WidgetTester tester) async {
     await tester.pumpWidget(MaterialApp(

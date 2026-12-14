@@ -63,9 +63,13 @@ class _RectangleScreenState extends State<RectangleScreen> {
     final bool above = settings['always_on_top'] == true;
     final bool behind = settings['on_desktop'] == true;
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: <Widget>[
+    /* The header, then the groups. The header spans the pane in both layouts;
+     * the groups are two lists because at a wide window they sit side by side:
+     * what the strip looks like and how not to fight it on the right, what it
+     * shows and what closing it does on the left. A single column 1411 pixels
+     * tall in a 720 window scrolled, and a heading could land on the fold with
+     * its own control below it. */
+    final List<Widget> header = <Widget>[
         Text(l10n.rectangleTitle,
             style: Theme.of(context)
                 .textTheme
@@ -75,6 +79,8 @@ class _RectangleScreenState extends State<RectangleScreen> {
         Text(l10n.stripScreenBody,
             style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
         const SizedBox(height: 16),
+    ];
+    final List<Widget> left = <Widget>[
         groupTitle(l10n.groupWhereItIs),
         // First, because it decides whether there is a window to configure.
         switchRow('rectangle_visible', l10n.showRectangle, l10n.showRectangleBody),
@@ -131,17 +137,56 @@ class _RectangleScreenState extends State<RectangleScreen> {
                     : l10n.rectangleHotkeys)
                 : l10n.rectangleHotkeysNoStay,
             style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
+        // The gap the single column used to carry between the second and the
+        // third group. It stays here so the narrow layout is byte-for-byte what
+        // it was before the split.
         const SizedBox(height: 20),
-        groupTitle(l10n.groupWhatItShows),
-        _AppearanceSection(state: widget.state),
-        const SizedBox(height: 20),
+        /* «عند الإغلاق» rides with this column rather than with «ماذا تعرض»:
+         * the appearance form is the tallest thing on the screen and the other
+         * column had room, so this is what lets both columns fit a 720 window
+         * instead of the pane scrolling 393 pixels. */
         groupTitle(l10n.groupOnClose),
         switchRow('stay_after_exit', l10n.stayAfterExit, l10n.stayAfterExitBody),
         const SizedBox(height: 8),
         Text(l10n.quitStopsMeter,
             style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
-      ],
-    );
+    ];
+    final List<Widget> right = <Widget>[
+        groupTitle(l10n.groupWhatItShows),
+        _AppearanceSection(state: widget.state),
+        const SizedBox(height: 20),
+    ];
+    return LayoutBuilder(builder: (BuildContext context, BoxConstraints c) {
+      if (c.maxWidth < 900) {
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: <Widget>[...header, ...left, ...right],
+        );
+      }
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            ...header,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: left)),
+                const SizedBox(width: 28),
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: right)),
+              ],
+            ),
+          ],
+        ),
+      );
+    });
   }
 }
 
