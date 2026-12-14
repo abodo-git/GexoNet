@@ -222,8 +222,12 @@ void main() {
       final int builtFirst = find.byType(ListTile).evaluate().length;
       // The row isolates the size from the sentence around it, so the expected
       // string carries the same isolates.
+      /* The last row is a program limit (the fixture alternates scope), so it
+       * names its program rather than the period. The program it names is the
+       * one the fixture gave it: app id count, seen by the dashboard as
+       * "program-<id>". */
       final String last = AppLocalizationsEn().limitSummary(
-          'Monthly', '\u2066${formatBytes(count * 500000000)}\u2069');
+          'One program', '\u2066${formatBytes(count * 500000000)}\u2069');
       await tester.scrollUntilVisible(find.text(last), 400,
           maxScrolls: 400, scrollable: find.byType(Scrollable).first);
       expect(find.text(last), findsOneWidget,
