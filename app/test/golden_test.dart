@@ -1,4 +1,5 @@
-import 'dart:io' show Platform;
+import 'dart:io' show Directory, File, Platform;
+import 'dart:typed_data' show ByteData;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
@@ -30,6 +31,39 @@ Future<void> loadRealFonts() async {
     ..addFont(rootBundle.load('assets/fonts/IBMPlexSansArabic-Regular.ttf'));
   await latin.load();
   await arabic.load();
+
+  /* The icon face too. Without it every icon in a frame is a box - the rail's
+   * shield and bars, the mode radios - so a frame was a picture of where a
+   * control sits rather than of the control, and I read a square where the app
+   * draws a circle. It lives beside the SDK that runs the test, so it is found
+   * from the running binary rather than from a path that only exists on one
+   * machine. Absent, the load is skipped: a frame with boxes is worse than one
+   * with icons but better than a test that cannot run. */
+  final File? icons = _iconFont();
+  if (icons != null) {
+    final FontLoader material = FontLoader('MaterialIcons')
+      ..addFont(Future<ByteData>.value(
+          icons.readAsBytesSync().buffer.asByteData()));
+    await material.load();
+  }
+}
+
+/// The Material icon face, found by walking up from the binary running this
+/// test: under `flutter test` that is the flutter_tester engine, not the dart
+/// binary, so the depth is not fixed. Null when it is not there.
+File? _iconFont() {
+  Directory at = File(Platform.resolvedExecutable).parent;
+  for (int level = 0; level < 8; ++level) {
+    final File candidate =
+        File('${at.path}/artifacts/material_fonts/MaterialIcons-Regular.otf');
+    if (candidate.existsSync()) return candidate;
+    final File nested =
+        File('${at.path}/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+    if (nested.existsSync()) return nested;
+    if (at.parent.path == at.path) break;
+    at = at.parent;
+  }
+  return null;
 }
 
 void main() {
@@ -107,7 +141,7 @@ void main() {
     // One fixed clock for the app and the fixture: a golden that changes with
     // the time of day is a test that fails for a reason nobody can see.
     final DateTime fixed = clock ?? DateTime(2026, 12, 11, 14, 30);
-    final AppState state = AppState(FakeCore(
+    final FakeCore core = FakeCore(
       nowSeconds: fixed.millisecondsSinceEpoch ~/ 1000,
       elevated: elevated,
       taskExists: taskExists,
@@ -129,11 +163,33 @@ void main() {
           'enabled': true,
         },
       ],
-    ), clock: () => fixed);
+    );
+    final AppState state = AppState(core, clock: () => fixed);
     await state.loadStatus();
+    await state.start();
+    addTearDown(state.dispose);
     await state.refresh();
     state.localeCode = locale;
     await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    /* A live reading, because a window with a busy chart and 0 bps above it is
+     * a screen the app should never show: without a tick the fixture left the
+     * live figures at zero while the last half hour was full, and I read that
+     * contradiction out of my own golden twice before finding it here. */
+    core.emitTick(const LiveSnapshot(
+      downBps: 42500000,
+      upBps: 3100000,
+      topAppId: 7,
+      topAppBps: 18400000,
+      lastAppName: 'chrome.exe',
+      lastAppBps: 18400000,
+      events: 1000,
+      bytes: 12884901888,
+      lostEvents: 0,
+      decodeFailures: 0,
+      lateEvents: 0,
+      lateBytes: 0,
+    ));
     await tester.pumpAndSettle();
   }
 
