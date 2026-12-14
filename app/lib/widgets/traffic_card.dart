@@ -232,19 +232,30 @@ class TrafficCard extends StatelessWidget {
                     ),
                   ),
                 ),
+              /* Dimmed while counting is stopped: the columns are real data
+               * from before the stop, so they stay, but a full-brightness chart
+               * under a header saying nothing is being counted reads as current
+               * activity. The opacity is on the painter's box, which is what is
+               * actually drawn. */
               if (bounded)
                 Expanded(
-                  child: CustomPaint(
-                    painter: TrafficColumnPainter(buckets: ordered, maxTotal: peak),
-                    size: Size.infinite,
+                  child: Opacity(
+                    opacity: meterStopped ? 0.35 : 1.0,
+                    child: CustomPaint(
+                      painter: TrafficColumnPainter(buckets: ordered, maxTotal: peak),
+                      size: Size.infinite,
+                    ),
                   ),
                 )
               else
                 SizedBox(
                   height: fixedChartHeight,
-                  child: CustomPaint(
-                    painter: TrafficColumnPainter(buckets: ordered, maxTotal: peak),
-                    size: Size.infinite,
+                  child: Opacity(
+                    opacity: meterStopped ? 0.35 : 1.0,
+                    child: CustomPaint(
+                      painter: TrafficColumnPainter(buckets: ordered, maxTotal: peak),
+                      size: Size.infinite,
+                    ),
                   ),
                 ),
             ],
