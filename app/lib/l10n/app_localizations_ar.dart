@@ -135,7 +135,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get blockingNote =>
-      'الحجب يحتاج صلاحيات المدير. يُطبَّق الاختيار على جدار حماية Windows، على الاتصالات الصادرة فقط، ولهذا البرنامج وحده.';
+      'الحجب يحتاج صلاحيات المدير. GexoNet يطلب من Windows حجب البرنامج الذي تختاره، على اتصالاته الصادرة وحدها، وWindows هو الذي يحجب.';
 
   @override
   String get removeAllRules => 'إزالة كل قواعد GexoNet';
@@ -318,11 +318,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get ruleGone =>
-      'قاعدة جدار حماية Windows اختفت. البرنامج غير محجوب الآن؛ أطفئ هذا الخيار ثم أعد تشغيله لتُكتب القاعدة من جديد.';
+      'Windows لم يعد يحجب هذا البرنامج: القاعدة التي كانت تحجبه اختفت. أطفئ هذا الخيار ثم أعد تشغيله ليكتب GexoNet القاعدة من جديد.';
 
   @override
   String get ruleCheckFailed =>
-      'تعذّرت قراءة جدار حماية Windows الآن، فلا يستطيع GexoNet أن يقول إن كانت هذه القواعد سارية.';
+      'لم يستطع GexoNet أن يسأل Windows الآن، فلا يعرف إن كانت هذه القواعد سارية.';
 
   @override
   String get ruleRefused =>

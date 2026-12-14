@@ -637,7 +637,7 @@ void firewallRuleCheckTests() {
     await tester.tap(find.text('Block programs'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('The Windows Firewall rule is gone'), findsOneWidget);
+    expect(find.textContaining('Windows is no longer blocking this program'), findsOneWidget);
   });
 
   testWidgets('a rule Windows still has says nothing extra', (WidgetTester tester) async {
@@ -657,8 +657,8 @@ void firewallRuleCheckTests() {
     await tester.tap(find.text('Block programs'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('The Windows Firewall rule is gone'), findsNothing);
-    expect(find.textContaining('could not read Windows Firewall'), findsNothing);
+    expect(find.textContaining('Windows is no longer blocking this program'), findsNothing);
+    expect(find.textContaining('could not ask Windows'), findsNothing);
   });
 
   testWidgets('a firewall it cannot read is said, not drawn as an empty one',
@@ -677,8 +677,8 @@ void firewallRuleCheckTests() {
     await tester.tap(find.text('Block programs'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('could not read Windows Firewall'), findsOneWidget);
-    expect(find.textContaining('The Windows Firewall rule is gone'), findsNothing);
+    expect(find.textContaining('could not ask Windows'), findsOneWidget);
+    expect(find.textContaining('Windows is no longer blocking this program'), findsNothing);
   });
 }
 

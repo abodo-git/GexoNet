@@ -135,7 +135,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get blockingNote =>
-      'Blocking needs administrator rights. The choice is applied to Windows Firewall, outbound only, for that program alone.';
+      'Blocking needs administrator rights. GexoNet asks Windows to block the program you choose, on its outgoing connections only, and Windows does the blocking.';
 
   @override
   String get removeAllRules => 'Remove all GexoNet rules';
@@ -312,11 +312,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ruleGone =>
-      'The Windows Firewall rule is gone. The program is not blocked; switch this off and on again to write it.';
+      'Windows is no longer blocking this program: the rule that was blocking it is gone. Switch this off and on again and GexoNet will write the rule again.';
 
   @override
   String get ruleCheckFailed =>
-      'GexoNet could not read Windows Firewall just now, so it cannot say whether these rules are in force.';
+      'GexoNet could not ask Windows just now, so it does not know whether these rules are in force.';
 
   @override
   String get ruleRefused =>

@@ -320,7 +320,7 @@ abstract class AppLocalizations {
   /// No description provided for @blockingNote.
   ///
   /// In en, this message translates to:
-  /// **'Blocking needs administrator rights. The choice is applied to Windows Firewall, outbound only, for that program alone.'**
+  /// **'Blocking needs administrator rights. GexoNet asks Windows to block the program you choose, on its outgoing connections only, and Windows does the blocking.'**
   String get blockingNote;
 
   /// No description provided for @removeAllRules.
@@ -584,13 +584,13 @@ abstract class AppLocalizations {
   /// No description provided for @ruleGone.
   ///
   /// In en, this message translates to:
-  /// **'The Windows Firewall rule is gone. The program is not blocked; switch this off and on again to write it.'**
+  /// **'Windows is no longer blocking this program: the rule that was blocking it is gone. Switch this off and on again and GexoNet will write the rule again.'**
   String get ruleGone;
 
   /// No description provided for @ruleCheckFailed.
   ///
   /// In en, this message translates to:
-  /// **'GexoNet could not read Windows Firewall just now, so it cannot say whether these rules are in force.'**
+  /// **'GexoNet could not ask Windows just now, so it does not know whether these rules are in force.'**
   String get ruleCheckFailed;
 
   /// No description provided for @ruleRefused.

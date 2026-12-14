@@ -68,6 +68,3 @@ Formatted formatBytes(int bytes, {UnitStyle style = UnitStyle.si}) {
   return Formatted(_trim(value, decimals), units[index]);
 }
 
-/// The unit to print once at the end of an axis, chosen from the largest value
-/// so every label on that axis shares it.
-String axisUnitForBits(double maxBitsPerSecond) => formatBitsPerSecond(maxBitsPerSecond).unit;
