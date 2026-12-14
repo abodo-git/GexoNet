@@ -143,6 +143,30 @@ void main() {
     expect(find.text('Dots'), findsNothing);
   });
 
+  testWidgets('a mode without a chart does not offer a view that includes one',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final FakeCore core = FakeCore();
+    core.mode = 0;
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.refresh();
+    // The stored preference still says "with chart", from a month-mode visit.
+    state.appearance = state.appearance.copyWith(view: StripView.all);
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Live usage').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Numbers, program and chart'), findsNothing);
+    final RadioListTile<StripView> selected = tester
+        .widgetList<RadioListTile<StripView>>(find.byType(RadioListTile<StripView>))
+        .firstWhere((RadioListTile<StripView> t) => t.value == StripView.figuresAndProgram);
+    expect(selected.groupValue, StripView.figuresAndProgram);
+  });
+
   testWidgets('the strip paints the bars and colours it was given',
       (WidgetTester tester) async {
     await tester.pumpWidget(MaterialApp(

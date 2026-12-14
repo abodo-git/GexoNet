@@ -233,6 +233,21 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
     final Appearance a = widget.state.appearance;
     if (!_loaded) _syncFromState();
+    /* The mode decides the strip, so this list may not offer a chart the mode
+     * cannot draw. In the two modes without a chart the third option is gone,
+     * and a stored «with chart» shows as the closest thing actually drawn; the
+     * preference itself is kept, so going back to «حساب الشهر» brings the chart
+     * back. Offering the option and then saying "no chart in this mode" under
+     * it made the screen contradict itself. */
+    final bool chartMode = widget.state.mode == 2;
+    final List<(StripView, String)> views = <(StripView, String)>[
+      (StripView.figuresOnly, l10n.stripShowsFigures),
+      (StripView.figuresAndProgram, l10n.stripShowsFiguresProgram),
+      if (chartMode) (StripView.all, l10n.stripShowsAll),
+    ];
+    final StripView shownView = !chartMode && a.view == StripView.all
+        ? StripView.figuresAndProgram
+        : a.view;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -244,14 +259,10 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
         const SizedBox(height: 8),
         Text(l10n.stripShows,
             style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
-        for (final (StripView view, String label) in <(StripView, String)>[
-          (StripView.figuresOnly, l10n.stripShowsFigures),
-          (StripView.figuresAndProgram, l10n.stripShowsFiguresProgram),
-          (StripView.all, l10n.stripShowsAll),
-        ])
+        for (final (StripView view, String label) in views)
           RadioListTile<StripView>(
             value: view,
-            groupValue: a.view,
+            groupValue: shownView,
             contentPadding: EdgeInsets.zero,
             dense: true,
             title: Text(label),
