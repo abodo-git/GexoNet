@@ -342,5 +342,6 @@
   },
   "modeMonthChartSize": "The chart needs 260 wide by 150 tall. Smaller than that, the strip keeps the numbers alone.",
   "modeNoChartSize": "No chart in this mode, and its smallest size is 180 wide by 100 tall.",
-  "servicesRow": "Windows services"
+  "servicesRow": "Windows services",
+  "servicesRowTooltip": "Windows services and its own system processes, together in one row."
 }

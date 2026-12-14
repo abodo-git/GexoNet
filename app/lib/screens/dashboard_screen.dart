@@ -350,7 +350,7 @@ class _AppRow extends StatelessWidget {
                  * started. The name the system gave it stays one hover away
                  * rather than being thrown away. */
                 ? Tooltip(
-                    message: app.name,
+                    message: '${app.name}\n${l10n.servicesRowTooltip}',
                     child: Text(l10n.servicesRow,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: GexoColors.primaryText)),

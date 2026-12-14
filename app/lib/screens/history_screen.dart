@@ -154,7 +154,7 @@ class HistoryScreen extends StatelessWidget {
                     Expanded(
                       child: app.isService
                           ? Tooltip(
-                              message: app.name,
+                              message: '${app.name}\n${l10n.servicesRowTooltip}',
                               child: Text(l10n.servicesRow,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(

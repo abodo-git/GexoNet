@@ -1150,6 +1150,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Windows services'**
   String get servicesRow;
+
+  /// No description provided for @servicesRowTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows services and its own system processes, together in one row.'**
+  String get servicesRowTooltip;
 }
 
 class _AppLocalizationsDelegate

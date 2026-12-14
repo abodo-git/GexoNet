@@ -648,4 +648,8 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get servicesRow => 'خدمات ويندوز';
+
+  @override
+  String get servicesRowTooltip =>
+      'خدمات ويندوز وعملياته النظامية، مجتمعة في صف واحد.';
 }

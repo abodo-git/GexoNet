@@ -136,7 +136,13 @@ void main() {
     expect(find.text('خدمات ويندوز'), findsWidgets);
     // The technical name is not printed as a row name, and it is not lost.
     expect(find.text('Host Process for Windows Services'), findsNothing);
-    expect(find.byTooltip('Host Process for Windows Services'), findsOneWidget);
+    /* The tooltip carries both lines: the name the system gave the process,
+     * and what the row actually covers. The row is scannable; the precision is
+     * one hover away. */
+    expect(
+        find.byTooltip('Host Process for Windows Services\n'
+            'خدمات ويندوز وعملياته النظامية، مجتمعة في صف واحد.'),
+        findsOneWidget);
     // A normal program row is untouched.
     expect(find.text('chrome.exe'), findsWidgets);
   });

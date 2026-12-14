@@ -645,4 +645,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get servicesRow => 'Windows services';
+
+  @override
+  String get servicesRowTooltip =>
+      'Windows services and its own system processes, together in one row.';
 }
