@@ -170,10 +170,9 @@ jobs:
         run: flutter test
       - name: Build the Windows runner
         working-directory: app
-        run: |
-          flutter build windows --debug \
-            --dart-define=GX_COMMIT=${{ github.sha }} \
-            --dart-define=GX_BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+        # One line, PowerShell: this job runs on Windows, where a trailing
+        # backslash is not a line continuation and the build failed to parse.
+        run: flutter build windows --debug --dart-define=GX_COMMIT=${{ github.sha }} --dart-define=GX_BUILD_TIME=$((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))
   package-windows:
     name: Package the Windows build
     runs-on: windows-2022
@@ -192,11 +191,10 @@ jobs:
           cmake --build core/build --config Release -j
       - name: Build the app
         working-directory: app
+        # One line, PowerShell, for the same reason as the debug build above.
         run: |
           flutter pub get
-          flutter build windows --release `
-            --dart-define=GX_COMMIT=${{ github.sha }} `
-            --dart-define=GX_BUILD_TIME=$((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))
+          flutter build windows --release --dart-define=GX_COMMIT=${{ github.sha }} --dart-define=GX_BUILD_TIME=$((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))
       - name: Put the core next to the app, as the installer does
         run: |
           Copy-Item -Path "core\build\Release\gx_core.dll" -Destination "app\build\windows\x64\runner\Release\gexonet_core.dll" -Force
