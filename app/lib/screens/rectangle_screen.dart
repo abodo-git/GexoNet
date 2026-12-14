@@ -78,7 +78,7 @@ class _RectangleScreenState extends State<RectangleScreen> {
         const SizedBox(height: 4),
         Text(l10n.stripScreenBody,
             style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
-        const SizedBox(height: 16),
+        const SizedBox(height: 8),
     ];
     final List<Widget> left = <Widget>[
         groupTitle(l10n.groupWhereItIs),
@@ -137,10 +137,9 @@ class _RectangleScreenState extends State<RectangleScreen> {
                     : l10n.rectangleHotkeys)
                 : l10n.rectangleHotkeysNoStay,
             style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
-        // The gap the single column used to carry between the second and the
-        // third group. It stays here so the narrow layout is byte-for-byte what
-        // it was before the split.
-        const SizedBox(height: 20),
+        // The gap between the second and the third group. It stays here so the
+        // narrow layout keeps its order.
+        const SizedBox(height: 12),
         /* «عند الإغلاق» rides with this column rather than with «ماذا تعرض»:
          * the appearance form is the tallest thing on the screen and the other
          * column had room, so this is what lets both columns fit a 720 window
@@ -319,13 +318,14 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
             groupValue: shownView,
             contentPadding: EdgeInsets.zero,
             dense: true,
+            visualDensity: VisualDensity.compact,
             title: Text(label),
             onChanged: (StripView? chosen) {
               if (chosen == null) return;
               widget.state.saveAppearance(a.copyWith(view: chosen));
             },
           ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         if (widget.state.mode != 2)
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
@@ -348,6 +348,7 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
                 value: style,
                 groupValue: a.bars,
                 dense: true,
+                visualDensity: VisualDensity.compact,
                 title: Text(label),
                 onChanged: (BarStyle? chosen) {
                   if (chosen == null) return;
@@ -355,7 +356,7 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
                 },
               ),
           ]),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         Text(l10n.stripColours,
             style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
         for (final (String key, String label) in <(String, String)>[
@@ -365,7 +366,7 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
           ('up', l10n.colourUp),
         ])
           Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.only(top: 4),
             child: Row(
               children: <Widget>[
                 SizedBox(
@@ -402,13 +403,19 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
               ],
             ),
           ),
-        const SizedBox(height: 12),
-        FilledButton(onPressed: _save, child: Text(l10n.appearanceSave)),
+        const SizedBox(height: 8),
+        FilledButton(
+            style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+            onPressed: _save,
+            child: Text(l10n.appearanceSave)),
         /* The published page promised the first-run explanation would be
          * reopenable. There is no About screen and this needs none. */
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton(
+            style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 4)),
             onPressed: () => widget.state.reopenFirstRun(),
             child: Text(l10n.firstRunReopen),
           ),
