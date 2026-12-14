@@ -35,6 +35,18 @@ class FakeCore implements NetworkCore {
   /// difference between "now" and "last night" is the whole question.
   final int eventAgeSeconds;
 
+  /// The strip's appearance as the core would return it, and the sentence it
+  /// refuses a change with when a test wants one.
+  Map<String, dynamic> appearance = <String, dynamic>{
+    'view': 2,
+    'bars': 0,
+    'background': '#1B1D21',
+    'text': '#F2F3F5',
+    'down': '#2F9E8F',
+    'up': '#D98324',
+  };
+  String? appearanceRefusal;
+
   /// What Windows Firewall reports it has, as the core would return it.
   List<Map<String, dynamic>> firewallPresent = <Map<String, dynamic>>[];
 
@@ -149,6 +161,17 @@ class FakeCore implements NetworkCore {
         };
       case 'limits.list':
         return <String, dynamic>{'limits': limits};
+      case 'appearance.get':
+        return <String, dynamic>{...appearance};
+      case 'appearance.set':
+        /* The core owns the rules (a pair of colours a person cannot read is
+         * refused by number there). The fake refuses whatever a test tells it
+         * to refuse, so the screen's handling of a refusal is on trial. */
+        if (appearanceRefusal != null) {
+          return <String, dynamic>{'saved': false, 'error': appearanceRefusal};
+        }
+        appearance = Map<String, dynamic>.from(method == 'appearance.set' ? params : const <String, dynamic>{});
+        return <String, dynamic>{'saved': true, 'error': ''};
       case 'rules.list':
         return <String, dynamic>{'rules': rules};
       case 'firewall.present':
