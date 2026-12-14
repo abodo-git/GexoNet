@@ -151,7 +151,7 @@ void main() {
       expect(tester.takeException(), isNull,
           reason: 'the first screen must not overflow at text scale $scale');
 
-      for (final String tab in <String>['Limits', 'Access', 'History', 'Live usage']) {
+      for (final String tab in <String>['Limits', 'Block programs', 'History', 'Live usage']) {
         // The rail label and, once a screen is open, its own heading share the
         // same word; the rail's is the first of them.
         await tester.tap(find.text(tab).first);

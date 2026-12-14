@@ -136,7 +136,7 @@ void main() {
      * and every word it shows has to come from that language. This is the test
      * that would have caught the override being applied to the tree while the
      * widget still asked the app's own localizations and got English. */
-    for (final String english in <String>['Down', 'Up', 'Today', 'Peak']) {
+    for (final String english in <String>['Down', 'Up', 'Today', 'Fastest']) {
       expect(find.text(english), findsNothing,
           reason: 'an Arabic window must not draw "$english"');
     }
@@ -145,7 +145,7 @@ void main() {
     expect(find.text('اليوم'), findsNWidgets(2));
     // The peak names the window it belongs to now: a peak with no period is a
     // number the person cannot place.
-    expect(find.textContaining('الذروة'), findsOneWidget);
+    expect(find.textContaining('أسرع'), findsOneWidget);
   });
 
   testWidgets('a stopped meter says so on the strip, in the window\'s language',
@@ -264,7 +264,7 @@ void main() {
     // And its mode says it never shows usage totals or history: no day total,
     // no peak of the last half hour.
     expect(find.textContaining('1.2'), findsNothing);
-    expect(find.textContaining('Peak'), findsNothing);
+    expect(find.textContaining('Fastest'), findsNothing);
   });
 
   testWidgets('«الباقي» leads with what is left and never with the speed',
@@ -383,7 +383,7 @@ void main() {
         findsWidgets);
     // The peak is the chart's summary, so the mode that draws the chart keeps
     // it: a figure he had yesterday is not taken away for no reason.
-    expect(find.textContaining('Peak'), findsOneWidget);
+    expect(find.textContaining('Fastest'), findsOneWidget);
   });
 
   testWidgets('with nothing published it draws zeroes and does not crash',
@@ -497,7 +497,7 @@ void rectangleIsTheCardTests() {
     expect(find.byType(NavigationRail), findsNothing,
         reason: 'the dashboard rail has no business inside the rectangle');
     expect(find.text('Limits'), findsNothing);
-    expect(find.text('Access'), findsNothing);
+    expect(find.text('Block programs'), findsNothing);
   });
 
   testWidgets('the strip has no controls at all', (WidgetTester tester) async {

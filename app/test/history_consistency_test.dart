@@ -280,7 +280,7 @@ void ruleRefusalTests() {
     await state.refresh();
     await tester.pumpWidget(GexoNetApp(state: state));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Access'));
+    await tester.tap(find.text('Block programs'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byType(SwitchListTile).first);

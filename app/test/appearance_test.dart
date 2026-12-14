@@ -132,6 +132,7 @@ void main() {
     final AppState state = AppState(core);
     await state.loadStatus();
     await state.refresh();
+    state.mode = 0;
     await tester.pumpWidget(GexoNetApp(state: state));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Live usage').first);
@@ -153,6 +154,10 @@ void main() {
     final AppState state = AppState(core);
     await state.loadStatus();
     await state.refresh();
+    /* A refresh can adopt a stored mode as its own when the install has
+     * history, so the mode is set here, after it: what this test is about is the
+     * settings screen in a chartless mode, not how the mode was chosen. */
+    state.mode = 0;
     // The stored preference still says "with chart", from a month-mode visit.
     state.appearance = state.appearance.copyWith(view: StripView.all);
     await tester.pumpWidget(GexoNetApp(state: state));
@@ -216,7 +221,7 @@ void main() {
             downLabel: 'Down',
             upLabel: 'Up',
             totalLabel: 'Today',
-            peakLabel: 'Peak',
+            peakLabel: 'Fastest',
             todayLabel: 'Today',
             appearance: const Appearance(
               bars: BarStyle.dots,

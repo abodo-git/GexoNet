@@ -108,7 +108,7 @@ void main() {
                   downLabel: rtl ? 'تنزيل' : 'Down',
                   upLabel: rtl ? 'رفع' : 'Up',
                   totalLabel: rtl ? 'اليوم' : 'Today',
-                  peakLabel: rtl ? 'الذروة' : 'Peak',
+                  peakLabel: rtl ? 'أسرع' : 'Fastest',
                   todayLabel: rtl ? 'اليوم' : 'Today',
                   todayDownBytes: 2600000000,
                   todayUpBytes: 400000000,

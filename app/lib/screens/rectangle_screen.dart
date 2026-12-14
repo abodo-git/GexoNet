@@ -286,7 +286,6 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
      * it made the screen contradict itself. */
     final bool chartMode = widget.state.mode == 2;
     final List<(StripView, String)> views = <(StripView, String)>[
-      (StripView.figuresOnly, l10n.stripShowsFigures),
       (StripView.figuresAndProgram, l10n.stripShowsFiguresProgram),
       if (chartMode) (StripView.all, l10n.stripShowsAll),
     ];

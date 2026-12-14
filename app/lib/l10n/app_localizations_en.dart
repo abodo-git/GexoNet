@@ -28,7 +28,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get thisMonth => 'This month';
 
   @override
-  String get peak => 'Peak';
+  String get peak => 'Fastest';
 
   @override
   String get noData => 'No traffic recorded yet';
@@ -71,7 +71,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get limitRefused =>
-      'The budget was not saved, and the meter did not say why. Nothing was changed.';
+      'The limit was not saved, and the meter did not say why. Nothing was changed.';
 
   @override
   String get newLimit => 'New limit';
@@ -86,7 +86,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get monthly => 'Monthly';
 
   @override
-  String get budgetGb => 'Budget, GB';
+  String get budgetGb => 'Limit, GB';
 
   @override
   String get warnPercent => 'Warn, percent';
@@ -149,7 +149,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get usage => 'Usage';
 
   @override
-  String get access => 'Access';
+  String get access => 'Block programs';
 
   @override
   String get language => 'Language';
@@ -372,7 +372,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chartBeforeStop => 'The last 30 minutes before counting stopped';
 
   @override
-  String get peakWindow => 'Peak in the last 30 minutes';
+  String get peakWindow => 'Fastest in the last 30 minutes';
 
   @override
   String unattributedTraffic(String bytes) {

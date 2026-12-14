@@ -144,7 +144,7 @@ class TrafficCard extends StatelessWidget {
     final Color textColour = Color(hexToArgb(appearance.text));
     final bool showChart = appearance.view == StripView.all && chartAllowed;
     final bool hasHeadline = headlineValue.isNotEmpty;
-    final bool showProgram = appearance.view != StripView.figuresOnly;
+    const bool showProgram = true;
     final Formatted down =
         stale ? const Formatted('—', '') : formatBitsPerSecond(snapshot.downBps);
     final Formatted up =

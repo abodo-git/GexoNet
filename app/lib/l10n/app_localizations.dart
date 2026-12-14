@@ -134,7 +134,7 @@ abstract class AppLocalizations {
   /// No description provided for @peak.
   ///
   /// In en, this message translates to:
-  /// **'Peak'**
+  /// **'Fastest'**
   String get peak;
 
   /// No description provided for @noData.
@@ -206,7 +206,7 @@ abstract class AppLocalizations {
   /// No description provided for @limitRefused.
   ///
   /// In en, this message translates to:
-  /// **'The budget was not saved, and the meter did not say why. Nothing was changed.'**
+  /// **'The limit was not saved, and the meter did not say why. Nothing was changed.'**
   String get limitRefused;
 
   /// No description provided for @newLimit.
@@ -236,7 +236,7 @@ abstract class AppLocalizations {
   /// No description provided for @budgetGb.
   ///
   /// In en, this message translates to:
-  /// **'Budget, GB'**
+  /// **'Limit, GB'**
   String get budgetGb;
 
   /// No description provided for @warnPercent.
@@ -344,7 +344,7 @@ abstract class AppLocalizations {
   /// No description provided for @access.
   ///
   /// In en, this message translates to:
-  /// **'Access'**
+  /// **'Block programs'**
   String get access;
 
   /// No description provided for @language.
@@ -686,7 +686,7 @@ abstract class AppLocalizations {
   /// No description provided for @peakWindow.
   ///
   /// In en, this message translates to:
-  /// **'Peak in the last 30 minutes'**
+  /// **'Fastest in the last 30 minutes'**
   String get peakWindow;
 
   /// No description provided for @unattributedTraffic.

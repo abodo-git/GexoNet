@@ -28,7 +28,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get thisMonth => 'هذا الشهر';
 
   @override
-  String get peak => 'الذروة';
+  String get peak => 'أسرع';
 
   @override
   String get noData => 'لا يوجد استهلاك مسجّل بعد';
@@ -71,7 +71,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get limitRefused =>
-      'لم تُحفظ الميزانية، ولم تذكر الأداة السبب. لم يتغيّر شيء.';
+      'لم يُحفظ الحد، ولم تذكر الأداة السبب. لم يتغيّر شيء.';
 
   @override
   String get newLimit => 'حد جديد';
@@ -86,7 +86,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get monthly => 'شهري';
 
   @override
-  String get budgetGb => 'الميزانية، غيغابايت';
+  String get budgetGb => 'الحد، غيغابايت';
 
   @override
   String get warnPercent => 'التحذير، بالنسبة المئوية';
@@ -149,7 +149,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get usage => 'البرامج';
 
   @override
-  String get access => 'الوصول';
+  String get access => 'حجب البرامج';
 
   @override
   String get language => 'اللغة';
@@ -378,7 +378,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chartBeforeStop => 'آخر 30 دقيقة قبل توقّف القياس';
 
   @override
-  String get peakWindow => 'الذروة في آخر 30 دقيقة';
+  String get peakWindow => 'أسرع في آخر 30 دقيقة';
 
   @override
   String unattributedTraffic(String bytes) {

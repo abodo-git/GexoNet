@@ -112,7 +112,7 @@ void main() {
         <String, dynamic>{'app_id': 5, 'name': 'game.exe', 'bytes': 900000},
       ]),
     );
-    await tester.tap(find.text('Access'));
+    await tester.tap(find.text('Block programs'));
     await tester.pumpAndSettle();
     expect(find.byType(SwitchListTile), findsOneWidget);
     expect(find.textContaining('Allowed'), findsOneWidget);
@@ -599,7 +599,7 @@ void historyFailureOnEveryScreenTests() {
     expect(state.errorKey, 'historyFailed');
     expect(find.text(sentence), findsOneWidget);
 
-    for (final String destination in <String>['History', 'Access', 'Limits']) {
+    for (final String destination in <String>['History', 'Block programs', 'Limits']) {
       await tester.tap(find.text(destination));
       await tester.pumpAndSettle();
       expect(find.text(sentence), findsOneWidget,
@@ -634,7 +634,7 @@ void firewallRuleCheckTests() {
     await state.refresh();
     await tester.pumpWidget(GexoNetApp(state: state));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Access'));
+    await tester.tap(find.text('Block programs'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('The Windows Firewall rule is gone'), findsOneWidget);
@@ -654,7 +654,7 @@ void firewallRuleCheckTests() {
     await state.refresh();
     await tester.pumpWidget(GexoNetApp(state: state));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Access'));
+    await tester.tap(find.text('Block programs'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('The Windows Firewall rule is gone'), findsNothing);
@@ -674,7 +674,7 @@ void firewallRuleCheckTests() {
     await state.refresh();
     await tester.pumpWidget(GexoNetApp(state: state));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Access'));
+    await tester.tap(find.text('Block programs'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('could not read Windows Firewall'), findsOneWidget);
@@ -699,7 +699,7 @@ void emptyListReasonTests() {
     // window still holds the empty snapshot and knows nothing about a stop.
     core.emitTick(await core.snapshot());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Access'));
+    await tester.tap(find.text('Block programs'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Measurement stopped'), findsWidgets);
@@ -718,7 +718,7 @@ void emptyListReasonTests() {
     await tester.pumpAndSettle();
     await tester.pumpWidget(GexoNetApp(state: state));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Access'));
+    await tester.tap(find.text('Block programs'));
     await tester.pumpAndSettle();
 
     expect(find.text('No programs seen yet'), findsOneWidget);

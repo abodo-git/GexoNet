@@ -118,7 +118,7 @@ List<String> drainErrors(WidgetTester tester) {
 const Map<String, IconData> kScreens = <String, IconData>{
   'Usage': Icons.speed,
   'Limits': Icons.data_usage,
-  'Access': Icons.shield_outlined,
+  'Block programs': Icons.shield_outlined,
   'History': Icons.bar_chart,
   'Live usage': Icons.crop_square,
 };
@@ -356,7 +356,7 @@ void main() {
     expect(usageStops, containsAllInOrder(<String>[
       'Usage',
       'Limits',
-      'Access',
+      'Block programs',
       'History',
       'Live usage',
     ]));
