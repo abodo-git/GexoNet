@@ -75,6 +75,14 @@ class LimitsScreen extends StatelessWidget {
                       // A program limit names its program: the row is the one
                       // place a person can still tell which limit is which when
                       // a notice says "that program" about an old event.
+                      /* The phrase is a migration artefact, not a fallback in
+                       * use. A program limit cannot be created without a
+                       * program: the picker lists only recorded programs and
+                       * the core refuses scope 1 with no app id, and a recorded
+                       * program always has a name (the exe's own when it has no
+                       * version strings). So every row written from version 4
+                       * on carries a name, and only a row written before that
+                       * column existed reads as «برنامج بعينه». */
                       limit.scope == 1
                           ? (limit.appName.isNotEmpty
                               ? limit.appName
