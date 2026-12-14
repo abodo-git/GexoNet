@@ -1066,6 +1066,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Where'**
   String get whereItSits;
+
+  /// No description provided for @stripRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get stripRemaining;
+
+  /// No description provided for @stripNoLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'No monthly limit yet. Set one in Limits to see what is left.'**
+  String get stripNoLimit;
+
+  /// No description provided for @stripPackageLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Of {size}, renews on day {day}'**
+  String stripPackageLine(String size, int day);
 }
 
 class _AppLocalizationsDelegate

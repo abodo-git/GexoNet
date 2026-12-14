@@ -140,6 +140,25 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// The enabled monthly limit on the whole line, in bytes, or -1 when he has
+  /// never set one. A mode whose headline depends on a limit must know the
+  /// difference between "no limit" and "nothing left".
+  int get _monthlyTotalLimit {
+    for (final LimitView l in limits) {
+      if (l.enabled && l.scope == 0 && l.period == 1) return l.bytes;
+    }
+    return -1;
+  }
+
+  /// The day the monthly limit renews on, from its anchor day, or 0 when there
+  /// is no monthly limit to renew.
+  int get _monthlyRenewDay {
+    for (final LimitView l in limits) {
+      if (l.enabled && l.scope == 0 && l.period == 1) return l.anchorDay;
+    }
+    return 0;
+  }
+
   /// Writes the live figures where the rectangle can read them, so the widget
   /// process needs no session of its own.
   Future<void> publishLive() async {
@@ -188,6 +207,16 @@ class AppState extends ChangeNotifier {
           // figure. top_name stays for the packaging check that reads it.
           'last_app_name': snapshot.lastAppName,
           'last_app_bps': snapshot.lastAppBps,
+          /* «الباقي» needs the package, and the strip cannot ask for it on
+           * every tick: the remaining figure, the package it is measured
+           * against, and the day it renews travel with the rest. -1 means no
+           * monthly limit is set, which is not the same as nothing left. */
+          'month_bytes': monthBytes,
+          'package_bytes': _monthlyTotalLimit,
+          'remaining_bytes': _monthlyTotalLimit < 0
+              ? -1
+              : (_monthlyTotalLimit - monthBytes).clamp(0, _monthlyTotalLimit),
+          'renew_day': _monthlyRenewDay,
           // Which of the three modes the strip is in. The strip is its own
           // process and cannot read the settings database cheaply every
           // second, so the mode travels with the figures it decides: «سبب

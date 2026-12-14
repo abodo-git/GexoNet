@@ -593,4 +593,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get whereItSits => 'مكانها';
+
+  @override
+  String get stripRemaining => 'الباقي';
+
+  @override
+  String get stripNoLimit => 'لا حد شهري بعد. حدِّده في «الحدود» لترى الباقي.';
+
+  @override
+  String stripPackageLine(String size, int day) {
+    return 'من $size، يتجدد يوم $day';
+  }
 }

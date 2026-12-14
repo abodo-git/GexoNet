@@ -42,7 +42,20 @@ class TrafficCard extends StatelessWidget {
     this.nothingYetLabel = '',
     this.chartAllowed = true,
     this.peakVisible = true,
+    this.headlineValue = '',
+    this.headlineUnit = '',
+    this.headlineLabel = '',
+    this.headlineNote = '',
   });
+
+  /// The one figure the mode exists for: what is left of the package, or the
+  /// month to date. Empty in «سبب البطء», which draws the live pair instead.
+  /// It is given the space before anything else, so a short window loses the
+  /// chart and never this number.
+  final String headlineValue;
+  final String headlineUnit;
+  final String headlineLabel;
+  final String headlineNote;
 
   /// False in the mode that shows only the speed now: the peak of the last
   /// half hour is history, and that mode says it never shows history.
@@ -130,6 +143,7 @@ class TrafficCard extends StatelessWidget {
     final Color upColour = Color(hexToArgb(appearance.up));
     final Color textColour = Color(hexToArgb(appearance.text));
     final bool showChart = appearance.view == StripView.all && chartAllowed;
+    final bool hasHeadline = headlineValue.isNotEmpty;
     final bool showProgram = appearance.view != StripView.figuresOnly;
     final Formatted down =
         stale ? const Formatted('—', '') : formatBitsPerSecond(snapshot.downBps);
@@ -196,23 +210,33 @@ class TrafficCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: <Widget>[
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: _live(down, downColour, compact, downLabel,
-                        todayDownBytes, rtl),
+                if (hasHeadline)
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: _headline(compact, downColour),
+                    ),
+                  )
+                else ...<Widget>[
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: _live(down, downColour, compact, downLabel,
+                          todayDownBytes, rtl),
+                    ),
                   ),
-                ),
-                SizedBox(width: compact ? 6 : 10),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: _live(up, upColour, compact, upLabel,
-                        todayUpBytes, rtl),
+                  SizedBox(width: compact ? 6 : 10),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: _live(up, upColour, compact, upLabel,
+                          todayUpBytes, rtl),
+                    ),
                   ),
-                ),
+                ],
                 SizedBox(width: compact ? 6 : 10),
                 Flexible(
                   child: FittedBox(
@@ -383,6 +407,46 @@ class TrafficCard extends StatelessWidget {
           color: GexoColors.primaryText,
           fontSize: compact ? 10 : 12,
         ),
+      ),
+    );
+  }
+
+  Widget _headline(bool compact, Color colour) {
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          if (headlineLabel.isNotEmpty)
+            Text(headlineLabel,
+                style: TextStyle(
+                    color: GexoColors.secondaryText, fontSize: compact ? 9 : 11)),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: <Widget>[
+              Text(
+                headlineValue,
+                textDirection: TextDirection.ltr,
+                style: TextStyle(
+                  color: colour,
+                  fontSize: compact ? 24 : 34,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(width: 3),
+              Text(headlineUnit,
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(color: colour, fontSize: compact ? 10 : 12)),
+            ],
+          ),
+          if (headlineNote.isNotEmpty)
+            Text(headlineNote,
+                style: TextStyle(
+                    color: GexoColors.secondaryText, fontSize: compact ? 9 : 11)),
+        ],
       ),
     );
   }

@@ -589,4 +589,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get whereItSits => 'Where';
+
+  @override
+  String get stripRemaining => 'Left';
+
+  @override
+  String get stripNoLimit =>
+      'No monthly limit yet. Set one in Limits to see what is left.';
+
+  @override
+  String stripPackageLine(String size, int day) {
+    return 'Of $size, renews on day $day';
+  }
 }

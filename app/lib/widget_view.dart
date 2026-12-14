@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'chart/minute_buckets.dart';
 import 'core/network_core.dart';
+import 'format/units.dart';
 import 'l10n/app_localizations.dart';
 import 'theme/appearance.dart';
 import 'widgets/traffic_card.dart';
@@ -78,7 +79,20 @@ class _WidgetCardState extends State<WidgetCard> {
   /// Which of the three modes the strip is in, as the dashboard published it.
   /// -1 until a dashboard says, which is drawn as the month mode: a strip that
   /// cannot read the mode must not lose its chart because of it.
-  int _mode = modeWhenUnset;
+  /// -1 until a dashboard publishes one. An older dashboard publishes none, and
+  /// then the strip keeps drawing what it drew before rather than inventing a
+  /// month figure it was never given: the default for a *missing setting* is
+  /// decided once, in the dashboard, which publishes modeWhenUnset.
+  int _mode = -1;
+
+  /// What «الباقي» and «حساب الشهر» draw, as the dashboard published it. -1 for
+  /// the remaining figure means no monthly limit is set, which is a different
+  /// fact from nothing being left, so it is drawn as a dash and a sentence and
+  /// never as a zero.
+  int _remainingBytes = -1;
+  int _packageBytes = -1;
+  int _monthBytes = 0;
+  int _renewDay = 0;
   int _todayDownBytes = 0;
   int _todayUpBytes = 0;
   /// Windows ended the measurement session, or the record is behind. The strip
@@ -183,7 +197,11 @@ class _WidgetCardState extends State<WidgetCard> {
           _meterStopped = (values['etw_ended'] as num?)?.toInt() == 1;
           _recordBehind = ((values['unsaved_bytes'] as num?)?.toInt() ?? 0) > 0 ||
               ((values['lost_events'] as num?)?.toInt() ?? 0) > 0;
-          _mode = (values['mode'] as num?)?.toInt() ?? modeWhenUnset;
+          _mode = (values['mode'] as num?)?.toInt() ?? -1;
+          _remainingBytes = (values['remaining_bytes'] as num?)?.toInt() ?? -1;
+          _packageBytes = (values['package_bytes'] as num?)?.toInt() ?? -1;
+          _monthBytes = (values['month_bytes'] as num?)?.toInt() ?? 0;
+          _renewDay = (values['renew_day'] as num?)?.toInt() ?? 0;
           _todayDownBytes = (values['today_down_bytes'] as num?)?.toInt() ?? 0;
           _todayUpBytes = (values['today_up_bytes'] as num?)?.toInt() ?? 0;
         }
@@ -284,8 +302,46 @@ class _WidgetCardState extends State<WidgetCard> {
                                * know which mode it is drawing. */
                               todayLabel: _mode == 0 ? '' : (l10n?.today ?? ''),
                               chartAllowed: _mode != 0 && _mode != 1,
-                              // The peak of the last half hour is history too.
-                              peakVisible: _mode != 0,
+                              /* The figure the mode exists for. «الباقي»
+                               * leads with what is left and never with the
+                               * speed; «حساب الشهر» leads with the month. */
+                              headlineValue: _mode == 1
+                                  ? (_remainingBytes < 0
+                                      ? '—'
+                                      : formatBytes(_remainingBytes).value)
+                                  : (_mode == 2
+                                      ? formatBytes(_monthBytes).value
+                                      : ''),
+                              headlineUnit: _mode == 1
+                                  ? (_remainingBytes < 0
+                                      ? ''
+                                      : formatBytes(_remainingBytes).unit)
+                                  : (_mode == 2
+                                      ? formatBytes(_monthBytes).unit
+                                      : ''),
+                              headlineLabel: _mode == 1
+                                  ? (l10n?.stripRemaining ?? '')
+                                  : (_mode == 2 ? (l10n?.thisMonth ?? '') : ''),
+                              headlineNote: _mode != 1
+                                  ? ''
+                                  : (_remainingBytes < 0
+                                      ? (l10n?.stripNoLimit ?? '')
+                                      : (_packageBytes < 0
+                                          ? ''
+                                          : l10n!.stripPackageLine(
+                                              // The size is a Latin run inside
+                                              // an Arabic sentence: unisolated
+                                              // it reorders and the sentence
+                                              // reads as the wrong package.
+                                              '\u2066${formatBytes(_packageBytes)}\u2069',
+                                              _renewDay))),
+                              /* The peak of the last half hour is the chart's
+                               * summary, so it goes wherever the chart goes:
+                               * out of all three modes, since «سبب البطء» says
+                               * it never shows history and the other two ask
+                               * about the package and the month. Unknown mode
+                               * keeps it, as it always was. */
+                              peakVisible: _mode == -1,
                               stoppedLabel: l10n?.stripStopped ?? '',
                               chartBeforeStopLabel: l10n?.chartBeforeStop ?? '',
                               peakWindowLabel: l10n?.peakWindow ?? '',

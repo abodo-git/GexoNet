@@ -297,5 +297,18 @@
   "placementBody": "Above all windows: it stays visible over anything you open. Behind: it hides when you open a window and shows with the desktop icons.",
   "barsNoneInThisMode": "No chart in this mode. The chart is in The month's account only.",
   "stripDragLine": "Drag it anywhere to move it, drag an edge to resize it. It comes back where you left it after a restart.",
-  "whereItSits": "Where"
+  "whereItSits": "Where",
+  "stripRemaining": "Left",
+  "stripNoLimit": "No monthly limit yet. Set one in Limits to see what is left.",
+  "stripPackageLine": "Of {size}, renews on day {day}",
+  "@stripPackageLine": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "day": {
+        "type": "int"
+      }
+    }
+  }
 }

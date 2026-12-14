@@ -267,6 +267,66 @@ void main() {
     expect(find.textContaining('Peak'), findsNothing);
   });
 
+  testWidgets('«الباقي» leads with what is left and never with the speed',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    core.settings['appearance'] = jsonEncode(<String, dynamic>{'view': 2});
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 42500000,
+      'up_bps': 3100000,
+      'top_app_bps': 18400000,
+      'events': 1200,
+      'bytes': 3000000000,
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      'top_name': 'chrome.exe',
+      'last_app_name': 'chrome.exe',
+      'last_app_bps': 500000,
+      'mode': 1,
+      'remaining_bytes': 58000000000,
+      'package_bytes': 107374182400,
+      'month_bytes': 49374182400,
+      'renew_day': 3,
+    });
+    await pumpWidgetCard(tester, core);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('58'), findsOneWidget, reason: 'the remaining figure');
+    expect(find.textContaining('42.5'), findsNothing, reason: 'speed in the left mode');
+    expect(
+        find.byWidgetPredicate((Widget w) =>
+            w is CustomPaint && w.painter is TrafficColumnPainter),
+        findsNothing);
+  });
+
+  testWidgets('no monthly limit draws a dash and a sentence, never a zero',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 42500000,
+      'up_bps': 3100000,
+      'top_app_bps': 18400000,
+      'events': 1200,
+      'bytes': 3000000000,
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      'top_name': 'chrome.exe',
+      'last_app_name': 'chrome.exe',
+      'last_app_bps': 500000,
+      'mode': 1,
+      'remaining_bytes': -1,
+      'package_bytes': -1,
+      'month_bytes': 49374182400,
+      'renew_day': 0,
+    });
+    await pumpWidgetCard(tester, core);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // "No limit set" is not "nothing left": the figure is a dash and the
+    // sentence says which of the two it is.
+    expect(find.text('—'), findsWidgets);
+    expect(find.textContaining('No monthly limit yet'), findsOneWidget);
+    expect(find.text('0'), findsNothing);
+  });
+
   testWidgets('«حساب الشهر» draws the chart the appearance asks for',
       (WidgetTester tester) async {
     final FakeCore core = FakeCore();
