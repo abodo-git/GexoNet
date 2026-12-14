@@ -1,8 +1,12 @@
 name: CI
 
 on:
+  # Every branch, not just main: a gate that only runs after the merge is a gate
+  # that reports the mistake once it is already in the product. A public
+  # repository has the minutes for this, which is the point of the change.
   push:
-    branches: [main]
+    branches: ['**']
+  pull_request:
   workflow_dispatch:
 
 jobs:
