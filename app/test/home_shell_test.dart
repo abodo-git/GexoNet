@@ -12,6 +12,7 @@ import 'support/fake_core.dart';
 
 void main() {
   requestedScreenTests();
+  historyFailureOnEveryScreenTests();
   stayAfterExitTests();
   Future<void> pumpShell(WidgetTester tester, FakeCore core) async {
     final AppState state = AppState(core);
@@ -562,5 +563,33 @@ void requestedScreenTests() {
     expect(selected(), 0, reason: 'show all asks for the usage list');
     expect(state.requestedScreen, isNull, reason: 'and the request is consumed');
     state.dispose();
+  });
+}
+
+/// The line that says a reading failed belongs to the window, not to one
+/// screen: a history read that fails while he is on History, Access or Limits
+/// used to leave those screens showing the last good numbers with nothing
+/// saying they were old.
+void historyFailureOnEveryScreenTests() {
+  testWidgets('a failed reading says so on the screen he is looking at',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore()..failHistory = true;
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.refresh();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    const String sentence =
+        'The numbers could not be read just now. What you see is the last reading that worked.';
+
+    expect(state.errorKey, 'historyFailed');
+    expect(find.text(sentence), findsOneWidget);
+
+    for (final String destination in <String>['History', 'Access', 'Limits']) {
+      await tester.tap(find.text(destination));
+      await tester.pumpAndSettle();
+      expect(find.text(sentence), findsOneWidget,
+          reason: 'the failure line must still be there on $destination');
+    }
   });
 }

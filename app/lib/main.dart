@@ -232,7 +232,32 @@ class _HomeShellState extends State<HomeShell> {
             Expanded(
               child: FocusTraversalGroup(
                 policy: ReadingOrderTraversalPolicy(),
-                child: screens[_index],
+                /* The line that says a reading failed lives here, not on the
+                 * dashboard, because the failure is not about the dashboard:
+                 * a history read that fails while he is looking at History or
+                 * Access left those screens showing the last good numbers with
+                 * nothing saying they were old. */
+                child: Column(
+                  children: <Widget>[
+                    if (widget.state.errorKey != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            switch (widget.state.errorKey) {
+                              'historyFailed' => l10n.historyFailed,
+                              'settingsFailed' => l10n.settingsFailed,
+                              _ => '${l10n.startFailed} ${l10n.startFailedHint}',
+                            },
+                            style: const TextStyle(
+                                color: Color(0xFFE57373), fontSize: 12),
+                          ),
+                        ),
+                      ),
+                    Expanded(child: screens[_index]),
+                  ],
+                ),
               ),
             ),
           ],
