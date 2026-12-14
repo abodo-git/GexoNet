@@ -556,4 +556,41 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get stripNothingYet => 'لا شيء بعد';
+
+  @override
+  String get stripScreenBody =>
+      'هذه النافذة الصغيرة على سطح المكتب. كل ما هنا يخصّها وحدها، والقياس يعمل في كل الحالات.';
+
+  @override
+  String get groupWhereItIs => 'أين تكون';
+
+  @override
+  String get groupOutOfWay => 'لا تعترض طريقك';
+
+  @override
+  String get groupWhatItShows => 'ماذا تعرض';
+
+  @override
+  String get groupOnClose => 'عند الإغلاق';
+
+  @override
+  String get placementAbove => 'فوق كل النوافذ';
+
+  @override
+  String get placementBehind => 'خلف النوافذ';
+
+  @override
+  String get placementBody =>
+      'فوق كل النوافذ: تبقى ظاهرة فوق أي نافذة تفتحها. خلف النوافذ: تختفي حين تفتح نافذة، وتظهر مع أيقونات سطح المكتب.';
+
+  @override
+  String get barsNoneInThisMode =>
+      'لا رسم في هذا الوضع. الرسم موجود في «حساب الشهر» وحده.';
+
+  @override
+  String get stripDragLine =>
+      'اسحبها من أي مكان لتغيير مكانها، ومن حافتها لتغيير حجمها. تعود كما تركتها بعد إعادة التشغيل.';
+
+  @override
+  String get whereItSits => 'مكانها';
 }

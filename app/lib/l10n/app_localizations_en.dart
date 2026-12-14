@@ -552,4 +552,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stripNothingYet => 'Nothing yet';
+
+  @override
+  String get stripScreenBody =>
+      'This is the small window on your desktop. Everything here is about it, and measuring runs in every case.';
+
+  @override
+  String get groupWhereItIs => 'Where it is';
+
+  @override
+  String get groupOutOfWay => 'Out of your way';
+
+  @override
+  String get groupWhatItShows => 'What it shows';
+
+  @override
+  String get groupOnClose => 'When you close it';
+
+  @override
+  String get placementAbove => 'Above all windows';
+
+  @override
+  String get placementBehind => 'Behind';
+
+  @override
+  String get placementBody =>
+      'Above all windows: it stays visible over anything you open. Behind: it hides when you open a window and shows with the desktop icons.';
+
+  @override
+  String get barsNoneInThisMode =>
+      'No chart in this mode. The chart is in The month\'s account only.';
+
+  @override
+  String get stripDragLine =>
+      'Drag it anywhere to move it, drag an edge to resize it. It comes back where you left it after a restart.';
+
+  @override
+  String get whereItSits => 'Where';
 }

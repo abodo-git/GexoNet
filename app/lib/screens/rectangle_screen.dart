@@ -55,6 +55,14 @@ class _RectangleScreenState extends State<RectangleScreen> {
                   ?.copyWith(color: GexoColors.primaryText)),
         );
 
+    /* Four groups, in the order a person arrives with the question: where the
+     * window is, how not to fight it, what it shows, and what closing it does.
+     * The click-through switch is not one row among the placement rows: it is
+     * the only control here that can take away the way to undo itself, so it
+     * has its own group with the key that rescues it beside it. */
+    final bool above = settings['always_on_top'] == true;
+    final bool behind = settings['on_desktop'] == true;
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: <Widget>[
@@ -63,39 +71,60 @@ class _RectangleScreenState extends State<RectangleScreen> {
                 .textTheme
                 .titleMedium
                 ?.copyWith(color: GexoColors.primaryText)),
-        const SizedBox(height: 8),
-        /* Three groups rather than six equal rows. Six rows of equal weight read
-         * as a list of toggles; these are three different questions — whether
-         * the strip exists, where it sits, and what closing the window does —
-         * and the grouping is the difference between a list and a decision. */
-        groupTitle(l10n.groupStrip),
-        // First, because it is the one that decides whether there is a rectangle
-        // to configure at all.
-        switchRow('rectangle_visible', l10n.showRectangle, l10n.showRectangleBody),
+        const SizedBox(height: 4),
+        Text(l10n.stripScreenBody,
+            style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
         const SizedBox(height: 16),
-        groupTitle(l10n.groupWhere),
-        switchRow('always_on_top', l10n.alwaysOnTop, l10n.alwaysOnTopBody),
-        switchRow('on_desktop', l10n.onDesktop, l10n.onDesktopBody),
+        groupTitle(l10n.groupWhereItIs),
+        // First, because it decides whether there is a window to configure.
+        switchRow('rectangle_visible', l10n.showRectangle, l10n.showRectangleBody),
+        /* One decision with two values, not two switches that switch each other
+         * off. Two switches that undo one another is a control that surprises
+         * the person and a state that can disagree with itself. */
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(l10n.whereItSits,
+                  style: const TextStyle(color: GexoColors.primaryText)),
+              const SizedBox(height: 8),
+              SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: <ButtonSegment<bool>>[
+                  ButtonSegment<bool>(value: true, label: Text(l10n.placementAbove)),
+                  ButtonSegment<bool>(value: false, label: Text(l10n.placementBehind)),
+                ],
+                selected: <bool>{above},
+                onSelectionChanged: (Set<bool> choice) =>
+                    state.setRectangleSetting(choice.first ? 'always_on_top' : 'on_desktop', true),
+              ),
+              const SizedBox(height: 4),
+              Text(l10n.placementBody,
+                  style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
+              if (!above && !behind)
+                Text(l10n.placementBehind,
+                    style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
+            ],
+          ),
+        ),
+        switchRow('hide_on_fullscreen', l10n.hideInFullscreen, l10n.hideInFullscreenBody),
+        const SizedBox(height: 8),
+        // The line that says it can be moved and sized, and that it comes back
+        // where he left it.
+        Text(l10n.stripDragLine,
+            style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
+        const SizedBox(height: 20),
+        groupTitle(l10n.groupOutOfWay),
         switchRow(
           'click_through',
           l10n.clickThrough,
-          // The switch's own description names the key that undoes it, unless
-          // the key was already taken, in which case it says that instead.
           settings['hotkey_mouse_back'] == false
               ? l10n.clickThroughTaken
               : l10n.clickThroughBody,
         ),
-        switchRow('hide_on_fullscreen', l10n.hideInFullscreen, l10n.hideInFullscreenBody),
-        const SizedBox(height: 16),
-        groupTitle(l10n.groupClosing),
-        // What closing the window does. Off by default: closing the window
-        // closes the app, and nothing of ours keeps running behind his back.
-        switchRow('stay_after_exit', l10n.stayAfterExit, l10n.stayAfterExitBody),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         Text(
-            // Ctrl+Alt+G is only a way back when the window can be closed and
-            // the app kept running; with the default it cannot, so promising it
-            // would be a key that does nothing.
             settings['stay_after_exit'] == true
                 ? (settings['hotkey_dashboard'] == false
                     ? l10n.rectangleHotkeysTaken
@@ -103,7 +132,14 @@ class _RectangleScreenState extends State<RectangleScreen> {
                 : l10n.rectangleHotkeysNoStay,
             style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
         const SizedBox(height: 20),
+        groupTitle(l10n.groupWhatItShows),
         _AppearanceSection(state: widget.state),
+        const SizedBox(height: 20),
+        groupTitle(l10n.groupOnClose),
+        switchRow('stay_after_exit', l10n.stayAfterExit, l10n.stayAfterExitBody),
+        const SizedBox(height: 8),
+        Text(l10n.quitStopsMeter,
+            style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
       ],
     );
   }
@@ -225,24 +261,35 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
             },
           ),
         const SizedBox(height: 8),
-        Text(l10n.stripBars,
-            style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
-        for (final (BarStyle style, String label) in <(BarStyle, String)>[
-          (BarStyle.columns, l10n.barsColumns),
-          (BarStyle.slimColumns, l10n.barsSlim),
-          (BarStyle.dots, l10n.barsDots),
-        ])
-          RadioListTile<BarStyle>(
-            value: style,
-            groupValue: a.bars,
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: Text(label),
-            onChanged: (BarStyle? chosen) {
-              if (chosen == null) return;
-              widget.state.saveAppearance(a.copyWith(bars: chosen));
-            },
-          ),
+        if (widget.state.mode != 2)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            /* A disabled control that only works after changing another control
+             * is a dead end; a sentence is not. The bars are drawn in one mode,
+             * and this says so where the control would be. */
+            child: Text(l10n.barsNoneInThisMode,
+                style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
+          )
+        else
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+            Text(l10n.stripBars,
+                style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
+            for (final (BarStyle style, String label) in <(BarStyle, String)>[
+              (BarStyle.columns, l10n.barsColumns),
+              (BarStyle.slimColumns, l10n.barsSlim),
+              (BarStyle.dots, l10n.barsDots),
+            ])
+              RadioListTile<BarStyle>(
+                value: style,
+                groupValue: a.bars,
+                dense: true,
+                title: Text(label),
+                onChanged: (BarStyle? chosen) {
+                  if (chosen == null) return;
+                  widget.state.saveAppearance(a.copyWith(bars: chosen));
+                },
+              ),
+          ]),
         const SizedBox(height: 8),
         Text(l10n.stripColours,
             style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),

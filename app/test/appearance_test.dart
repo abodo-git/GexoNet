@@ -122,6 +122,27 @@ void main() {
     }
   });
 
+  testWidgets('outside the month mode the bars row is a sentence, not a dead control',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final FakeCore core = FakeCore();
+    core.mode = 0; // «سبب البطء»: no chart in this mode
+    final AppState state = AppState(core);
+    await state.loadStatus();
+    await state.refresh();
+    await tester.pumpWidget(GexoNetApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Live usage').first);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('No chart in this mode'), findsOneWidget);
+    // And no bar-shape radios to press: a control that only works after
+    // changing another control is a dead end.
+    expect(find.text('Dots'), findsNothing);
+  });
+
   testWidgets('the strip paints the bars and colours it was given',
       (WidgetTester tester) async {
     await tester.pumpWidget(MaterialApp(

@@ -347,15 +347,15 @@ void main() {
 
     await tester.tap(find.text('Live usage'));
     await tester.pumpAndSettle();
-    expect(find.text('Always on top'), findsOneWidget);
-    expect(find.text('On the desktop'), findsOneWidget);
+    expect(find.text('Above all windows'), findsOneWidget);
+    expect(find.text('Behind'), findsOneWidget);
     expect(find.text('Ignore the mouse'), findsOneWidget);
     expect(find.text('Hide in fullscreen'), findsOneWidget);
 
-    // Always on top and on the desktop are exclusive: choosing one clears the
-    // other, because a window cannot be in front of everything and behind
-    // everything at once.
-    await tester.tap(find.text('On the desktop'));
+    // Where the window sits is one choice with two values, not two switches
+    // that switch each other off: choosing "behind" clears "above", because a
+    // window cannot be in front of everything and behind everything at once.
+    await tester.tap(find.text('Behind'));
     await tester.pumpAndSettle();
     expect(core.settings['on_desktop'], isTrue);
     expect(core.settings['always_on_top'], isFalse);
@@ -425,7 +425,7 @@ void main() {
     state.dispose();
   });
 
-  testWidgets('the two exclusive switches hand over in the same frame',
+  testWidgets('one placement choice, two values, written in the same frame',
       (WidgetTester tester) async {
     final FakeCore core = FakeCore();
     final AppState state = AppState(core);
@@ -436,17 +436,22 @@ void main() {
     await tester.tap(find.text('Live usage'));
     await tester.pumpAndSettle();
 
-    bool valueOf(String title) =>
-        tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title)).value;
+    bool segmentOf(String label) {
+      final SegmentedButton<bool> button =
+          tester.widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>));
+      final ButtonSegment<bool> above =
+          button.segments.firstWhere((ButtonSegment<bool> s) => (s.label as Text).data == label);
+      return button.selected.contains(above.value);
+    }
 
-    expect(valueOf('Always on top'), isTrue);
-    await tester.tap(find.text('On the desktop'));
-    // One frame, no settling: the switch beside it going off is the whole
-    // explanation of what "exclusive" means. A switch that flips later, or in
+    expect(segmentOf('Above all windows'), isTrue);
+    await tester.tap(find.text('Behind'));
+    // One frame, no settling: the other value losing its selection is the whole
+    // explanation of what "one choice" means. A control that flips later, or in
     // the saved file only, reads as a bug.
     await tester.pump();
-    expect(valueOf('On the desktop'), isTrue);
-    expect(valueOf('Always on top'), isFalse);
+    expect(segmentOf('Behind'), isTrue);
+    expect(segmentOf('Above all windows'), isFalse);
   });
 
   testWidgets('the click-through switch says how to get the mouse back',
@@ -510,8 +515,14 @@ void stayAfterExitTests() {
 
     // The last switch is below the fold of the test's window; scroll to it the
     // way a person would. Reading it before scrolling reads a tile that was
-    // never built, which is a test artefact rather than a default.
-    await tester.ensureVisible(find.text('Exit keeps live usage running'));
+    // never built, which is a test artefact rather than a default - and a
+    // ListView does not build what it has not shown, so this drags rather than
+    // asking for a widget that does not exist yet.
+    await tester.dragUntilVisible(
+      find.text('Exit keeps live usage running'),
+      find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first,
+      const Offset(0, -200),
+    );
     await tester.pumpAndSettle();
 
     // Off by default: closing the window closes the app.

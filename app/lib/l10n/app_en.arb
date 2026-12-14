@@ -286,5 +286,16 @@
       }
     }
   },
-  "stripNothingYet": "Nothing yet"
+  "stripNothingYet": "Nothing yet",
+  "stripScreenBody": "This is the small window on your desktop. Everything here is about it, and measuring runs in every case.",
+  "groupWhereItIs": "Where it is",
+  "groupOutOfWay": "Out of your way",
+  "groupWhatItShows": "What it shows",
+  "groupOnClose": "When you close it",
+  "placementAbove": "Above all windows",
+  "placementBehind": "Behind",
+  "placementBody": "Above all windows: it stays visible over anything you open. Behind: it hides when you open a window and shows with the desktop icons.",
+  "barsNoneInThisMode": "No chart in this mode. The chart is in The month's account only.",
+  "stripDragLine": "Drag it anywhere to move it, drag an edge to resize it. It comes back where you left it after a restart.",
+  "whereItSits": "Where"
 }

@@ -1000,6 +1000,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing yet'**
   String get stripNothingYet;
+
+  /// No description provided for @stripScreenBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the small window on your desktop. Everything here is about it, and measuring runs in every case.'**
+  String get stripScreenBody;
+
+  /// No description provided for @groupWhereItIs.
+  ///
+  /// In en, this message translates to:
+  /// **'Where it is'**
+  String get groupWhereItIs;
+
+  /// No description provided for @groupOutOfWay.
+  ///
+  /// In en, this message translates to:
+  /// **'Out of your way'**
+  String get groupOutOfWay;
+
+  /// No description provided for @groupWhatItShows.
+  ///
+  /// In en, this message translates to:
+  /// **'What it shows'**
+  String get groupWhatItShows;
+
+  /// No description provided for @groupOnClose.
+  ///
+  /// In en, this message translates to:
+  /// **'When you close it'**
+  String get groupOnClose;
+
+  /// No description provided for @placementAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'Above all windows'**
+  String get placementAbove;
+
+  /// No description provided for @placementBehind.
+  ///
+  /// In en, this message translates to:
+  /// **'Behind'**
+  String get placementBehind;
+
+  /// No description provided for @placementBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Above all windows: it stays visible over anything you open. Behind: it hides when you open a window and shows with the desktop icons.'**
+  String get placementBody;
+
+  /// No description provided for @barsNoneInThisMode.
+  ///
+  /// In en, this message translates to:
+  /// **'No chart in this mode. The chart is in The month\'s account only.'**
+  String get barsNoneInThisMode;
+
+  /// No description provided for @stripDragLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag it anywhere to move it, drag an edge to resize it. It comes back where you left it after a restart.'**
+  String get stripDragLine;
+
+  /// No description provided for @whereItSits.
+  ///
+  /// In en, this message translates to:
+  /// **'Where'**
+  String get whereItSits;
 }
 
 class _AppLocalizationsDelegate
