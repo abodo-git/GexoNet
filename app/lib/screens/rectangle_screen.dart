@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../l10n/app_localizations.dart';
+import '../theme/appearance.dart';
 import '../theme/gexo_colors.dart';
 
 /// How the rectangle behaves. He asked to choose between always on top and on
@@ -45,6 +46,15 @@ class _RectangleScreenState extends State<RectangleScreen> {
       );
     }
 
+    Widget groupTitle(String text) => Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text(text,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleSmall
+                  ?.copyWith(color: GexoColors.primaryText)),
+        );
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: <Widget>[
@@ -54,9 +64,16 @@ class _RectangleScreenState extends State<RectangleScreen> {
                 .titleMedium
                 ?.copyWith(color: GexoColors.primaryText)),
         const SizedBox(height: 8),
+        /* Three groups rather than six equal rows. Six rows of equal weight read
+         * as a list of toggles; these are three different questions — whether
+         * the strip exists, where it sits, and what closing the window does —
+         * and the grouping is the difference between a list and a decision. */
+        groupTitle(l10n.groupStrip),
         // First, because it is the one that decides whether there is a rectangle
         // to configure at all.
         switchRow('rectangle_visible', l10n.showRectangle, l10n.showRectangleBody),
+        const SizedBox(height: 16),
+        groupTitle(l10n.groupWhere),
         switchRow('always_on_top', l10n.alwaysOnTop, l10n.alwaysOnTopBody),
         switchRow('on_desktop', l10n.onDesktop, l10n.onDesktopBody),
         switchRow(
@@ -69,6 +86,8 @@ class _RectangleScreenState extends State<RectangleScreen> {
               : l10n.clickThroughBody,
         ),
         switchRow('hide_on_fullscreen', l10n.hideInFullscreen, l10n.hideInFullscreenBody),
+        const SizedBox(height: 16),
+        groupTitle(l10n.groupClosing),
         // What closing the window does. Off by default: closing the window
         // closes the app, and nothing of ours keeps running behind his back.
         switchRow('stay_after_exit', l10n.stayAfterExit, l10n.stayAfterExitBody),
@@ -83,6 +102,194 @@ class _RectangleScreenState extends State<RectangleScreen> {
                     : l10n.rectangleHotkeys)
                 : l10n.rectangleHotkeysNoStay,
             style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
+        const SizedBox(height: 20),
+        _AppearanceSection(state: widget.state),
+      ],
+    );
+  }
+}
+
+/// What the strip shows, how its bars are drawn, and the four colours.
+///
+/// The colours are his to choose, and the one thing this must not do with that
+/// freedom is let him choose a pair he cannot read: the core refuses such a pair
+/// by number and names the two colours and the ratio they measured, and a
+/// refused choice is not applied here either.
+class _AppearanceSection extends StatefulWidget {
+  const _AppearanceSection({required this.state});
+
+  final AppState state;
+
+  @override
+  State<_AppearanceSection> createState() => _AppearanceSectionState();
+}
+
+class _AppearanceSectionState extends State<_AppearanceSection> {
+  late final Map<String, TextEditingController> _fields = <String, TextEditingController>{
+    'background': TextEditingController(),
+    'text': TextEditingController(),
+    'down': TextEditingController(),
+    'up': TextEditingController(),
+  };
+  bool _loaded = false;
+  String _refusal = '';
+  bool _saved = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncFromState();
+  }
+
+  void _syncFromState() {
+    final Appearance a = widget.state.appearance;
+    _fields['background']!.text = a.background;
+    _fields['text']!.text = a.text;
+    _fields['down']!.text = a.down;
+    _fields['up']!.text = a.up;
+    _loaded = true;
+  }
+
+  @override
+  void dispose() {
+    for (final TextEditingController c in _fields.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Appearance _current() {
+    final Appearance a = widget.state.appearance;
+    return a.copyWith(
+      background: _fields['background']!.text.trim(),
+      text: _fields['text']!.text.trim(),
+      down: _fields['down']!.text.trim(),
+      up: _fields['up']!.text.trim(),
+    );
+  }
+
+  Future<void> _save() async {
+    final String? refusal = await widget.state.saveAppearance(_current());
+    if (!mounted) return;
+    setState(() {
+      _refusal = refusal ?? '';
+      _saved = refusal == null;
+      if (refusal == null) _syncFromState();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final Appearance a = widget.state.appearance;
+    if (!_loaded) _syncFromState();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(l10n.appearanceSection,
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(color: GexoColors.primaryText)),
+        const SizedBox(height: 8),
+        Text(l10n.stripShows,
+            style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
+        for (final (StripView view, String label) in <(StripView, String)>[
+          (StripView.figuresOnly, l10n.stripShowsFigures),
+          (StripView.figuresAndProgram, l10n.stripShowsFiguresProgram),
+          (StripView.all, l10n.stripShowsAll),
+        ])
+          RadioListTile<StripView>(
+            value: view,
+            groupValue: a.view,
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(label),
+            onChanged: (StripView? chosen) {
+              if (chosen == null) return;
+              widget.state.saveAppearance(a.copyWith(view: chosen));
+            },
+          ),
+        const SizedBox(height: 8),
+        Text(l10n.stripBars,
+            style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
+        for (final (BarStyle style, String label) in <(BarStyle, String)>[
+          (BarStyle.columns, l10n.barsColumns),
+          (BarStyle.slimColumns, l10n.barsSlim),
+          (BarStyle.dots, l10n.barsDots),
+        ])
+          RadioListTile<BarStyle>(
+            value: style,
+            groupValue: a.bars,
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(label),
+            onChanged: (BarStyle? chosen) {
+              if (chosen == null) return;
+              widget.state.saveAppearance(a.copyWith(bars: chosen));
+            },
+          ),
+        const SizedBox(height: 8),
+        Text(l10n.stripColours,
+            style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
+        for (final (String key, String label) in <(String, String)>[
+          ('background', l10n.colourBackground),
+          ('text', l10n.colourText),
+          ('down', l10n.colourDown),
+          ('up', l10n.colourUp),
+        ])
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              children: <Widget>[
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Color(hexToArgb(
+                          _fields[key]!.text.trim().isEmpty
+                              ? '#000000'
+                              : _fields[key]!.text.trim())),
+                      borderRadius: const BorderRadius.all(Radius.circular(3)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _fields[key],
+                    /* A colour value is Latin and left to right in both
+                     * languages: in an Arabic window the '#' was drawn at the
+                     * wrong end ("F2F3F5#"), which is a colour that reads as a
+                     * different string from the one that will be saved. */
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.left,
+                    decoration: InputDecoration(
+                      labelText: label,
+                      hintText: l10n.appearanceHint,
+                      isDense: true,
+                    ),
+                    onChanged: (String _) => setState(() {}),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 12),
+        FilledButton(onPressed: _save, child: Text(l10n.appearanceSave)),
+        if (_saved && _refusal.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(l10n.appearanceSaved,
+                style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
+          ),
+        if (_refusal.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(l10n.appearanceRefused(_refusal),
+                style: const TextStyle(color: Color(0xFFFFB4A9), fontSize: 12)),
+          ),
       ],
     );
   }

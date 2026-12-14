@@ -694,6 +694,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Traffic we could not name: {bytes}'**
   String unattributedTraffic(String bytes);
+
+  /// No description provided for @appearanceSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get appearanceSection;
+
+  /// No description provided for @stripShows.
+  ///
+  /// In en, this message translates to:
+  /// **'What the strip shows'**
+  String get stripShows;
+
+  /// No description provided for @stripShowsFigures.
+  ///
+  /// In en, this message translates to:
+  /// **'The figures'**
+  String get stripShowsFigures;
+
+  /// No description provided for @stripShowsFiguresProgram.
+  ///
+  /// In en, this message translates to:
+  /// **'The figures and the program'**
+  String get stripShowsFiguresProgram;
+
+  /// No description provided for @stripShowsAll.
+  ///
+  /// In en, this message translates to:
+  /// **'The figures, the program and the chart'**
+  String get stripShowsAll;
+
+  /// No description provided for @stripBars.
+  ///
+  /// In en, this message translates to:
+  /// **'The bars'**
+  String get stripBars;
+
+  /// No description provided for @barsColumns.
+  ///
+  /// In en, this message translates to:
+  /// **'Columns'**
+  String get barsColumns;
+
+  /// No description provided for @barsSlim.
+  ///
+  /// In en, this message translates to:
+  /// **'Thin columns'**
+  String get barsSlim;
+
+  /// No description provided for @barsDots.
+  ///
+  /// In en, this message translates to:
+  /// **'Dots'**
+  String get barsDots;
+
+  /// No description provided for @stripColours.
+  ///
+  /// In en, this message translates to:
+  /// **'The colours'**
+  String get stripColours;
+
+  /// No description provided for @colourBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get colourBackground;
+
+  /// No description provided for @colourText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get colourText;
+
+  /// No description provided for @colourDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get colourDown;
+
+  /// No description provided for @colourUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload'**
+  String get colourUp;
+
+  /// No description provided for @appearanceSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get appearanceSave;
+
+  /// No description provided for @appearanceSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved.'**
+  String get appearanceSaved;
+
+  /// No description provided for @appearanceRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved: {reason}'**
+  String appearanceRefused(String reason);
+
+  /// No description provided for @appearanceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'#RRGGBB'**
+  String get appearanceHint;
+
+  /// No description provided for @groupStrip.
+  ///
+  /// In en, this message translates to:
+  /// **'The strip'**
+  String get groupStrip;
+
+  /// No description provided for @groupWhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Where it sits'**
+  String get groupWhere;
+
+  /// No description provided for @groupClosing.
+  ///
+  /// In en, this message translates to:
+  /// **'Closing the window'**
+  String get groupClosing;
 }
 
 class _AppLocalizationsDelegate

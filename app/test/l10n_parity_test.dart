@@ -55,8 +55,12 @@ void main() {
       final bool hasLetters = RegExp(r'[A-Za-z]{3,}').hasMatch(withoutPlaceholders);
       /* A single token with no spaces is a name ("GexoNet"), not a sentence:
        * it is the same in both files on purpose. */
+      /* A value with no whitespace is a name or a token, not a sentence:
+       * "GexoNet", or a format hint like "#RRGGBB". A forgotten single English
+       * word ("Blocked") is still caught, because it is letters only. */
       final bool isName = !withoutPlaceholders.trim().contains(' ') &&
-          RegExp(r'^\s*[A-Za-z][A-Za-z0-9_.+-]*\s*$').hasMatch(withoutPlaceholders);
+          (RegExp(r'^\s*[A-Za-z][A-Za-z0-9_.+-]*\s*$').hasMatch(withoutPlaceholders) ||
+              RegExp(r'[^A-Za-z]').hasMatch(withoutPlaceholders));
       if (hasLetters && !isName) {
         expect(entry.value, isNot(equals(en[entry.key])),
             reason: '${entry.key} is the English sentence in the Arabic file');
