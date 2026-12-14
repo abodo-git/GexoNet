@@ -25,6 +25,7 @@
 
 #include "common/adapter_day.h"
 #include "common/aggregator.h"
+#include "common/appearance.h"
 #include "common/rate_window.h"
 #include "common/name_attempt.h"
 #include "common/pid_registry.h"
@@ -514,6 +515,45 @@ class Runtime {
     if (key.empty()) return std::string("{\"error\":\"a setting needs a key\"}");
     if (!db_.setSetting(key, value, error)) return std::string();
     return std::string("{\"saved\":true}");
+  }
+
+  /* The appearance lives in the same settings table as everything else, one
+   * key per field, so a value saved by an older build still reads back with the
+   * defaults for the fields it did not have. */
+  bool loadAppearance(gx::Appearance* out, std::string* error) {
+    if (!ensureDb(error)) return false;
+    const auto read = [this](const char* key, std::string* value) {
+      std::string ignored;
+      return db_.getSetting(key, value, &ignored) && !value->empty();
+    };
+    std::string view;
+    if (read("strip_view", &view)) out->view = static_cast<gx::StripView>(std::atoi(view.c_str()));
+    std::string bars;
+    if (read("strip_bars", &bars)) out->bars = static_cast<gx::BarStyle>(std::atoi(bars.c_str()));
+    std::string colour;
+    if (read("strip_background", &colour)) out->background = colour;
+    if (read("strip_text", &colour)) out->text = colour;
+    if (read("strip_down", &colour)) out->down = colour;
+    if (read("strip_up", &colour)) out->up = colour;
+    return true;
+  }
+
+  bool saveAppearance(const gx::Appearance& a, std::string* error) {
+    if (!ensureDb(error)) return false;
+    char view[16];
+    char bars[16];
+    std::snprintf(view, sizeof(view), "%d", static_cast<int>(a.view));
+    std::snprintf(bars, sizeof(bars), "%d", static_cast<int>(a.bars));
+    /* All six or none: a half-saved appearance is a strip drawn in a mixture of
+     * two people's choices. */
+    std::string why;
+    if (!db_.setSetting("strip_view", view, &why)) return false;
+    if (!db_.setSetting("strip_bars", bars, &why)) return false;
+    if (!db_.setSetting("strip_background", a.background, &why)) return false;
+    if (!db_.setSetting("strip_text", a.text, &why)) return false;
+    if (!db_.setSetting("strip_down", a.down, &why)) return false;
+    if (!db_.setSetting("strip_up", a.up, &why)) return false;
+    return true;
   }
 
   std::string settingsGet(const char* params, std::string* error) {
@@ -1115,6 +1155,42 @@ char* gexonet_request(const char* method, const char* params_json) {
     if (!gx::SaveDesktopSettings(settings, &why)) {
       return Dup("{\"saved\":false,\"error\":\"" + JsonEscape(why) + "\"}");
     }
+    return Dup("{\"saved\":true}");
+  }
+  /* The strip's appearance: what it shows, how the columns are drawn, and the
+   * colours. The colours are his to choose and the one thing this must not do
+   * with that freedom is let him choose a pair he cannot read, so a refused
+   * pair is not saved at all and the sentence naming the two colours and the
+   * ratio they measured goes back to the window. */
+  if (m == "appearance.get") {
+    gx::Appearance a;
+    std::string get_error;
+    if (!Runtime::instance().loadAppearance(&a, &get_error)) return reply(std::string(), get_error);
+    char buf[512];
+    std::snprintf(buf, sizeof(buf),
+                  "{\"view\":%d,\"bars\":%d,\"background\":\"%s\",\"text\":\"%s\","
+                  "\"down\":\"%s\",\"up\":\"%s\"}",
+                  static_cast<int>(a.view), static_cast<int>(a.bars),
+                  JsonEscape(a.background).c_str(), JsonEscape(a.text).c_str(),
+                  JsonEscape(a.down).c_str(), JsonEscape(a.up).c_str());
+    return Dup(buf);
+  }
+  if (m == "appearance.set") {
+    gx::Appearance a;
+    std::string get_error;
+    if (!Runtime::instance().loadAppearance(&a, &get_error)) return reply(std::string(), get_error);
+    a.view = static_cast<gx::StripView>(JsonInt(params_json, "view", static_cast<int>(a.view)));
+    a.bars = static_cast<gx::BarStyle>(JsonInt(params_json, "bars", static_cast<int>(a.bars)));
+    a.background = JsonStr(params_json, "background", a.background);
+    a.text = JsonStr(params_json, "text", a.text);
+    a.down = JsonStr(params_json, "down", a.down);
+    a.up = JsonStr(params_json, "up", a.up);
+    const std::string refused = gx::CheckAppearance(a);
+    if (!refused.empty()) {
+      return Dup("{\"saved\":false,\"error\":\"" + JsonEscape(refused) + "\"}");
+    }
+    std::string save_error;
+    if (!Runtime::instance().saveAppearance(a, &save_error)) return reply(std::string(), save_error);
     return Dup("{\"saved\":true}");
   }
   if (m == "app.notify") {

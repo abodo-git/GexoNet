@@ -5,6 +5,7 @@ import 'dart:io' as io show File, FileMode, Platform, exit;
 import 'package:flutter/foundation.dart';
 
 import 'chart/minute_buckets.dart';
+import 'theme/appearance.dart';
 import 'core/models.dart';
 import 'core/network_core.dart';
 import 'format/calendar.dart';
@@ -449,6 +450,9 @@ class AppState extends ChangeNotifier {
           ? last7Days[last7Days.length - 2].startSecond
           : dayStartSeconds;
 
+      final Map<String, dynamic> appearanceJson = await core.query('appearance.get');
+      appearance = Appearance.fromJson(appearanceJson);
+
       final Map<String, dynamic> limitJson = await core.query('limits.list');
       limits = ((limitJson['limits'] as List<dynamic>?) ?? <dynamic>[])
           .map((dynamic e) => LimitView.fromJson(e as Map<String, dynamic>))
@@ -498,8 +502,33 @@ class AppState extends ChangeNotifier {
 
   /// Today's totals, each direction on its own. Summing them is what the strip
   /// used to show; two directions cannot be read out of one number.
+  /// What the strip shows, how its bars are drawn, and its colours. Read from
+  /// the core on every refresh so the window and the strip cannot disagree.
+  Appearance appearance = Appearance.defaults;
+
   int todayDownBytes = 0;
   int todayUpBytes = 0;
+
+  /// Save the strip's appearance. Returns null when the core took it, or the
+  /// core's own sentence when it refused: a pair of colours that cannot be read
+  /// together is refused by number, and a refused choice is not applied here
+  /// either, so the window cannot show a colour the strip will not draw.
+  Future<String?> saveAppearance(Appearance wanted) async {
+    try {
+      final Map<String, dynamic> reply =
+          await core.query('appearance.set', wanted.toJson());
+      final String refusal = (reply['error'] as String?) ?? '';
+      if (reply['saved'] == true && refusal.isEmpty) {
+        appearance = wanted;
+        notifyListeners();
+        return null;
+      }
+      return refusal.isEmpty ? 'the appearance was not saved' : refusal;
+    } catch (e) {
+      _log(e);
+      return 'the appearance was not saved';
+    }
+  }
 
   /// Null when the budget was stored, or the core's own sentence saying which
   /// field it refused and what the range is. The caller shows that sentence and

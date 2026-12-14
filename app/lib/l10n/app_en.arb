@@ -204,5 +204,40 @@
   "stripBehind": "Not recorded yet",
   "chartBeforeStop": "The last 30 minutes before counting stopped",
   "peakWindow": "Peak in the last 30 minutes",
-  "unattributedTraffic": "Traffic we could not name: {bytes}", "@unattributedTraffic": {"placeholders": {"bytes": {"type": "String"}}}
+  "unattributedTraffic": "Traffic we could not name: {bytes}",
+  "@unattributedTraffic": {
+    "placeholders": {
+      "bytes": {
+        "type": "String"
+      }
+    }
+  },
+  "appearanceSection": "Appearance",
+  "stripShows": "What the strip shows",
+  "stripShowsFigures": "The figures",
+  "stripShowsFiguresProgram": "The figures and the program",
+  "stripShowsAll": "The figures, the program and the chart",
+  "stripBars": "The bars",
+  "barsColumns": "Columns",
+  "barsSlim": "Thin columns",
+  "barsDots": "Dots",
+  "stripColours": "The colours",
+  "colourBackground": "Background",
+  "colourText": "Text",
+  "colourDown": "Download",
+  "colourUp": "Upload",
+  "appearanceSave": "Save",
+  "appearanceSaved": "Saved.",
+  "appearanceRefused": "Not saved: {reason}",
+  "@appearanceRefused": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "appearanceHint": "#RRGGBB",
+  "groupStrip": "The strip",
+  "groupWhere": "Where it sits",
+  "groupClosing": "Closing the window"
 }

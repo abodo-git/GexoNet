@@ -99,5 +99,40 @@
   "stripBehind": "لسه ما اتسجلش",
   "chartBeforeStop": "آخر 30 دقيقة قبل توقّف القياس",
   "peakWindow": "الذروة في آخر 30 دقيقة",
-  "unattributedTraffic": "حركة لم نعرف مصدرها: {bytes}", "@unattributedTraffic": {"placeholders": {"bytes": {"type": "String"}}}
+  "unattributedTraffic": "حركة لم نعرف مصدرها: {bytes}",
+  "@unattributedTraffic": {
+    "placeholders": {
+      "bytes": {
+        "type": "String"
+      }
+    }
+  },
+  "appearanceSection": "المظهر",
+  "stripShows": "ما يعرضه الشريط",
+  "stripShowsFigures": "الأرقام",
+  "stripShowsFiguresProgram": "الأرقام والبرنامج",
+  "stripShowsAll": "الأرقام والبرنامج والرسم",
+  "stripBars": "الأعمدة",
+  "barsColumns": "أعمدة",
+  "barsSlim": "أعمدة رفيعة",
+  "barsDots": "نقاط",
+  "stripColours": "الألوان",
+  "colourBackground": "الخلفية",
+  "colourText": "النص",
+  "colourDown": "التنزيل",
+  "colourUp": "الرفع",
+  "appearanceSave": "حفظ",
+  "appearanceSaved": "تم الحفظ.",
+  "appearanceRefused": "لم يُحفظ: {reason}",
+  "@appearanceRefused": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "appearanceHint": "#RRGGBB",
+  "groupStrip": "الشريط",
+  "groupWhere": "أين يجلس",
+  "groupClosing": "إغلاق النافذة"
 }

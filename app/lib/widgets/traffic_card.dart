@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../chart/minute_buckets.dart';
 import '../core/network_core.dart';
 import '../format/units.dart';
+import '../theme/appearance.dart';
 import '../theme/gexo_colors.dart';
 import 'traffic_columns.dart';
 
@@ -37,6 +38,7 @@ class TrafficCard extends StatelessWidget {
     this.recordBehind = false,
     this.chartBeforeStopLabel = '',
     this.peakWindowLabel = '',
+    this.appearance = Appearance.defaults,
   });
 
   final List<TrafficBucket> buckets;
@@ -67,6 +69,11 @@ class TrafficCard extends StatelessWidget {
   /// the last numbers behind; showing them as the current speed is the one
   /// thing this card must not do. A dash says "no figure", which is true.
   final bool stale;
+
+  /// What he chose the strip to look like: what it shows, the shape of the
+  /// bars, and the four colours. Every one of them is drawn from here rather
+  /// than from the house palette, because these are his choices.
+  final Appearance appearance;
 
   /// Tapping the program line opens the window. He asked for one program in the
   /// rectangle and a way from it into the app, so the line is the way in.
@@ -103,6 +110,11 @@ class TrafficCard extends StatelessWidget {
     final int peak = ordered.fold<int>(0, (int m, TrafficBucket b) => b.total > m ? b.total : m);
     final double peakBps = peakBitsPerSecond(buckets, bucketSeconds: bucketSeconds);
 
+    final Color downColour = Color(hexToArgb(appearance.down));
+    final Color upColour = Color(hexToArgb(appearance.up));
+    final Color textColour = Color(hexToArgb(appearance.text));
+    final bool showChart = appearance.view == StripView.all;
+    final bool showProgram = appearance.view != StripView.figuresOnly;
     final Formatted down =
         stale ? const Formatted('—', '') : formatBitsPerSecond(snapshot.downBps);
     final Formatted up =
@@ -113,8 +125,13 @@ class TrafficCard extends StatelessWidget {
       child: DefaultTextStyle.merge(
         style: const TextStyle(fontFamily: 'GexoLatin', fontFamilyFallback: <String>['GexoArabic']),
         child: Container(
-        decoration: const BoxDecoration(
-          color: GexoColors.cardBackground,
+        decoration: BoxDecoration(
+          /* The card's surface keeps the opacity it has always had (95 percent,
+           * GexoColors.cardBackground's own alpha). Painting the chosen colour
+           * opaque changed the default card by two levels of brightness, which
+           * is the kind of change a setting must never make: choosing nothing
+           * has to look exactly like today. */
+          color: Color(hexToArgb(appearance.background)).withAlpha(0xF2),
           borderRadius: BorderRadius.all(Radius.circular(10)),
         ),
         padding: EdgeInsets.all(compact ? 8 : 12),
@@ -139,8 +156,8 @@ class TrafficCard extends StatelessWidget {
            * at all rather than drawn as a smear. */
           const double chartFloor = 24.0;
           final double rowsHeight = (compact ? 70.0 : 90.0) * textScale;
-          final bool roomForChart =
-              !bounded || constraints.maxHeight - rowsHeight >= chartFloor;
+          final bool roomForChart = showChart &&
+              (!bounded || constraints.maxHeight - rowsHeight >= chartFloor);
           return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: bounded ? MainAxisSize.max : MainAxisSize.min,
@@ -163,7 +180,7 @@ class TrafficCard extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerStart,
-                    child: _live(down, GexoColors.down, compact, downLabel,
+                    child: _live(down, downColour, compact, downLabel,
                         todayDownBytes, rtl),
                   ),
                 ),
@@ -172,7 +189,7 @@ class TrafficCard extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerStart,
-                    child: _live(up, GexoColors.up, compact, upLabel,
+                    child: _live(up, upColour, compact, upLabel,
                         todayUpBytes, rtl),
                   ),
                 ),
@@ -242,7 +259,12 @@ class TrafficCard extends StatelessWidget {
                   child: Opacity(
                     opacity: meterStopped ? 0.35 : 1.0,
                     child: CustomPaint(
-                      painter: TrafficColumnPainter(buckets: ordered, maxTotal: peak),
+                      painter: TrafficColumnPainter(
+                          buckets: ordered,
+                          maxTotal: peak,
+                          bars: appearance.bars,
+                          downColour: downColour,
+                          upColour: upColour),
                       size: Size.infinite,
                     ),
                   ),
@@ -253,28 +275,30 @@ class TrafficCard extends StatelessWidget {
                   child: Opacity(
                     opacity: meterStopped ? 0.35 : 1.0,
                     child: CustomPaint(
-                      painter: TrafficColumnPainter(buckets: ordered, maxTotal: peak),
+                      painter: TrafficColumnPainter(
+                          buckets: ordered,
+                          maxTotal: peak,
+                          bars: appearance.bars,
+                          downColour: downColour,
+                          upColour: upColour),
                       size: Size.infinite,
                     ),
                   ),
                 ),
             ],
-            /* Only when a program is named. With no name the line would be a
-             * dash where the subject should be and a zero where its rate
-             * should be, under a header that may say 42.5 Mbps: a figure that
-             * contradicts the one above it. */
-            if (snapshot.lastAppName.isNotEmpty)
-              SizedBox(height: compact ? 6 : 8),
             /* One line: the last program to use the connection and what it is
              * doing. Not a list, not a truncated list, not "and four more".
              * Nothing here is a control: the strip displays, it does not take
              * clicks, and the body of the window passes the mouse through.
              *
-             * Not drawn when counting is stopped and nothing is named: "0 bps —"
-             * is an unlabelled figure with a dash where its subject should be,
-             * which is a number with no meaning on the card he reads at a
-             * glance. */
-            if (snapshot.lastAppName.isNotEmpty)
+             * Drawn only when the chosen view has it AND there is a program to
+             * name. With no name the line would be a dash where the subject
+             * should be and a zero where its rate should be, under a header
+             * that may say 42.5 Mbps: a figure that contradicts the one above
+             * it. */
+            if (showProgram && snapshot.lastAppName.isNotEmpty)
+              SizedBox(height: compact ? 6 : 8),
+            if (showProgram && snapshot.lastAppName.isNotEmpty)
               Row(
                 children: <Widget>[
                   Flexible(
@@ -282,7 +306,7 @@ class TrafficCard extends StatelessWidget {
                       snapshot.lastAppName,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: GexoColors.primaryText,
+                        color: textColour,
                         fontSize: compact ? 11 : 13,
                       ),
                     ),
@@ -293,6 +317,10 @@ class TrafficCard extends StatelessWidget {
                       formatBitsPerSecond(snapshot.lastAppBps).toString(),
                       textDirection: TextDirection.ltr,
                       overflow: TextOverflow.ellipsis,
+                      /* The figure stays in the app's secondary colour rather
+                       * than a shade of his chosen text colour: choosing
+                       * nothing has to look exactly like today, and this line
+                       * is the one place the two palettes disagreed. */
                       style: TextStyle(
                         color: GexoColors.secondaryText,
                         fontSize: compact ? 11 : 13,

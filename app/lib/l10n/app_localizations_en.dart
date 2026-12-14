@@ -378,4 +378,69 @@ class AppLocalizationsEn extends AppLocalizations {
   String unattributedTraffic(String bytes) {
     return 'Traffic we could not name: $bytes';
   }
+
+  @override
+  String get appearanceSection => 'Appearance';
+
+  @override
+  String get stripShows => 'What the strip shows';
+
+  @override
+  String get stripShowsFigures => 'The figures';
+
+  @override
+  String get stripShowsFiguresProgram => 'The figures and the program';
+
+  @override
+  String get stripShowsAll => 'The figures, the program and the chart';
+
+  @override
+  String get stripBars => 'The bars';
+
+  @override
+  String get barsColumns => 'Columns';
+
+  @override
+  String get barsSlim => 'Thin columns';
+
+  @override
+  String get barsDots => 'Dots';
+
+  @override
+  String get stripColours => 'The colours';
+
+  @override
+  String get colourBackground => 'Background';
+
+  @override
+  String get colourText => 'Text';
+
+  @override
+  String get colourDown => 'Download';
+
+  @override
+  String get colourUp => 'Upload';
+
+  @override
+  String get appearanceSave => 'Save';
+
+  @override
+  String get appearanceSaved => 'Saved.';
+
+  @override
+  String appearanceRefused(String reason) {
+    return 'Not saved: $reason';
+  }
+
+  @override
+  String get appearanceHint => '#RRGGBB';
+
+  @override
+  String get groupStrip => 'The strip';
+
+  @override
+  String get groupWhere => 'Where it sits';
+
+  @override
+  String get groupClosing => 'Closing the window';
 }

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'chart/minute_buckets.dart';
 import 'core/network_core.dart';
 import 'l10n/app_localizations.dart';
+import 'theme/appearance.dart';
 import 'widgets/traffic_card.dart';
 
 /// The rectangle: the small always-on-top window that shows the live numbers.
@@ -80,6 +81,9 @@ class _WidgetCardState extends State<WidgetCard> {
   /// is the only window he usually has open, so it has to be able to say both.
   bool _meterStopped = false;
   bool _recordBehind = false;
+
+  /// What he chose the strip to look like, read from the core like the figures.
+  Appearance _appearance = Appearance.defaults;
   Timer? _poll;
 
   @override
@@ -106,6 +110,7 @@ class _WidgetCardState extends State<WidgetCard> {
         'settings.get',
         <String, Object?>{'key': 'locale'},
       );
+      final Map<String, dynamic> appearance = await widget.core.query('appearance.get');
       final List<TrafficBucket> buckets = await _readBuckets();
       final Map<String, dynamic> events = await widget.core.query(
         'limits.events',
@@ -137,6 +142,7 @@ class _WidgetCardState extends State<WidgetCard> {
       setState(() {
         _buckets = buckets;
         _locale = locale['value'] == 'ar' ? 'ar' : 'en';
+        _appearance = Appearance.fromJson(appearance);
         if (raw is String && raw.isNotEmpty) {
           final Map<String, dynamic> values =
               jsonDecode(raw) as Map<String, dynamic>;
@@ -268,11 +274,12 @@ class _WidgetCardState extends State<WidgetCard> {
                               upLabel: l10n?.liveUp ?? '',
                               todayLabel: l10n?.today ?? '',
                               stoppedLabel: l10n?.stripStopped ?? '',
-          chartBeforeStopLabel: l10n?.chartBeforeStop ?? '',
-          peakWindowLabel: l10n?.peakWindow ?? '',
-          behindLabel: l10n?.stripBehind ?? '',
-          meterStopped: _meterStopped,
-          recordBehind: _recordBehind,
+                              chartBeforeStopLabel: l10n?.chartBeforeStop ?? '',
+                              peakWindowLabel: l10n?.peakWindow ?? '',
+                              behindLabel: l10n?.stripBehind ?? '',
+                              meterStopped: _meterStopped,
+                              recordBehind: _recordBehind,
+                              appearance: _appearance,
           todayDownBytes: _todayDownBytes,
                               todayUpBytes: _todayUpBytes,
                               snapshot: _snapshot,

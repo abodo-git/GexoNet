@@ -384,4 +384,69 @@ class AppLocalizationsAr extends AppLocalizations {
   String unattributedTraffic(String bytes) {
     return 'حركة لم نعرف مصدرها: $bytes';
   }
+
+  @override
+  String get appearanceSection => 'المظهر';
+
+  @override
+  String get stripShows => 'ما يعرضه الشريط';
+
+  @override
+  String get stripShowsFigures => 'الأرقام';
+
+  @override
+  String get stripShowsFiguresProgram => 'الأرقام والبرنامج';
+
+  @override
+  String get stripShowsAll => 'الأرقام والبرنامج والرسم';
+
+  @override
+  String get stripBars => 'الأعمدة';
+
+  @override
+  String get barsColumns => 'أعمدة';
+
+  @override
+  String get barsSlim => 'أعمدة رفيعة';
+
+  @override
+  String get barsDots => 'نقاط';
+
+  @override
+  String get stripColours => 'الألوان';
+
+  @override
+  String get colourBackground => 'الخلفية';
+
+  @override
+  String get colourText => 'النص';
+
+  @override
+  String get colourDown => 'التنزيل';
+
+  @override
+  String get colourUp => 'الرفع';
+
+  @override
+  String get appearanceSave => 'حفظ';
+
+  @override
+  String get appearanceSaved => 'تم الحفظ.';
+
+  @override
+  String appearanceRefused(String reason) {
+    return 'لم يُحفظ: $reason';
+  }
+
+  @override
+  String get appearanceHint => '#RRGGBB';
+
+  @override
+  String get groupStrip => 'الشريط';
+
+  @override
+  String get groupWhere => 'أين يجلس';
+
+  @override
+  String get groupClosing => 'إغلاق النافذة';
 }
