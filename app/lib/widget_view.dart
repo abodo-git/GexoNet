@@ -75,6 +75,10 @@ class _WidgetCardState extends State<WidgetCard> {
   int _lastEventId = 0;
 
   /// Today's totals by direction, as last published.
+  /// Which of the three modes the strip is in, as the dashboard published it.
+  /// -1 until a dashboard says, which is drawn as the month mode: a strip that
+  /// cannot read the mode must not lose its chart because of it.
+  int _mode = -1;
   int _todayDownBytes = 0;
   int _todayUpBytes = 0;
   /// Windows ended the measurement session, or the record is behind. The strip
@@ -179,6 +183,7 @@ class _WidgetCardState extends State<WidgetCard> {
           _meterStopped = (values['etw_ended'] as num?)?.toInt() == 1;
           _recordBehind = ((values['unsaved_bytes'] as num?)?.toInt() ?? 0) > 0 ||
               ((values['lost_events'] as num?)?.toInt() ?? 0) > 0;
+          _mode = (values['mode'] as num?)?.toInt() ?? -1;
           _todayDownBytes = (values['today_down_bytes'] as num?)?.toInt() ?? 0;
           _todayUpBytes = (values['today_up_bytes'] as num?)?.toInt() ?? 0;
         }
@@ -272,7 +277,15 @@ class _WidgetCardState extends State<WidgetCard> {
                               bucketSeconds: cardSpec.bucket.inSeconds,
                               downLabel: l10n?.liveDown ?? '',
                               upLabel: l10n?.liveUp ?? '',
-                              todayLabel: l10n?.today ?? '',
+                              /* «سبب البطء» is the speed now and the program
+                               * using it, and its mode says it never shows
+                               * usage totals: the day's figures are dropped
+                               * here rather than in the card, which does not
+                               * know which mode it is drawing. */
+                              todayLabel: _mode == 0 ? '' : (l10n?.today ?? ''),
+                              chartAllowed: _mode != 0 && _mode != 1,
+                              // The peak of the last half hour is history too.
+                              peakVisible: _mode != 0,
                               stoppedLabel: l10n?.stripStopped ?? '',
                               chartBeforeStopLabel: l10n?.chartBeforeStop ?? '',
                               peakWindowLabel: l10n?.peakWindow ?? '',

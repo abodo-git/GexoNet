@@ -188,6 +188,11 @@ class AppState extends ChangeNotifier {
           // figure. top_name stays for the packaging check that reads it.
           'last_app_name': snapshot.lastAppName,
           'last_app_bps': snapshot.lastAppBps,
+          // Which of the three modes the strip is in. The strip is its own
+          // process and cannot read the settings database cheaply every
+          // second, so the mode travels with the figures it decides: «سبب
+          // البطء» has no chart and no day totals, «حساب الشهر» has the chart.
+          'mode': mode,
         }),
       });
     } catch (e) {

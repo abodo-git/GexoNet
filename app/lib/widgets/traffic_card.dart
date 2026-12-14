@@ -40,7 +40,19 @@ class TrafficCard extends StatelessWidget {
     this.peakWindowLabel = '',
     this.appearance = Appearance.defaults,
     this.nothingYetLabel = '',
+    this.chartAllowed = true,
+    this.peakVisible = true,
   });
+
+  /// False in the mode that shows only the speed now: the peak of the last
+  /// half hour is history, and that mode says it never shows history.
+  final bool peakVisible;
+
+  /// False in the modes that have no chart. The mode decides the strip, so a
+  /// stored appearance that asks for a chart cannot put one in a mode that
+  /// does not describe it. Unknown mode leaves this true: an older dashboard
+  /// that publishes no mode must not silently lose the chart.
+  final bool chartAllowed;
 
   final List<TrafficBucket> buckets;
   final LiveSnapshot snapshot;
@@ -117,7 +129,7 @@ class TrafficCard extends StatelessWidget {
     final Color downColour = Color(hexToArgb(appearance.down));
     final Color upColour = Color(hexToArgb(appearance.up));
     final Color textColour = Color(hexToArgb(appearance.text));
-    final bool showChart = appearance.view == StripView.all;
+    final bool showChart = appearance.view == StripView.all && chartAllowed;
     final bool showProgram = appearance.view != StripView.figuresOnly;
     final Formatted down =
         stale ? const Formatted('—', '') : formatBitsPerSecond(snapshot.downBps);
@@ -210,7 +222,7 @@ class TrafficCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: <Widget>[
-                        if (peakBps > 0)
+                        if (peakVisible && peakBps > 0)
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,

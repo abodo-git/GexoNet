@@ -7,6 +7,7 @@ import 'package:gexonet/chart/minute_buckets.dart';
 import 'package:gexonet/core/network_core.dart';
 import 'package:gexonet/format/units.dart';
 import 'package:gexonet/widgets/traffic_card.dart';
+import 'package:gexonet/widgets/traffic_columns.dart';
 import 'package:gexonet/app_state.dart';
 import 'package:gexonet/widget_view.dart';
 
@@ -229,6 +230,65 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('توقّف القياس'), findsNothing);
     expect(find.text('لسه ما اتسجلش'), findsNothing);
+  });
+
+  testWidgets('«سبب البطء» draws no chart and no day totals, whatever the appearance says',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    core.settings['appearance'] = jsonEncode(<String, dynamic>{'view': 2});
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 42500000,
+      'up_bps': 3100000,
+      'top_app_bps': 18400000,
+      'events': 1200,
+      'bytes': 3000000000,
+      'today_down_bytes': 1234567890,
+      'today_up_bytes': 98765432,
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      'top_name': 'chrome.exe',
+      'last_app_name': 'chrome.exe',
+      'last_app_bps': 500000,
+      'mode': 0,
+    });
+    await pumpWidgetCard(tester, core);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // The stored appearance asks for a chart, and the mode has none: the mode
+    // wins, because a chart in this mode would describe a question it does not
+    // answer.
+    expect(
+        find.byWidgetPredicate((Widget w) =>
+            w is CustomPaint && w.painter is TrafficColumnPainter),
+        findsNothing,
+        reason: 'a chart in the slow-now mode');
+    // And its mode says it never shows usage totals or history: no day total,
+    // no peak of the last half hour.
+    expect(find.textContaining('1.2'), findsNothing);
+    expect(find.textContaining('Peak'), findsNothing);
+  });
+
+  testWidgets('«حساب الشهر» draws the chart the appearance asks for',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    core.settings['appearance'] = jsonEncode(<String, dynamic>{'view': 2});
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 42500000,
+      'up_bps': 3100000,
+      'top_app_bps': 18400000,
+      'events': 1200,
+      'bytes': 3000000000,
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      'top_name': 'chrome.exe',
+      'last_app_name': 'chrome.exe',
+      'last_app_bps': 500000,
+      'mode': 2,
+    });
+    await pumpWidgetCard(tester, core);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+        find.byWidgetPredicate((Widget w) =>
+            w is CustomPaint && w.painter is TrafficColumnPainter),
+        findsWidgets);
   });
 
   testWidgets('with nothing published it draws zeroes and does not crash',

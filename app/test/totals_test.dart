@@ -97,4 +97,17 @@ void main() {
     expect(state.snapshot.adapterBytes, fromSeries + 3000);
     expect(state.snapshot.adapterUnattributedBytes, 3000);
   });
+
+  test('the mode travels with the figures it decides', () async {
+    final FakeCore core = FakeCore();
+    final AppState state = AppState(core);
+    state.mode = 1;
+    await state.publishLive();
+    final Map<String, dynamic> published =
+        jsonDecode(core.settings['live'] as String) as Map<String, dynamic>;
+    // The strip is a separate process and cannot read the settings database on
+    // every tick, so a mode the figures do not carry is a mode the strip never
+    // sees: the chart would be drawn in a mode that has none.
+    expect(published['mode'], 1);
+  });
 }
