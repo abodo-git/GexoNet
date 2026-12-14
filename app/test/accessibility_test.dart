@@ -290,6 +290,56 @@ void main() {
     expect(failures, isEmpty);
   });
 
+  testWidgets('the settings pane holds all the way down at every text size',
+      (WidgetTester tester) async {
+    /* The matrix above builds each screen's first frame. The settings pane is a
+     * scrolling list, so a row below the fold is never built there - and the
+     * rows §8 warned about are exactly those: a long body beside a switch at 225
+     * percent. This walks the whole pane, a screenful at a time, and reports the
+     * page that does not fit. */
+    final List<String> failures = <String>[];
+    int checked = 0;
+    for (final String locale in <String>['en', 'ar']) {
+      for (final double scale in kScales) {
+        final AppState state = await pumpShell(
+          tester,
+          locale: locale,
+          scale: scale,
+          width: windowFloorFor(scale).width,
+          core: populatedCore(),
+        );
+        await tester.tap(find.byIcon(Icons.crop_square).first);
+        await tester.pumpAndSettle();
+
+        final Finder scroller = find.byType(Scrollable).first;
+        final ScrollableState scroll =
+            tester.state<ScrollableState>(find.byType(Scrollable).first);
+        double last = -1;
+        for (int page = 0; page < 20; page++) {
+          checked++;
+          for (final String error in drainErrors(tester)) {
+            failures.add('$locale ${scale}x settings page $page: $error');
+          }
+          if (scroll.position.pixels >= scroll.position.maxScrollExtent) break;
+          if (scroll.position.pixels == last) break;
+          last = scroll.position.pixels;
+          await tester.drag(scroller, const Offset(0, -300));
+          await tester.pumpAndSettle();
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+        state.dispose();
+      }
+    }
+    // ignore: avoid_print
+    print('settings walk: $checked pages, ${failures.length} with a layout error');
+    for (final String failure in failures) {
+      // ignore: avoid_print
+      print('  $failure');
+    }
+    expect(failures, isEmpty);
+  });
+
   testWidgets('the size the window opens at holds at every text size',
       (WidgetTester tester) async {
     /* The dashboard opens at 1280x720 and does not remember a size (the runner
