@@ -370,11 +370,12 @@ class Runtime {
       std::snprintf(buf, sizeof(buf),
                     "%s{\"id\":%lld,\"scope\":%d,\"app_id\":%lld,\"period\":%d,"
                     "\"bytes\":%lld,\"warn_percent\":%d,\"on_reach\":%d,"
-                    "\"anchor_day\":%d,\"enabled\":%s}",
+                    "\"anchor_day\":%d,\"enabled\":%s,\"app_name\":\"%s\"}",
                     i ? "," : "", static_cast<long long>(rows[i].id), rows[i].scope,
                     static_cast<long long>(rows[i].app_id), rows[i].period,
                     static_cast<long long>(rows[i].bytes), rows[i].warn_percent,
-                    rows[i].on_reach, rows[i].anchor_day, rows[i].enabled ? "true" : "false");
+                    rows[i].on_reach, rows[i].anchor_day, rows[i].enabled ? "true" : "false",
+                    JsonEscape(rows[i].app_name).c_str());
       out += buf;
     }
     out += "]}";

@@ -76,7 +76,9 @@ class LimitsScreen extends StatelessWidget {
                       // place a person can still tell which limit is which when
                       // a notice says "that program" about an old event.
                       limit.scope == 1
-                          ? _programName(state, limit.appId) ?? l10n.limitScopeProgram
+                          ? (limit.appName.isNotEmpty
+                              ? limit.appName
+                              : l10n.limitScopeProgram)
                           : (limit.period == 0 ? l10n.daily : l10n.monthly),
                       // The size is a Latin run inside an Arabic sentence:
                       // unisolated it reorders and the row reads "GB 40".
@@ -114,16 +116,6 @@ class LimitsScreen extends StatelessWidget {
               )),
       ],
     );
-  }
-
-  /// The name a program limit belongs to, from the programs the dashboard has
-  /// seen. Null when the program has not been seen today, and the row then says
-  /// what kind of limit it is rather than inventing a name.
-  String? _programName(AppState state, int appId) {
-    for (final AppUsage app in state.apps) {
-      if (app.appId == appId && !app.isUnattributed) return app.name;
-    }
-    return null;
   }
 
   Future<void> _addDialog(BuildContext context) async {

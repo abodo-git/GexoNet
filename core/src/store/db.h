@@ -48,6 +48,11 @@ struct LimitRecord {
   int on_reach = 1; /* 0 none, 1 alert, 2 block */
   int anchor_day = 1;
   bool enabled = true;
+  /* The program a scope-1 limit is about, read with the row. It is a property of
+   * the limit, not of the day's traffic, so it travels with the limit rather
+   * than being looked up from a list that changes as programs come and go.
+   * Empty for a limit on the whole line. */
+  std::string app_name;
 };
 
 struct LimitEventRow {

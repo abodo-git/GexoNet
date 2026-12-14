@@ -37,6 +37,7 @@ class LimitView {
     required this.onReach,
     required this.anchorDay,
     required this.enabled,
+    this.appName = '',
   });
 
   final int id;
@@ -47,6 +48,12 @@ class LimitView {
   final int warnPercent;
   final int onReach; // 0 none, 1 alert, 2 block
   final int anchorDay;
+
+  /// The program a scope-1 limit is about, read with the limit. Empty for a
+  /// limit on the whole line. It travels with the limit rather than being looked
+  /// up from today's list of programs, so a quiet program's limit still names
+  /// it.
+  final String appName;
   final bool enabled;
 
   factory LimitView.fromJson(Map<String, dynamic> json) => LimitView(
@@ -58,6 +65,7 @@ class LimitView {
         warnPercent: (json['warn_percent'] as num?)?.toInt() ?? 80,
         onReach: (json['on_reach'] as num?)?.toInt() ?? 1,
         anchorDay: (json['anchor_day'] as num?)?.toInt() ?? 1,
+        appName: (json['app_name'] as String?) ?? '',
         enabled: json['enabled'] as bool? ?? true,
       );
 }

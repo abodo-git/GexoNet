@@ -688,8 +688,10 @@ bool Database::listLimits(std::vector<LimitRecord>* out, std::string* error) con
   }
   sqlite3_stmt* st = nullptr;
   if (sqlite3_prepare_v2(db_,
-                         "SELECT id, scope, app_id, period, bytes, warn_percent, on_reach,"
-                         " anchor_day, enabled FROM limits ORDER BY id",
+                         "SELECT l.id, l.scope, l.app_id, l.period, l.bytes,"
+                         " l.warn_percent, l.on_reach, l.anchor_day, l.enabled,"
+                         " COALESCE(a.display_name, '') FROM limits l"
+                         " LEFT JOIN apps a ON a.id = l.app_id ORDER BY l.id",
                          -1, &st, nullptr) != SQLITE_OK) {
     if (error) *error = SqlError(db_, "preparing the limit list");
     return false;
@@ -705,6 +707,8 @@ bool Database::listLimits(std::vector<LimitRecord>* out, std::string* error) con
     r.on_reach = sqlite3_column_int(st, 6);
     r.anchor_day = sqlite3_column_int(st, 7);
     r.enabled = sqlite3_column_int(st, 8) != 0;
+    const unsigned char* app_name = sqlite3_column_text(st, 9);
+    r.app_name = app_name ? reinterpret_cast<const char*>(app_name) : "";
     out->push_back(r);
   }
   sqlite3_finalize(st);

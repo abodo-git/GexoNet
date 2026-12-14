@@ -63,6 +63,56 @@ TEST(store_limit_round_trip) {
   CHECK_EQ(db.rowCount("limits"), static_cast<int64_t>(0));
 }
 
+/* A program limit carries the name of the program it is about.
+ *
+ * The name is a property of the limit, not of the day's traffic: reading it from
+ * a list of programs that have transferred something today would leave a quiet
+ * program's limit with no name, and the row would say "a particular program" -
+ * a bug that reads like a policy. */
+TEST(store_a_program_limit_carries_its_programs_name) {
+  Database db;
+  std::string error;
+  CHECK(db.open(TempDb("limit-app-name"), &error));
+  CHECK(db.migrate(&error));
+
+  AppRecord app;
+  app.exe_path = "C:\\Program Files\\Chrome\\chrome.exe";
+  app.display_name = "Google Chrome";
+  app.first_seen = 1;
+  CHECK(db.upsertApp(&app, &error));
+
+  LimitRecord limit;
+  limit.scope = 1;
+  limit.app_id = app.id;
+  limit.period = 1;
+  limit.bytes = 5000000000LL;
+  limit.on_reach = 2;
+  CHECK(db.upsertLimit(&limit, &error));
+
+  std::vector<LimitRecord> limits;
+  CHECK(db.listLimits(&limits, &error));
+  CHECK_EQ(limits.size(), static_cast<size_t>(1));
+  if (!limits.empty()) {
+    CHECK_EQ(limits[0].app_name, std::string("Google Chrome"));
+  }
+
+  /* A limit on the whole line is about no program and carries no name. */
+  LimitRecord total;
+  total.scope = 0;
+  total.period = 0;
+  total.bytes = 1000;
+  CHECK(db.upsertLimit(&total, &error));
+  CHECK(db.listLimits(&limits, &error));
+  bool saw_total = false;
+  for (const LimitRecord& row : limits) {
+    if (row.scope == 0) {
+      saw_total = true;
+      CHECK_EQ(row.app_name, std::string(""));
+    }
+  }
+  CHECK(saw_total);
+}
+
 TEST(store_rule_is_unique_per_app_and_direction) {
   Database db;
   std::string error;
