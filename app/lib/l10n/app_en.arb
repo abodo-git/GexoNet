@@ -239,5 +239,38 @@
   "appearanceHint": "#RRGGBB",
   "groupStrip": "The strip",
   "groupWhere": "Where it sits",
-  "groupClosing": "Closing the window"
+  "groupClosing": "Closing the window",
+  "firstRunQuestion": "What matters to you about your internet?",
+  "firstRunIntro": "GexoNet measures what each program on this PC uses, and keeps the history here. It sends nothing anywhere.",
+  "modeSlowName": "Why it's slow",
+  "modeSlowLine": "If the internet feels slow or keeps cutting out and you want the reason.",
+  "modeSlowLeaves": "It does not show how much you used or your history.",
+  "modeLeftName": "What's left",
+  "modeLeftLine": "If your package is capped and you want to know how much is left.",
+  "modeLeftLeaves": "It does not show your speed now.",
+  "modeMonthName": "The month's account",
+  "modeMonthLine": "If you pay the bill and want to know what used it and how much.",
+  "modeMonthLeaves": "It only counts this computer. Other devices on the same line are not counted.",
+  "firstRunWhere": "Live usage is the small window on your desktop with the current figures. Drag it anywhere to move it, drag an edge to resize it.",
+  "firstRunClosing": "Closing this window hides it and keeps measuring. Quit, in the rail, stops everything.",
+  "firstRunStart": "Start",
+  "firstRunChangeLater": "You can change this later on the Live usage screen.",
+  "firstRunPackageTitle": "How many gigabytes are in your package, and what day does it renew?",
+  "firstRunPackageBody": "We take what this computer used off the package and tell you what is left whenever you open the app. This is the package your provider sells you, not a limit you set for yourself.",
+  "packageGb": "Package, GB",
+  "packageRenewsOn": "Renews on day",
+  "packageRenewsHint": "A day of the month. Leave it at 1 if your package starts with the month.",
+  "firstRunSkip": "Skip for now",
+  "firstRunSkipNote": "If you skip, What's left stays empty until you enter the package in Limits.",
+  "appearanceRefusedContrast": "Those two are too close to tell apart: {ratio} to 1, and {need} is the least this needs. Nothing was changed.",
+  "@appearanceRefusedContrast": {
+    "placeholders": {
+      "ratio": {
+        "type": "String"
+      },
+      "need": {
+        "type": "String"
+      }
+    }
+  }
 }

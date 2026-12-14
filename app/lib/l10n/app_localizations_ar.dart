@@ -449,4 +449,86 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get groupClosing => 'إغلاق النافذة';
+
+  @override
+  String get firstRunQuestion => 'ما الذي يهمك في الإنترنت؟';
+
+  @override
+  String get firstRunIntro =>
+      'يقيس GexoNet ما يستهلكه كل برنامج على هذا الجهاز، ويحفظ السجل هنا. لا يرسل شيئًا إلى أي مكان.';
+
+  @override
+  String get modeSlowName => 'سبب البطء';
+
+  @override
+  String get modeSlowLine =>
+      'إذا كان النت بطيئًا أو ينقطع، وتريد أن تعرف السبب.';
+
+  @override
+  String get modeSlowLeaves => 'لا يعرض استهلاكك ولا سجلك.';
+
+  @override
+  String get modeLeftName => 'الباقي';
+
+  @override
+  String get modeLeftLine =>
+      'إذا كانت باقتك محدودة، وتريد أن تعرف ما بقي منها.';
+
+  @override
+  String get modeLeftLeaves => 'لا يعرض سرعة النت الآن.';
+
+  @override
+  String get modeMonthName => 'حساب الشهر';
+
+  @override
+  String get modeMonthLine =>
+      'إذا كنت أنت من يدفع الفاتورة، وتريد أن تعرف من استهلكها وكم.';
+
+  @override
+  String get modeMonthLeaves =>
+      'يحسب هذا الجهاز وحده. الأجهزة الأخرى على الخط نفسه غير محسوبة.';
+
+  @override
+  String get firstRunWhere =>
+      '«الاستهلاك المباشر» نافذة صغيرة على سطح المكتب فيها الأرقام الآن. اسحبها من أي مكان لتغيير مكانها، ومن حافتها لتغيير حجمها.';
+
+  @override
+  String get firstRunClosing =>
+      'إغلاق هذه النافذة يخفيها ويترك القياس يعمل. «إنهاء» في الشريط الجانبي يوقف كل شيء.';
+
+  @override
+  String get firstRunStart => 'ابدأ';
+
+  @override
+  String get firstRunChangeLater =>
+      'يمكن تغيير هذا لاحقًا من «الاستهلاك المباشر».';
+
+  @override
+  String get firstRunPackageTitle => 'كم غيغابايت في باقتك، وفي أي يوم تتجدد؟';
+
+  @override
+  String get firstRunPackageBody =>
+      'نطرح ما استهلكه هذا الجهاز من الباقة، ونقول لك الباقي كلما فتحت البرنامج. الباقة التي تدفعها لشركتك، وليست حدًّا تضعه لنفسك.';
+
+  @override
+  String get packageGb => 'الباقة، غيغابايت';
+
+  @override
+  String get packageRenewsOn => 'تتجدد يوم';
+
+  @override
+  String get packageRenewsHint =>
+      'يوم من الشهر. اتركه 1 إن كانت باقتك تبدأ مع الشهر.';
+
+  @override
+  String get firstRunSkip => 'تخطّي الآن';
+
+  @override
+  String get firstRunSkipNote =>
+      'إن تخطّيت، يبقى «الباقي» فارغًا حتى تدخل الباقة من «الحدود».';
+
+  @override
+  String appearanceRefusedContrast(String ratio, String need) {
+    return 'اللونان متقاربان أكثر من اللازم: $ratio إلى 1، وأقل ما يحتاجه هذا $need. لم يتغيّر شيء.';
+  }
 }

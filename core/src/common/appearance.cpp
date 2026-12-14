@@ -24,12 +24,13 @@ double Luminance(const Rgb& c) {
   return 0.2126 * Channel(c.r) + 0.7152 * Channel(c.g) + 0.0722 * Channel(c.b);
 }
 
-std::string Sentence(const char* first, const char* second, double ratio, double floor) {
-  char buf[256];
-  std::snprintf(buf, sizeof(buf),
-                "%s and %s are too close to tell apart: %.1f to 1, and %.1f is the least "
-                "this needs. Nothing was changed.",
-                first, second, ratio, floor);
+/* A refusal is a code, never prose: the window is Arabic half the time, and the
+ * rule is that the core's English never reaches a screen. The code carries what
+ * the sentence needs - which pair, the ratio measured and the floor - and the
+ * window writes the words in the language it is in. */
+std::string ContrastCode(const char* field, double ratio, double floor) {
+  char buf[96];
+  std::snprintf(buf, sizeof(buf), "contrast:%s_on_background:%.1f:%.1f", field, ratio, floor);
   return std::string(buf);
 }
 
@@ -60,27 +61,27 @@ double ContrastRatio(const Rgb& a, const Rgb& b) {
 
 std::string CheckAppearance(const Appearance& appearance) {
   const int view = static_cast<int>(appearance.view);
-  if (view < 0 || view > 2) return "the view has to be one of the three the strip offers";
+  if (view < 0 || view > 2) return "view:range";
   const int bars = static_cast<int>(appearance.bars);
-  if (bars < 0 || bars > 2) return "the bars have to be one of the three shapes offered";
+  if (bars < 0 || bars > 2) return "bars:range";
 
   Rgb background;
   Rgb text;
   Rgb down;
   Rgb up;
-  if (!ParseHexColour(appearance.background, &background)) return "the background colour is not a colour";
-  if (!ParseHexColour(appearance.text, &text)) return "the text colour is not a colour";
-  if (!ParseHexColour(appearance.down, &down)) return "the download colour is not a colour";
-  if (!ParseHexColour(appearance.up, &up)) return "the upload colour is not a colour";
+  if (!ParseHexColour(appearance.background, &background)) return "colour:background";
+  if (!ParseHexColour(appearance.text, &text)) return "colour:text";
+  if (!ParseHexColour(appearance.down, &down)) return "colour:down";
+  if (!ParseHexColour(appearance.up, &up)) return "colour:up";
 
   /* Text on the strip's own ground, at the standard's floor for body text. */
   const double text_ratio = ContrastRatio(text, background);
-  if (text_ratio < 4.5) return Sentence("the text colour", "the background", text_ratio, 4.5);
+  if (text_ratio < 4.5) return ContrastCode("text", text_ratio, 4.5);
   /* The two directions are drawn, not read, so the graphical floor applies. */
   const double down_ratio = ContrastRatio(down, background);
-  if (down_ratio < 3.0) return Sentence("the download colour", "the background", down_ratio, 3.0);
+  if (down_ratio < 3.0) return ContrastCode("down", down_ratio, 3.0);
   const double up_ratio = ContrastRatio(up, background);
-  if (up_ratio < 3.0) return Sentence("the upload colour", "the background", up_ratio, 3.0);
+  if (up_ratio < 3.0) return ContrastCode("up", up_ratio, 3.0);
   /* The two directions are not held to a luminance floor against each other.
    * Contrast ratio measures brightness alone, so it would reject the palette the
    * product already ships: its teal and its amber are 1.1 to 1 by luminance and

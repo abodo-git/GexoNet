@@ -820,6 +820,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Closing the window'**
   String get groupClosing;
+
+  /// No description provided for @firstRunQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'What matters to you about your internet?'**
+  String get firstRunQuestion;
+
+  /// No description provided for @firstRunIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'GexoNet measures what each program on this PC uses, and keeps the history here. It sends nothing anywhere.'**
+  String get firstRunIntro;
+
+  /// No description provided for @modeSlowName.
+  ///
+  /// In en, this message translates to:
+  /// **'Why it\'s slow'**
+  String get modeSlowName;
+
+  /// No description provided for @modeSlowLine.
+  ///
+  /// In en, this message translates to:
+  /// **'If the internet feels slow or keeps cutting out and you want the reason.'**
+  String get modeSlowLine;
+
+  /// No description provided for @modeSlowLeaves.
+  ///
+  /// In en, this message translates to:
+  /// **'It does not show how much you used or your history.'**
+  String get modeSlowLeaves;
+
+  /// No description provided for @modeLeftName.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s left'**
+  String get modeLeftName;
+
+  /// No description provided for @modeLeftLine.
+  ///
+  /// In en, this message translates to:
+  /// **'If your package is capped and you want to know how much is left.'**
+  String get modeLeftLine;
+
+  /// No description provided for @modeLeftLeaves.
+  ///
+  /// In en, this message translates to:
+  /// **'It does not show your speed now.'**
+  String get modeLeftLeaves;
+
+  /// No description provided for @modeMonthName.
+  ///
+  /// In en, this message translates to:
+  /// **'The month\'s account'**
+  String get modeMonthName;
+
+  /// No description provided for @modeMonthLine.
+  ///
+  /// In en, this message translates to:
+  /// **'If you pay the bill and want to know what used it and how much.'**
+  String get modeMonthLine;
+
+  /// No description provided for @modeMonthLeaves.
+  ///
+  /// In en, this message translates to:
+  /// **'It only counts this computer. Other devices on the same line are not counted.'**
+  String get modeMonthLeaves;
+
+  /// No description provided for @firstRunWhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Live usage is the small window on your desktop with the current figures. Drag it anywhere to move it, drag an edge to resize it.'**
+  String get firstRunWhere;
+
+  /// No description provided for @firstRunClosing.
+  ///
+  /// In en, this message translates to:
+  /// **'Closing this window hides it and keeps measuring. Quit, in the rail, stops everything.'**
+  String get firstRunClosing;
+
+  /// No description provided for @firstRunStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get firstRunStart;
+
+  /// No description provided for @firstRunChangeLater.
+  ///
+  /// In en, this message translates to:
+  /// **'You can change this later on the Live usage screen.'**
+  String get firstRunChangeLater;
+
+  /// No description provided for @firstRunPackageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How many gigabytes are in your package, and what day does it renew?'**
+  String get firstRunPackageTitle;
+
+  /// No description provided for @firstRunPackageBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We take what this computer used off the package and tell you what is left whenever you open the app. This is the package your provider sells you, not a limit you set for yourself.'**
+  String get firstRunPackageBody;
+
+  /// No description provided for @packageGb.
+  ///
+  /// In en, this message translates to:
+  /// **'Package, GB'**
+  String get packageGb;
+
+  /// No description provided for @packageRenewsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Renews on day'**
+  String get packageRenewsOn;
+
+  /// No description provided for @packageRenewsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A day of the month. Leave it at 1 if your package starts with the month.'**
+  String get packageRenewsHint;
+
+  /// No description provided for @firstRunSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip for now'**
+  String get firstRunSkip;
+
+  /// No description provided for @firstRunSkipNote.
+  ///
+  /// In en, this message translates to:
+  /// **'If you skip, What\'s left stays empty until you enter the package in Limits.'**
+  String get firstRunSkipNote;
+
+  /// No description provided for @appearanceRefusedContrast.
+  ///
+  /// In en, this message translates to:
+  /// **'Those two are too close to tell apart: {ratio} to 1, and {need} is the least this needs. Nothing was changed.'**
+  String appearanceRefusedContrast(String ratio, String need);
 }
 
 class _AppLocalizationsDelegate
