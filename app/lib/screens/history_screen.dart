@@ -67,7 +67,11 @@ class HistoryScreen extends StatelessWidget {
                 latinDigits(DateFormat.MMMEd(locale).format(
                     DateTime.fromMillisecondsSinceEpoch(
                         state.yesterdayStartSecond * 1000))),
-                formatBytes(state.yesterdayBytes).toString()),
+                /* Isolated, so the figure and its unit stay one left-to-right
+                 * run inside an Arabic sentence. Unisolated they were reordered
+                 * and the line read "GB 1.08": the unit in front of the number
+                 * it belongs to, on the one line that says how much was used. */
+                '\u2066${formatBytes(state.yesterdayBytes)}\u2069'),
             style: const TextStyle(color: GexoColors.primaryText, fontSize: 18)),
         const SizedBox(height: 16),
         Text(l10n.last24Hours,

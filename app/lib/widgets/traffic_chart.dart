@@ -84,6 +84,9 @@ class TrafficChart extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
                     Text('${peakValue.value} ${peakValue.unit}',
+                        /* The axis maximum is a Latin figure and its unit, and
+                         * in an Arabic window it was drawn as "MB 250". */
+                        textDirection: TextDirection.ltr,
                         style: const TextStyle(
                             color: GexoColors.secondaryText, fontSize: 10)),
                     const Text('0',
