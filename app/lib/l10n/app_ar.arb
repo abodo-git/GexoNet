@@ -180,5 +180,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "stripNothingYet": "لا شيء بعد"
 }

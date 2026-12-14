@@ -994,6 +994,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No traffic yet. Programs appear here after the first internet use, and counting has been on since {time}.'**
   String programsNoneYet(String time);
+
+  /// No description provided for @stripNothingYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing yet'**
+  String get stripNothingYet;
 }
 
 class _AppLocalizationsDelegate

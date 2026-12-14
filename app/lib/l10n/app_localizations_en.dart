@@ -549,4 +549,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String programsNoneYet(String time) {
     return 'No traffic yet. Programs appear here after the first internet use, and counting has been on since $time.';
   }
+
+  @override
+  String get stripNothingYet => 'Nothing yet';
 }

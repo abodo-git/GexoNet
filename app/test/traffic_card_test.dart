@@ -3,8 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/chart/minute_buckets.dart';
 import 'package:gexonet/core/network_core.dart';
 import 'package:gexonet/widgets/traffic_card.dart';
+import 'package:gexonet/widgets/traffic_columns.dart';
 
 void main() {
+  stripNothingYetTests();
   programLineNeedsASubjectTests();
   const LiveSnapshot snapshot = LiveSnapshot(
     downBps: 1850000,
@@ -98,6 +100,54 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.text('0'), findsWidgets);
+  });
+}
+
+/// Nothing measured is not a chart of zeros: the space carries words.
+void stripNothingYetTests() {
+  testWidgets('a strip with nothing measured draws words, not a row of zero columns',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 520,
+          height: 150,
+          child: TrafficCard(
+            buckets: <TrafficBucket>[
+              for (int i = 0; i < 24; ++i)
+                TrafficBucket(startSecond: i * 5, down: 0, up: 0),
+            ],
+            snapshot: const LiveSnapshot(
+              downBps: 0,
+              upBps: 0,
+              topAppId: 0,
+              topAppBps: 0,
+              events: 0,
+              bytes: 0,
+              lostEvents: 0,
+              decodeFailures: 0,
+              lateEvents: 0,
+              lateBytes: 0,
+            ),
+            rtl: false,
+            compact: false,
+            downLabel: 'Down',
+            upLabel: 'Up',
+            totalLabel: 'Today',
+            peakLabel: 'Peak',
+            todayLabel: 'Today',
+            nothingYetLabel: 'Nothing yet',
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nothing yet'), findsOneWidget);
+    // And no chart painter under it: a chart of nothing is a picture of a
+    // measurement that did not happen.
+    final Iterable<CustomPaint> paints = tester.widgetList<CustomPaint>(find.byType(CustomPaint));
+    expect(paints.where((CustomPaint c) => c.painter is TrafficColumnPainter), isEmpty);
   });
 }
 

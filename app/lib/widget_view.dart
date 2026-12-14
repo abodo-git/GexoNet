@@ -280,6 +280,7 @@ class _WidgetCardState extends State<WidgetCard> {
                               meterStopped: _meterStopped,
                               recordBehind: _recordBehind,
                               appearance: _appearance,
+                              nothingYetLabel: l10n?.stripNothingYet ?? '',
           todayDownBytes: _todayDownBytes,
                               todayUpBytes: _todayUpBytes,
                               snapshot: _snapshot,

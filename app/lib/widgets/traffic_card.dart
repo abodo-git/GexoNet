@@ -39,6 +39,7 @@ class TrafficCard extends StatelessWidget {
     this.chartBeforeStopLabel = '',
     this.peakWindowLabel = '',
     this.appearance = Appearance.defaults,
+    this.nothingYetLabel = '',
   });
 
   final List<TrafficBucket> buckets;
@@ -74,6 +75,9 @@ class TrafficCard extends StatelessWidget {
   /// bars, and the four colours. Every one of them is drawn from here rather
   /// than from the house palette, because these are his choices.
   final Appearance appearance;
+
+  /// The words in the space a chart would take when nothing has been measured.
+  final String nothingYetLabel;
 
   /// Tapping the program line opens the window. He asked for one program in the
   /// rectangle and a way from it into the app, so the line is the way in.
@@ -156,6 +160,10 @@ class TrafficCard extends StatelessWidget {
            * at all rather than drawn as a smear. */
           const double chartFloor = 24.0;
           final double rowsHeight = (compact ? 70.0 : 90.0) * textScale;
+          final bool measuredNothing = buckets.every((TrafficBucket b) => b.total == 0) &&
+              snapshot.lastAppName.isEmpty &&
+              snapshot.downBps == 0 &&
+              snapshot.upBps == 0;
           final bool roomForChart = showChart &&
               (!bounded || constraints.maxHeight - rowsHeight >= chartFloor);
           return Column(
@@ -236,7 +244,20 @@ class TrafficCard extends StatelessWidget {
                 ),
               ],
             ),
-            if (roomForChart) ...<Widget>[
+            /* A flat row of zero columns is a picture of a chart, not of a
+             * measurement: with nothing recorded the space carries words
+             * instead, so the strip never draws a figure nobody can read. */
+            if (roomForChart && measuredNothing) ...<Widget>[
+              Expanded(
+                child: Center(
+                  child: Text(nothingYetLabel,
+                      style: TextStyle(
+                        color: GexoColors.secondaryText,
+                        fontSize: compact ? 10 : 12,
+                      )),
+                ),
+              ),
+            ] else if (roomForChart) ...<Widget>[
               SizedBox(height: compact ? 6 : 10),
               if (meterStopped && chartBeforeStopLabel.isNotEmpty)
                 Padding(

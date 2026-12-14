@@ -553,4 +553,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String programsNoneYet(String time) {
     return 'لم يمرّ استهلاك بعد. تظهر البرامج هنا بعد أول استخدام للإنترنت، والقياس يعمل منذ $time.';
   }
+
+  @override
+  String get stripNothingYet => 'لا شيء بعد';
 }
