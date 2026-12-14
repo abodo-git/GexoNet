@@ -145,6 +145,7 @@ class _FirstRunBodyState extends State<FirstRunBody> {
         controller: _gb,
         keyboardType: TextInputType.number,
         textDirection: TextDirection.ltr,
+        textAlign: TextAlign.end,
         decoration: InputDecoration(labelText: l10n.packageGb, isDense: true),
       ),
       const SizedBox(height: 12),
@@ -152,6 +153,9 @@ class _FirstRunBodyState extends State<FirstRunBody> {
         controller: _day,
         keyboardType: TextInputType.number,
         textDirection: TextDirection.ltr,
+        /* The hint says "leave it at 1", so the field opens holding 1 and the
+         * figure sits at the edge nearest its label instead of the far one. */
+        textAlign: TextAlign.end,
         decoration: InputDecoration(
           labelText: l10n.packageRenewsOn,
           helperText: l10n.packageRenewsHint,
@@ -215,8 +219,17 @@ class _ModeCard extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                Icon(selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                    size: 18, color: selected ? GexoColors.down : GexoColors.secondaryText),
+                /* A radio, not a checkbox and not a checkbox-shaped icon: one
+                 * of these three can be chosen, and the settings screen's mode
+                 * row uses the same control. The first screen anyone sees must
+                 * not teach a shape the next screen contradicts. */
+                Radio<bool>(
+                  value: true,
+                  groupValue: selected,
+                  onChanged: (_) => onTap(),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 const SizedBox(width: 8),
                 Text(name,
                     style: const TextStyle(
