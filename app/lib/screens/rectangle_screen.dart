@@ -248,7 +248,19 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
     final StripView shownView = !chartMode && a.view == StripView.all
         ? StripView.figuresAndProgram
         : a.view;
-    return Column(
+    /* One column, capped. At 1280 the rows used to stretch the full width, so
+     * «الخلفية» sat at the right edge and its value at the extreme left with
+     * only a divider pairing them; a label and its value 1100 pixels apart are
+     * two facts, not one. The cap keeps the label, the swatch and the value
+     * within one glance. */
+    /* The Align is load-bearing: the list gives its children a tight width, so
+     * a bare ConstrainedBox is clamped back to full width and the cap does
+     * nothing. Loosening the constraint is what lets the column keep 460. */
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 460),
+      child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(l10n.appearanceSection,
@@ -371,7 +383,9 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
             child: Text(_refusalSentence(l10n),
                 style: const TextStyle(color: Color(0xFFFFB4A9), fontSize: 12)),
           ),
-      ],
+        ],
+      ),
+      ),
     );
   }
 }
