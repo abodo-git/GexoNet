@@ -82,7 +82,14 @@ class LimitsScreen extends StatelessWidget {
                        * program always has a name (the exe's own when it has no
                        * version strings). So every row written from version 4
                        * on carries a name, and only a row written before that
-                       * column existed reads as «برنامج بعينه». */
+                       * column existed reads as «برنامج بعينه».
+                       *
+                       * The one way the phrase could come back after version 4
+                       * is a limit pointing at an app row that no longer
+                       * exists. It cannot: nothing in the store deletes from
+                       * apps - not a cleanup, not an uninstall, not a rollup
+                       * rebuild - and deleting a limit deletes the limit, not
+                       * the program's row. So the join always finds its row. */
                       limit.scope == 1
                           ? (limit.appName.isNotEmpty
                               ? limit.appName
