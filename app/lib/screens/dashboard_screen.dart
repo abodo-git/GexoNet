@@ -5,6 +5,7 @@ import '../core/models.dart';
 import '../l10n/app_localizations.dart';
 import '../format/units.dart';
 import '../widgets/traffic_columns.dart';
+import 'first_run_body.dart';
 import '../theme/gexo_colors.dart';
 
 /// Per-program consumption today, the month's total, and the live figures the
@@ -20,6 +21,18 @@ class DashboardScreen extends StatelessWidget {
     final int peak = state.apps.isEmpty
         ? 0
         : state.apps.map((AppUsage a) => a.bytes).reduce((int a, int b) => a > b ? a : b);
+
+    /* The first run replaces the dashboard's body rather than sitting over it
+     * in a dialog: a dialog over a screen of zeros still leaves the zeros
+     * behind it, and the rail has to be visible from the first second so the
+     * person learns where things live.
+     *
+     * Only when the meter can run: a window without the rights is not a new
+     * person, it is a window that cannot measure, and the first question a
+     * person asks then is why. That notice wins. */
+    if (!state.welcomed && state.elevated && state.started) {
+      return FirstRunBody(state: state);
+    }
 
     return ListView(
       padding: const EdgeInsets.all(16),

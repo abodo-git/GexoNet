@@ -49,19 +49,18 @@ TEST(text_too_close_to_the_background_is_refused_by_number) {
   appearance.text = "#2A2C30"; /* a shade off the default background */
   const std::string refusal = gx::CheckAppearance(appearance);
   CHECK(!refusal.empty());
-  /* The sentence names both colours and the ratio it measured. */
-  CHECK(refusal.find("text colour") != std::string::npos);
-  CHECK(refusal.find("background") != std::string::npos);
-  CHECK(refusal.find(" to 1") != std::string::npos);
-  CHECK(refusal.find("4.5") != std::string::npos);
+  /* A code, not a sentence: the window writes the words in its own language.
+   * It names the pair, the ratio measured and the floor. */
+  CHECK(refusal.rfind("contrast:text_on_background:", 0) == 0);
+  CHECK(refusal.find(":4.5") != std::string::npos);
 }
 
 TEST(a_download_colour_that_disappears_into_the_ground_is_refused) {
   gx::Appearance appearance;
   appearance.down = "#20242A";
   const std::string refusal = gx::CheckAppearance(appearance);
-  CHECK(refusal.find("download colour") != std::string::npos);
-  CHECK(refusal.find("3.0") != std::string::npos);
+  CHECK(refusal.rfind("contrast:down_on_background:", 0) == 0);
+  CHECK(refusal.find(":3.0") != std::string::npos);
 }
 
 TEST(the_two_directions_are_not_held_to_a_brightness_floor_against_each_other) {
@@ -76,7 +75,7 @@ TEST(the_two_directions_are_not_held_to_a_brightness_floor_against_each_other) {
 TEST(a_colour_that_is_not_a_colour_is_refused) {
   gx::Appearance appearance;
   appearance.up = "teal";
-  CHECK_EQ(gx::CheckAppearance(appearance), std::string("the upload colour is not a colour"));
+  CHECK_EQ(gx::CheckAppearance(appearance), std::string("colour:up"));
 }
 
 TEST(a_view_or_a_bar_shape_outside_the_offered_ones_is_refused) {

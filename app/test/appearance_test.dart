@@ -53,27 +53,27 @@ void main() {
     expect(state.appearance.bars, BarStyle.dots);
   });
 
-  test('a refused pair is the core sentence, and the window keeps the old one', () async {
+  test('a refused pair is the core code, and the window keeps the old one', () async {
     final FakeCore core = FakeCore()
-      ..appearanceRefusal = 'the two figures would be 1.4:1 apart, which is unreadable';
+      ..appearanceRefusal = 'contrast:down_on_background:2.1:3.0';
     final AppState state = AppState(core);
     await state.loadStatus();
     await state.refresh();
 
     final String? refusal = await state.saveAppearance(
         const Appearance(down: '#101010', up: '#111111'));
-    expect(refusal, 'the two figures would be 1.4:1 apart, which is unreadable');
+    expect(refusal, 'contrast:down_on_background:2.1:3.0');
     // Nothing applied: the window must not show a colour the strip will not draw.
     expect(state.appearance.down, Appearance.defaults.down);
   });
 
-  testWidgets('the section says the core refused, in the core words',
+  testWidgets('the section writes the refusal in its own language',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(900, 1400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final FakeCore core = FakeCore()
-      ..appearanceRefusal = 'the two figures would be 1.4:1 apart, which is unreadable';
+      ..appearanceRefusal = 'contrast:down_on_background:2.1:3.0';
     final AppState state = AppState(core);
     await state.loadStatus();
     await state.refresh();
@@ -87,7 +87,11 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('the two figures would be 1.4:1 apart'), findsOneWidget);
+    // The code becomes the sentence, in the window's own words: the core's
+    // English never reaches a screen.
+    expect(find.textContaining('2.1 to 1'), findsOneWidget);
+    expect(find.textContaining('3.0 is the least this needs'), findsOneWidget);
+    expect(find.textContaining('contrast:'), findsNothing);
     expect(find.textContaining('Saved'), findsNothing);
   });
 

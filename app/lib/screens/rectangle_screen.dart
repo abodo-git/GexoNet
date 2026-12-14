@@ -168,6 +168,20 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
     );
   }
 
+  /// The core refuses with a code, never with a sentence: it does not know what
+  /// language the window is in. "contrast:down_on_background:2.1:3.0" becomes
+  /// the sentence a person reads, in Arabic or in English.
+  String _refusalSentence(AppLocalizations l10n) {
+    final List<String> parts = _refusal.split(':');
+    if (parts.length == 4 && parts[0] == 'contrast') {
+      return l10n.appearanceRefusedContrast(parts[2], parts[3]);
+    }
+    /* Anything else is a code this build does not know how to word. The code is
+     * shown rather than swallowed: a refusal nobody can read is worse than a
+     * refusal that looks unfinished. */
+    return l10n.appearanceRefused(_refusal);
+  }
+
   Future<void> _save() async {
     final String? refusal = await widget.state.saveAppearance(_current());
     if (!mounted) return;
@@ -278,6 +292,15 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
           ),
         const SizedBox(height: 12),
         FilledButton(onPressed: _save, child: Text(l10n.appearanceSave)),
+        /* The published page promised the first-run explanation would be
+         * reopenable. There is no About screen and this needs none. */
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: () => widget.state.reopenFirstRun(),
+            child: Text(l10n.firstRunReopen),
+          ),
+        ),
         if (_saved && _refusal.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -287,7 +310,7 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
         if (_refusal.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(l10n.appearanceRefused(_refusal),
+            child: Text(_refusalSentence(l10n),
                 style: const TextStyle(color: Color(0xFFFFB4A9), fontSize: 12)),
           ),
       ],

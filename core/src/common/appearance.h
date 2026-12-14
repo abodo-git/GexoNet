@@ -46,9 +46,13 @@ struct Appearance {
   std::string up = "#D98324";
 };
 
-/* Empty when the appearance is allowed, or one sentence naming what was refused
- * and the number behind it. Nothing is clamped: a colour that is quietly changed
- * is a colour he believes he chose. */
+/* Empty when the appearance is allowed, or a code naming what was refused and
+ * the number behind it:
+ *   contrast:<field>_on_background:<ratio>:<floor>   e.g. contrast:down_on_background:2.1:3.0
+ *   view:range, bars:range, colour:<field>
+ * A code rather than a sentence, because the window is Arabic half the time and
+ * the core's English must never reach a screen. Nothing is clamped: a colour
+ * that is quietly changed is a colour he believes he chose. */
 std::string CheckAppearance(const Appearance& appearance);
 
 }  // namespace gx

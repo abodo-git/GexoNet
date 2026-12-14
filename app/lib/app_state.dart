@@ -472,6 +472,7 @@ class AppState extends ChangeNotifier {
       rules = ((ruleJson['rules'] as List<dynamic>?) ?? <dynamic>[])
           .map((dynamic e) => RuleView.fromJson(e as Map<String, dynamic>))
           .toList(growable: false);
+      await _readFirstRun();
       final Map<String, dynamic> asked =
           await core.query('settings.get', <String, Object?>{'key': 'requested_screen'});
       final Object? wanted = asked['value'];
@@ -489,6 +490,7 @@ class AppState extends ChangeNotifier {
        * alarm about the one thing he relies on. */
       errorKey = 'historyFailed';
     }
+    await adoptExistingHistory();
     notifyListeners();
   }
 
@@ -502,6 +504,67 @@ class AppState extends ChangeNotifier {
 
   /// Today's totals, each direction on its own. Summing them is what the strip
   /// used to show; two directions cannot be read out of one number.
+  /// Whether he has been through the first run, and which of the three modes
+  /// he chose. Absent means the body is shown; an install that already has
+  /// history counts as answered (see [adoptExistingHistory]).
+  bool welcomed = false;
+  int mode = -1;
+
+  /// The mode a person picks in the first run, as the strip is drawn: «سبب
+  /// البطء» and «الباقي» are the figures and the program; «حساب الشهر» adds the
+  /// chart, which is what the month's account is for.
+  static StripView viewForMode(int mode) =>
+      mode == 2 ? StripView.all : StripView.figuresAndProgram;
+
+  /// Read the two settings the first run writes.
+  Future<void> _readFirstRun() async {
+    final Map<String, dynamic> welcomedReply =
+        await core.query('settings.get', <String, Object?>{'key': 'welcomed'});
+    welcomed = (welcomedReply['value'] as String?) == '1';
+    final Map<String, dynamic> modeReply =
+        await core.query('settings.get', <String, Object?>{'key': 'mode'});
+    final int? stored = int.tryParse((modeReply['value'] as String?) ?? '');
+    mode = (stored != null && stored >= 0 && stored <= 2) ? stored : -1;
+  }
+
+  /// An install that has history was in use before the first run existed: it is
+  /// not a new person, and asking again would be asking a question it already
+  /// answered with months of data. It starts in «حساب الشهر», the mode that
+  /// shows what the old build showed.
+  Future<void> adoptExistingHistory() async {
+    if (welcomed) return;
+    /* A day before today is the honest test: a new install has been running for
+     * minutes and already has today's bytes, so today's figures prove nothing.
+     * Yesterday's prove the app was in use before this build asked the
+     * question. */
+    final bool hasHistory = yesterdayBytes > 0;
+    if (!hasHistory) return;
+    await core.request('settings.update', <String, Object?>{'key': 'mode', 'value': '2'});
+    await core.request('settings.update', <String, Object?>{'key': 'welcomed', 'value': '1'});
+    welcomed = true;
+    mode = 2;
+    notifyListeners();
+  }
+
+  /// «كيف يعمل» on the settings screen: the body comes back, with the mode he
+  /// chose still selected, so nothing is lost by looking again.
+  Future<void> reopenFirstRun() async {
+    await core.request('settings.update', <String, Object?>{'key': 'welcomed', 'value': '0'});
+    welcomed = false;
+    notifyListeners();
+  }
+
+  /// «ابدأ»: the mode is written, the strip is drawn the way that mode asks, and
+  /// the body never comes back on its own.
+  Future<void> completeFirstRun(int chosen) async {
+    await core.request('settings.update', <String, Object?>{'key': 'mode', 'value': '$chosen'});
+    await core.request('settings.update', <String, Object?>{'key': 'welcomed', 'value': '1'});
+    mode = chosen;
+    welcomed = true;
+    await saveAppearance(appearance.copyWith(view: viewForMode(chosen)));
+    notifyListeners();
+  }
+
   /// What the strip shows, how its bars are drawn, and its colours. Read from
   /// the core on every refresh so the window and the strip cannot disagree.
   Appearance appearance = Appearance.defaults;

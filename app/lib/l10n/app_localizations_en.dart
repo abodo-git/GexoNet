@@ -443,4 +443,91 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get groupClosing => 'Closing the window';
+
+  @override
+  String get firstRunQuestion => 'What matters to you about your internet?';
+
+  @override
+  String get firstRunIntro =>
+      'GexoNet measures what each program on this PC uses, and keeps the history here. It sends nothing anywhere.';
+
+  @override
+  String get modeSlowName => 'Why it\'s slow';
+
+  @override
+  String get modeSlowLine =>
+      'If the internet feels slow or keeps cutting out and you want the reason.';
+
+  @override
+  String get modeSlowLeaves =>
+      'It does not show how much you used or your history.';
+
+  @override
+  String get modeLeftName => 'What\'s left';
+
+  @override
+  String get modeLeftLine =>
+      'If your package is capped and you want to know how much is left.';
+
+  @override
+  String get modeLeftLeaves => 'It does not show your speed now.';
+
+  @override
+  String get modeMonthName => 'The month\'s account';
+
+  @override
+  String get modeMonthLine =>
+      'If you pay the bill and want to know what used it and how much.';
+
+  @override
+  String get modeMonthLeaves =>
+      'It only counts this computer. Other devices on the same line are not counted.';
+
+  @override
+  String get firstRunWhere =>
+      'Live usage is the small window on your desktop with the current figures. Drag it anywhere to move it, drag an edge to resize it.';
+
+  @override
+  String get firstRunClosing =>
+      'Closing this window hides it and keeps measuring. Quit, in the rail, stops everything.';
+
+  @override
+  String get firstRunStart => 'Start';
+
+  @override
+  String get firstRunChangeLater =>
+      'You can change this later on the Live usage screen.';
+
+  @override
+  String get firstRunPackageTitle =>
+      'How many gigabytes are in your package, and what day does it renew?';
+
+  @override
+  String get firstRunPackageBody =>
+      'We take what this computer used off the package and tell you what is left whenever you open the app. This is the package your provider sells you, not a limit you set for yourself.';
+
+  @override
+  String get packageGb => 'Package, GB';
+
+  @override
+  String get packageRenewsOn => 'Renews on day';
+
+  @override
+  String get packageRenewsHint =>
+      'A day of the month. Leave it at 1 if your package starts with the month.';
+
+  @override
+  String get firstRunSkip => 'Skip for now';
+
+  @override
+  String get firstRunSkipNote =>
+      'If you skip, What\'s left stays empty until you enter the package in Limits.';
+
+  @override
+  String appearanceRefusedContrast(String ratio, String need) {
+    return 'Those two are too close to tell apart: $ratio to 1, and $need is the least this needs. Nothing was changed.';
+  }
+
+  @override
+  String get firstRunReopen => 'How it works';
 }
