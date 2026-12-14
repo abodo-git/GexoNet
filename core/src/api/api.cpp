@@ -340,15 +340,20 @@ class Runtime {
     }
     std::string out = "{\"events\":[";
     for (size_t i = 0; i < rows.size(); ++i) {
-      char buf[320];
+      /* Room for a program name: a path or a long executable name must not be
+      * what truncates the record. */
+      char buf[600];
       std::snprintf(buf, sizeof(buf),
                     "%s{\"id\":%lld,\"limit_id\":%lld,\"period_start\":%lld,"
-                    "\"bytes_used\":%llu,\"kind\":\"%s\",\"fired_at\":%lld}",
+                    "\"bytes_used\":%llu,\"kind\":\"%s\",\"fired_at\":%lld,"
+                    "\"app_id\":%lld,\"app_name\":\"%s\"}",
                     i ? "," : "", static_cast<long long>(rows[i].id),
                     static_cast<long long>(rows[i].limit_id),
                     static_cast<long long>(rows[i].period_start),
                     static_cast<unsigned long long>(rows[i].bytes_used), rows[i].kind.c_str(),
-                    static_cast<long long>(rows[i].fired_at));
+                    static_cast<long long>(rows[i].fired_at),
+                    static_cast<long long>(rows[i].app_id),
+                    JsonEscape(rows[i].app_name).c_str());
       out += buf;
     }
     out += "]}";
@@ -963,10 +968,22 @@ class Runtime {
       if (verdict == gx::LimitVerdict::Ok) continue;
 
       const char* kind = verdict == gx::LimitVerdict::Warn ? "warn" : "reached";
+      /* The program this event is about, written down as it is now: an event is
+       * a fact about the past, and a name resolved at read time would rename
+       * itself if the file at that path were later replaced. Empty for a limit
+       * on the whole line, which is about no program. */
+      const int64_t event_app_id =
+          rule.scope == gx::LimitScope::App ? static_cast<int64_t>(rule.app_id) : 0;
+      std::string event_app_name;
+      if (event_app_id != 0) {
+        const auto found = app_names_.find(static_cast<uint32_t>(event_app_id));
+        if (found != app_names_.end()) event_app_name = found->second;
+      }
       {
         std::lock_guard<std::mutex> lock(db_mutex_);
         if (!db_.isOpen()) return;
-        db_.insertLimitEvent(rule.id, period_start, used, kind, now, &error);
+        db_.insertLimitEvent(rule.id, period_start, used, kind, now, event_app_id,
+                             event_app_name, &error);
       }
       if (verdict != gx::LimitVerdict::Reached || rule.on_reach != gx::LimitAction::Block) continue;
 
@@ -990,7 +1007,7 @@ class Runtime {
       std::lock_guard<std::mutex> lock(db_mutex_);
       if (!db_.isOpen()) return;
       db_.insertLimitEvent(rule.id, period_start, used, applied ? "blocked" : "block_failed",
-                           now, &error);
+                           now, event_app_id, event_app_name, &error);
     }
   }
 

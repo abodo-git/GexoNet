@@ -193,12 +193,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get limitWarn => 'You are close to a budget you set.';
 
   @override
-  String get limitBlocked =>
-      'Windows Firewall is blocking that program because its budget was reached.';
+  String limitBlocked(String program) {
+    return 'Windows is blocking $program now, after it reached the limit you set.';
+  }
 
   @override
-  String get limitBlockFailed =>
-      'The budget was reached, but Windows did not accept the block. Blocking needs administrator rights.';
+  String limitBlockFailed(String program) {
+    return 'The limit was reached, but Windows did not accept blocking $program. Blocking needs administrator rights.';
+  }
 
   @override
   String get history => 'History';
@@ -627,4 +629,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String limitWarnOnly(Object percent) {
     return 'Warns at $percent percent';
   }
+
+  @override
+  String get limitThatProgram => 'that program';
 }

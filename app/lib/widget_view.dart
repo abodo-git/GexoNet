@@ -85,6 +85,10 @@ class _WidgetCardState extends State<WidgetCard> {
   /// decided once, in the dashboard, which publishes modeWhenUnset.
   int _mode = -1;
 
+  /// The program the newest limit event was about, as the core wrote it down at
+  /// the time. Empty for a limit on the whole line, which is about no program.
+  String _alertProgram = '';
+
   /// What «الباقي» and «حساب الشهر» draw, as the dashboard published it. -1 for
   /// the remaining figure means no monthly limit is set, which is a different
   /// fact from nothing being left, so it is drawn as a dash and a sentence and
@@ -152,6 +156,7 @@ class _WidgetCardState extends State<WidgetCard> {
         final bool recent = firedAt > 0 && nowSecond - firedAt <= 120;
         if (unseen && recent) {
           _alertKind = (newest['kind'] as String?) ?? '';
+          _alertProgram = (newest['app_name'] as String?) ?? '';
           _alertUntil = DateTime.now().add(const Duration(seconds: 30));
           _notify(_alertKind);
         }
@@ -383,13 +388,7 @@ class _WidgetCardState extends State<WidgetCard> {
     );
     // The notification is read away from the window, so it speaks the same
     // language the window does.
-    final String sentence = switch (kind) {
-      'warn' => l10n.limitWarn,
-      'reached' => l10n.limitReached,
-      'blocked' => l10n.limitBlocked,
-      'block_failed' => l10n.limitBlockFailed,
-      _ => '',
-    };
+    final String sentence = _limitSentence(l10n, kind);
     if (sentence.isEmpty) return;
     try {
       await widget.core.request('app.notify', <String, Object?>{
@@ -403,11 +402,23 @@ class _WidgetCardState extends State<WidgetCard> {
 
   String _alertSentence(AppLocalizations? l10n) {
     if (l10n == null) return '';
-    return switch (_alertKind) {
+    return _limitSentence(l10n, _alertKind);
+  }
+
+  /// One place where a limit event becomes a sentence. The two sentences that
+  /// name a program take the name the event recorded; a total limit has none,
+  /// and neither of those two kinds can come from one.
+  String _limitSentence(AppLocalizations l10n, String kind) {
+    /* An event written before the record carried a program name has none, and
+     * «Windows is blocking ""» is not a sentence. The fallback says "that
+     * program", which is what the app said before it knew the name. */
+    final String program =
+        _alertProgram.isEmpty ? l10n.limitThatProgram : _alertProgram;
+    return switch (kind) {
       'warn' => l10n.limitWarn,
       'reached' => l10n.limitReached,
-      'blocked' => l10n.limitBlocked,
-      'block_failed' => l10n.limitBlockFailed,
+      'blocked' => l10n.limitBlocked(program),
+      'block_failed' => l10n.limitBlockFailed(program),
       _ => '',
     };
   }

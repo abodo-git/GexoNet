@@ -54,8 +54,8 @@
   "waitingForTraffic": "القياس يعمل. لم يُسجَّل أي استهلاك بعد، لذلك ستبقى هذه الأرقام صفرًا حتى يستخدم شيء الشبكة.",
   "lastHalfHour": "آخر 30 دقيقة",
   "limitWarn": "أنت قريب من حدٍّ حددته.",
-  "limitBlocked": "جدار حماية Windows يحجب ذلك البرنامج لأن حده قد بلغ.",
-  "limitBlockFailed": "تم بلوغ الحد، لكن Windows لم يقبل الحجب. الحجب يحتاج صلاحيات المدير.",
+  "limitBlocked": "Windows يحجب «{program}» الآن، بعد أن بلغ الحد الذي حددته.",
+  "limitBlockFailed": "تم بلوغ الحد، لكن Windows لم يقبل حجب «{program}». الحجب يحتاج صلاحيات المدير.",
   "history": "السجل",
   "last24Hours": "آخر 24 ساعة",
   "last7Days": "آخر 7 أيام",
@@ -202,5 +202,6 @@
   "limitScopeProgram": "برنامج بعينه",
   "limitChooseProgram": "اختر برنامجًا",
   "limitNoPrograms": "لم يُسجَّل أي برنامج بعد، فلا برنامج تختاره الآن.",
-  "limitWarnOnly": "ينبّه عند {percent} بالمئة"
+  "limitWarnOnly": "ينبّه عند {percent} بالمئة",
+  "limitThatProgram": "ذلك البرنامج"
 }

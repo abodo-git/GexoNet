@@ -211,6 +211,7 @@ class DashboardScreen extends StatelessWidget {
         if (state.elevated && state.lastLimitEvent != null) ...<Widget>[
           _LimitNotice(
             kind: state.lastLimitEvent!['kind'] as String? ?? '',
+            program: state.lastLimitEvent!['app_name'] as String? ?? '',
             // When it happened, because "a budget has been reached" with no
             // time is true for a day and tells him nothing about now.
             firedAt: (state.lastLimitEvent!['fired_at'] as num?)?.toInt() ?? 0,
@@ -385,9 +386,13 @@ class _AppRow extends StatelessWidget {
 
 /// The one sentence a budget owes the user when it does something.
 class _LimitNotice extends StatelessWidget {
-  const _LimitNotice({required this.kind, this.firedAt = 0});
+  const _LimitNotice({required this.kind, this.program = '', this.firedAt = 0});
 
   final String kind;
+
+  /// The program the event recorded when it happened. Empty for an event from
+  /// before the record carried a name, and for a limit on the whole line.
+  final String program;
   final int firedAt;
 
   /// How long ago, in the coarsest unit that still says something: the
@@ -407,11 +412,12 @@ class _LimitNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final String named = program.isEmpty ? l10n.limitThatProgram : program;
     final String? sentence = switch (kind) {
       'warn' => l10n.limitWarn,
       'reached' => l10n.limitReached,
-      'blocked' => '${l10n.limitReached} ${l10n.limitBlocked}',
-      'block_failed' => '${l10n.limitReached} ${l10n.limitBlockFailed}',
+      'blocked' => '${l10n.limitReached} ${l10n.limitBlocked(named)}',
+      'block_failed' => '${l10n.limitReached} ${l10n.limitBlockFailed(named)}',
       _ => null,
     };
     if (sentence == null) return const SizedBox.shrink();

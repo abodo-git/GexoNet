@@ -1,3 +1,5 @@
+#include <sqlite3.h>
+
 #include "store/db.h"
 #include "test_util.h"
 
@@ -150,8 +152,10 @@ TEST(store_limit_events_are_kept_newest_first) {
   limit.bytes = 1000;
   CHECK(db.upsertLimit(&limit, &error));
 
-  CHECK(db.insertLimitEvent(limit.id, 100, 800, "warn", 1000, &error));
-  CHECK(db.insertLimitEvent(limit.id, 100, 1000, "reached", 1100, &error));
+  /* A limit on one program, and a name written with the event: the record says
+   * which program it was about at the time, not which program owns that id now. */
+  CHECK(db.insertLimitEvent(limit.id, 100, 800, "warn", 1000, 7, "chrome.exe", &error));
+  CHECK(db.insertLimitEvent(limit.id, 100, 1000, "reached", 1100, 0, "", &error));
 
   std::vector<LimitEventRow> events;
   CHECK(db.recentLimitEvents(10, &events, &error));
@@ -161,6 +165,58 @@ TEST(store_limit_events_are_kept_newest_first) {
   CHECK_EQ(events[0].bytes_used, static_cast<uint64_t>(1000));
   CHECK_EQ(events[0].limit_id, limit.id);
   CHECK_EQ(events[1].kind, std::string("warn"));
+  CHECK_EQ(events[0].app_id, static_cast<int64_t>(0));
+  CHECK_EQ(events[0].app_name, std::string(""));
+  CHECK_EQ(events[1].app_id, static_cast<int64_t>(7));
+  CHECK_EQ(events[1].app_name, std::string("chrome.exe"));
+}
+
+/* The migration, against a database created by the OLD code.
+ *
+ * A migration test on a fresh file proves the schema, not the migration: it
+ * never walks the path a person's existing database walks. This one builds a
+ * version-3 file with rows already in it, opens it with the current code, and
+ * checks that every row is still there, that the new columns exist with their
+ * defaults, and that the events still read. */
+TEST(store_migrates_a_version_three_file_and_keeps_its_limit_events) {
+  const std::string path = TempDb("migrate-v3-limit-events");
+  {
+    /* The old shape, written by hand: this is what a file from the previous
+     * build looks like on disk. */
+    sqlite3* old_db = nullptr;
+    CHECK_EQ(sqlite3_open(path.c_str(), &old_db), SQLITE_OK);
+    const char* old_schema =
+        "CREATE TABLE schema_info(version INTEGER NOT NULL);"
+        "INSERT INTO schema_info(version) VALUES(3);"
+        "CREATE TABLE limit_events(id INTEGER PRIMARY KEY, limit_id INTEGER NOT NULL,"
+        " period_start INTEGER NOT NULL, bytes_used INTEGER NOT NULL, kind TEXT NOT NULL,"
+        " fired_at INTEGER NOT NULL);"
+        "INSERT INTO limit_events(limit_id, period_start, bytes_used, kind, fired_at)"
+        " VALUES(1, 100, 800, 'warn', 1000);"
+        "INSERT INTO limit_events(limit_id, period_start, bytes_used, kind, fired_at)"
+        " VALUES(1, 100, 1000, 'reached', 1100);";
+    char* message = nullptr;
+    CHECK_EQ(sqlite3_exec(old_db, old_schema, nullptr, nullptr, &message), SQLITE_OK);
+    sqlite3_close(old_db);
+  }
+
+  Database db;
+  std::string error;
+  CHECK(db.open(path, &error));
+  CHECK(db.migrate(&error));
+
+  std::vector<LimitEventRow> events;
+  CHECK(db.recentLimitEvents(10, &events, &error));
+  CHECK_EQ(events.size(), static_cast<size_t>(2));
+  CHECK_EQ(events[0].kind, std::string("reached"));
+  CHECK_EQ(events[0].bytes_used, static_cast<uint64_t>(1000));
+  CHECK_EQ(events[1].kind, std::string("warn"));
+  /* Every event written before per-program limits existed is about no program,
+   * and the defaults say exactly that rather than a name nobody wrote. */
+  CHECK_EQ(events[0].app_id, static_cast<int64_t>(0));
+  CHECK_EQ(events[0].app_name, std::string(""));
+  CHECK_EQ(events[1].app_id, static_cast<int64_t>(0));
+  CHECK_EQ(events[1].app_name, std::string(""));
 }
 
 /* A minute belongs to exactly one local day, and the boundary minute belongs to

@@ -64,7 +64,9 @@ const char* kSchema[] = {
     "  period_start INTEGER NOT NULL,"
     "  bytes_used INTEGER NOT NULL,"
     "  kind TEXT NOT NULL,"
-    "  fired_at INTEGER NOT NULL)",
+    "  fired_at INTEGER NOT NULL,"
+    "  app_id INTEGER NOT NULL DEFAULT 0,"
+    "  app_name TEXT NOT NULL DEFAULT '')",
     "CREATE TABLE IF NOT EXISTS rules("
     "  id INTEGER PRIMARY KEY,"
     "  app_id INTEGER NOT NULL,"
@@ -148,6 +150,23 @@ bool Database::tableExists(const char* name) const {
   return found;
 }
 
+bool Database::hasColumn(const char* table, const char* column) const {
+  if (!db_) return false;
+  std::string sql = std::string("PRAGMA table_info(") + table + ")";
+  sqlite3_stmt* st = nullptr;
+  if (sqlite3_prepare_v2(db_, sql.c_str(), -1, &st, nullptr) != SQLITE_OK) return false;
+  bool found = false;
+  while (sqlite3_step(st) == SQLITE_ROW) {
+    const unsigned char* name = sqlite3_column_text(st, 1);
+    if (name && std::string(reinterpret_cast<const char*>(name)) == column) {
+      found = true;
+      break;
+    }
+  }
+  sqlite3_finalize(st);
+  return found;
+}
+
 bool Database::checkpoint(std::string* error) {
   if (!db_) {
     if (error) *error = "database is not open";
@@ -225,6 +244,25 @@ bool Database::migrate(std::string* error) {
       if (error) {
         *error = "the stored minutes do not reconcile with the duplicated rows";
       }
+      return false;
+    }
+  }
+  /* Version 4: a limit event records which program it was about. The columns
+   * are added with defaults, so every existing row survives untouched and reads
+   * as "no program" - which is true of every event written before per-program
+   * limits existed. Nothing is rewritten and no row is re-inserted. */
+  if (current < 4) {
+    /* A fresh file is created by kSchema above with both columns already in
+     * place, so each one is added only when it is missing. Without this the
+     * migration fails on its own new database with "duplicate column name". */
+    if (!hasColumn("limit_events", "app_id") &&
+        !exec("ALTER TABLE limit_events ADD COLUMN app_id INTEGER NOT NULL DEFAULT 0", error)) {
+      exec("ROLLBACK", nullptr);
+      return false;
+    }
+    if (!hasColumn("limit_events", "app_name") &&
+        !exec("ALTER TABLE limit_events ADD COLUMN app_name TEXT NOT NULL DEFAULT ''", error)) {
+      exec("ROLLBACK", nullptr);
       return false;
     }
   }
@@ -579,7 +617,8 @@ bool Database::deleteLimit(int64_t id, std::string* error) {
 }
 
 bool Database::insertLimitEvent(int64_t limit_id, int64_t period_start, uint64_t bytes_used,
-                                const std::string& kind, int64_t fired_at, std::string* error) {
+                                const std::string& kind, int64_t fired_at, int64_t app_id,
+                                const std::string& app_name, std::string* error) {
   if (!db_) {
     if (error) *error = "database is not open";
     return false;
@@ -587,7 +626,7 @@ bool Database::insertLimitEvent(int64_t limit_id, int64_t period_start, uint64_t
   sqlite3_stmt* st = nullptr;
   if (sqlite3_prepare_v2(db_,
                          "INSERT INTO limit_events(limit_id, period_start, bytes_used, kind,"
-                         " fired_at) VALUES(?,?,?,?,?)",
+                         " fired_at, app_id, app_name) VALUES(?,?,?,?,?,?,?)",
                          -1, &st, nullptr) != SQLITE_OK) {
     if (error) *error = SqlError(db_, "preparing the limit event");
     return false;
@@ -597,6 +636,8 @@ bool Database::insertLimitEvent(int64_t limit_id, int64_t period_start, uint64_t
   BindInt64(st, 3, static_cast<int64_t>(bytes_used));
   BindText(st, 4, kind);
   BindInt64(st, 5, fired_at);
+  BindInt64(st, 6, app_id);
+  BindText(st, 7, app_name);
   const bool ok = sqlite3_step(st) == SQLITE_DONE;
   if (!ok && error) *error = SqlError(db_, "writing the limit event");
   sqlite3_finalize(st);
@@ -613,8 +654,8 @@ bool Database::recentLimitEvents(int limit, std::vector<LimitEventRow>* out,
   }
   sqlite3_stmt* st = nullptr;
   if (sqlite3_prepare_v2(db_,
-                         "SELECT id, limit_id, period_start, bytes_used, kind, fired_at"
-                         " FROM limit_events ORDER BY id DESC LIMIT ?",
+                         "SELECT id, limit_id, period_start, bytes_used, kind, fired_at,"
+                         " app_id, app_name FROM limit_events ORDER BY id DESC LIMIT ?",
                          -1, &st, nullptr) != SQLITE_OK) {
     if (error) *error = SqlError(db_, "preparing the limit events");
     return false;
@@ -629,6 +670,9 @@ bool Database::recentLimitEvents(int limit, std::vector<LimitEventRow>* out,
     const unsigned char* kind = sqlite3_column_text(st, 4);
     r.kind = kind ? reinterpret_cast<const char*>(kind) : "";
     r.fired_at = sqlite3_column_int64(st, 5);
+    r.app_id = sqlite3_column_int64(st, 6);
+    const unsigned char* name = sqlite3_column_text(st, 7);
+    r.app_name = name ? reinterpret_cast<const char*>(name) : "";
     out->push_back(r);
   }
   sqlite3_finalize(st);

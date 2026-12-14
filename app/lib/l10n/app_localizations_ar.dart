@@ -193,12 +193,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get limitWarn => 'أنت قريب من حدٍّ حددته.';
 
   @override
-  String get limitBlocked =>
-      'جدار حماية Windows يحجب ذلك البرنامج لأن حده قد بلغ.';
+  String limitBlocked(String program) {
+    return 'Windows يحجب «$program» الآن، بعد أن بلغ الحد الذي حددته.';
+  }
 
   @override
-  String get limitBlockFailed =>
-      'تم بلوغ الحد، لكن Windows لم يقبل الحجب. الحجب يحتاج صلاحيات المدير.';
+  String limitBlockFailed(String program) {
+    return 'تم بلوغ الحد، لكن Windows لم يقبل حجب «$program». الحجب يحتاج صلاحيات المدير.';
+  }
 
   @override
   String get history => 'السجل';
@@ -630,4 +632,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String limitWarnOnly(Object percent) {
     return 'ينبّه عند $percent بالمئة';
   }
+
+  @override
+  String get limitThatProgram => 'ذلك البرنامج';
 }

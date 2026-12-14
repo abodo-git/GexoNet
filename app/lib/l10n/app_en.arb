@@ -105,8 +105,8 @@
   "waitingForTraffic": "Measuring. No traffic has been recorded yet, so these figures will stay at zero until something uses the network.",
   "lastHalfHour": "Last 30 minutes",
   "limitWarn": "You are close to a budget you set.",
-  "limitBlocked": "Windows Firewall is blocking that program because its budget was reached.",
-  "limitBlockFailed": "The budget was reached, but Windows did not accept the block. Blocking needs administrator rights.",
+  "limitBlocked": "Windows is blocking {program} now, after it reached the limit you set.",
+  "limitBlockFailed": "The limit was reached, but Windows did not accept blocking {program}. Blocking needs administrator rights.",
   "history": "History",
   "last24Hours": "Last 24 hours",
   "last7Days": "Last 7 days",
@@ -317,5 +317,20 @@
   "limitScopeProgram": "One program",
   "limitChooseProgram": "Choose a program",
   "limitNoPrograms": "No program has been recorded yet, so there is none to choose.",
-  "limitWarnOnly": "Warns at {percent} percent"
+  "limitWarnOnly": "Warns at {percent} percent",
+  "@limitBlocked": {
+    "placeholders": {
+      "program": {
+        "type": "String"
+      }
+    }
+  },
+  "@limitBlockFailed": {
+    "placeholders": {
+      "program": {
+        "type": "String"
+      }
+    }
+  },
+  "limitThatProgram": "that program"
 }

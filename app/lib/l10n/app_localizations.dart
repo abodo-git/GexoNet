@@ -422,14 +422,14 @@ abstract class AppLocalizations {
   /// No description provided for @limitBlocked.
   ///
   /// In en, this message translates to:
-  /// **'Windows Firewall is blocking that program because its budget was reached.'**
-  String get limitBlocked;
+  /// **'Windows is blocking {program} now, after it reached the limit you set.'**
+  String limitBlocked(String program);
 
   /// No description provided for @limitBlockFailed.
   ///
   /// In en, this message translates to:
-  /// **'The budget was reached, but Windows did not accept the block. Blocking needs administrator rights.'**
-  String get limitBlockFailed;
+  /// **'The limit was reached, but Windows did not accept blocking {program}. Blocking needs administrator rights.'**
+  String limitBlockFailed(String program);
 
   /// No description provided for @history.
   ///
@@ -1126,6 +1126,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Warns at {percent} percent'**
   String limitWarnOnly(Object percent);
+
+  /// No description provided for @limitThatProgram.
+  ///
+  /// In en, this message translates to:
+  /// **'that program'**
+  String get limitThatProgram;
 }
 
 class _AppLocalizationsDelegate

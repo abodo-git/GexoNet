@@ -231,6 +231,9 @@ class FakeCore implements NetworkCore {
                 'period_start': 0,
                 'bytes_used': 5000000000,
                 'kind': e['kind'],
+                // The program the event recorded, as the core writes it.
+                'app_id': e['app_id'] ?? 0,
+                'app_name': e['app_name'] ?? '',
                 'fired_at': DateTime.now().millisecondsSinceEpoch ~/ 1000 - eventAgeSeconds,
               },
           ],

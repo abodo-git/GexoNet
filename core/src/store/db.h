@@ -57,6 +57,13 @@ struct LimitEventRow {
   uint64_t bytes_used = 0;
   std::string kind; /* "warn", "reached", "blocked", "block_failed" */
   int64_t fired_at = 0;
+  /* Which program the event was about, written when it happened. The id links
+   * and groups; the name is the record, because an event is a fact about the
+   * past and the past does not get renamed - a name resolved at read time would
+   * rename itself if the file at that path were later replaced. Both are 0 and
+   * empty for a limit on the whole line. */
+  int64_t app_id = 0;
+  std::string app_name;
 };
 
 /* Local history. SQLite in WAL mode, one file under the app's data directory.
@@ -67,7 +74,7 @@ struct LimitEventRow {
  * history. Every write of a minute's rows is one transaction. */
 class Database {
  public:
-  static constexpr int kSchemaVersion = 3;
+  static constexpr int kSchemaVersion = 4;
 
   Database();
   ~Database();
@@ -115,7 +122,8 @@ class Database {
   /* A limit that fired: warn or reached, once per period, with the reading that
    * caused it. Written by the runtime so the window can show it later. */
   bool insertLimitEvent(int64_t limit_id, int64_t period_start, uint64_t bytes_used,
-                        const std::string& kind, int64_t fired_at, std::string* error);
+                        const std::string& kind, int64_t fired_at, int64_t app_id,
+                        const std::string& app_name, std::string* error);
   bool recentLimitEvents(int limit, std::vector<LimitEventRow>* out, std::string* error) const;
 
   bool upsertLimit(LimitRecord* limit, std::string* error);
@@ -138,6 +146,11 @@ class Database {
 
  private:
   bool tableExists(const char* name) const;
+
+  /* Whether a table already has a column. A migration step that adds one asks
+   * this first: a fresh file is created with the current schema, so the ALTER
+   * would fail on a column that is already there. */
+  bool hasColumn(const char* table, const char* column) const;
 
   sqlite3* db_ = nullptr;
 };

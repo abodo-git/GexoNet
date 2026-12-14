@@ -351,18 +351,30 @@ void main() {
     await pumpShell(
       tester,
       FakeCore(limitEvents: <Map<String, dynamic>>[
-        <String, dynamic>{'kind': 'block_failed'},
+        <String, dynamic>{'kind': 'block_failed', 'app_name': 'chrome.exe'},
       ]),
     );
-    expect(find.textContaining('did not accept the block'), findsOneWidget);
+    // The event records the program it was about, and the sentence names it:
+    // «that program» leaves the reader to guess which one.
+    expect(find.textContaining('did not accept blocking chrome.exe'), findsOneWidget);
 
+    await pumpShell(
+      tester,
+      FakeCore(limitEvents: <Map<String, dynamic>>[
+        <String, dynamic>{'kind': 'blocked', 'app_name': 'chrome.exe'},
+      ]),
+    );
+    expect(find.textContaining('is blocking chrome.exe now'), findsOneWidget);
+
+    /* An event from before the record carried a name still reads as a sentence
+     * rather than as a quotation mark pair with nothing between them. */
     await pumpShell(
       tester,
       FakeCore(limitEvents: <Map<String, dynamic>>[
         <String, dynamic>{'kind': 'blocked'},
       ]),
     );
-    expect(find.textContaining('is blocking that program'), findsOneWidget);
+    expect(find.textContaining('is blocking that program now'), findsOneWidget);
   });
 
   testWidgets('history answers what he used yesterday and over the week',
