@@ -295,9 +295,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       applied_visible = start_settings.rectangle_visible;
     }
   }
-  if (!widget_mode && start_widget && applied_visible) {
-    StartWidgetWindow();
-  }
+  /* The rectangle's window and engine are created after the dashboard has
+   * painted its first frame, not before the message loop starts. Creating a
+   * second Flutter engine while the first is still coming up crashed inside
+   * flutter_windows.dll on the first attempt; this gives the first engine its
+   * first frame before the second exists, which is the difference the crash
+   * report cannot tell us apart on its own. */
+  bool widget_wanted = !widget_mode && start_widget && applied_visible;
+  int loop_ticks = 0;
 
   /* Ctrl+Alt+L gives the rectangle its mouse back; Ctrl+Alt+G brings the
    * dashboard back after it was closed. Without the first, "ignore the mouse" is
@@ -448,6 +453,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     }
     if (!widget_mode && ::GetTickCount64() - last_visible_check >= 1000) {
       last_visible_check = ::GetTickCount64();
+      /* Two seconds of the dashboard being up before the rectangle is made. */
+      if (widget_wanted && ++loop_ticks >= 2 && g_widget_window == nullptr) {
+        StartWidgetWindow();
+      }
       gx::DesktopSettings visible_settings;
       std::string visible_error;
       if (gx::LoadDesktopSettings(&visible_settings, &visible_error) &&
