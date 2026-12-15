@@ -122,6 +122,22 @@ namespace {
  * dangling handle behind every caller that found it by name. */
 FlutterWindow* g_widget_window = nullptr;
 
+/* A line per lifecycle step, in a file the build check prints when a window
+ * does not come back. Two windows in one process is exactly the shape where a
+ * window that is hidden and a window that is destroyed look the same from
+ * outside, and the log is what tells them apart without another guess. */
+void TraceLog(const char* what) {
+  wchar_t temp[MAX_PATH] = {0};
+  if (::GetTempPathW(MAX_PATH, temp) == 0) return;
+  std::wstring path(temp);
+  path += L"gexonet-runner.log";
+  FILE* file = nullptr;
+  if (::_wfopen_s(&file, path.c_str(), L"a") != 0 || !file) return;
+  std::fprintf(file, "%llu %s\n",
+               static_cast<unsigned long long>(::GetTickCount64()), what);
+  std::fclose(file);
+}
+
 /* Which guard this process took: "global" when the machine-wide object could
  * be created, "local" when the privilege for one was not there. Recorded where
  * the build check can read it, because a guard nobody can observe is a claim
@@ -349,6 +365,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::SetForegroundWindow(window.GetHandle());
   };
   auto stop_everything = [&window]() {
+    TraceLog("stopping everything");
     /* Destroying the dashboard ends the process, and the rectangle is in a job
      * object that ends with it: measurement and the rectangle both stop. */
     ::DestroyWindow(window.GetHandle());
@@ -361,7 +378,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
    * untrue - the rectangle stayed on screen after a person had said exit. A
    * control whose name does not describe what it does is the defect; the
    * setting is gone rather than hidden. */
-  auto do_exit = [&]() { stop_everything(); };
+  auto do_exit = [&]() {
+    TraceLog("exit asked");
+    stop_everything();
+  };
   auto do_stop = [&]() { stop_everything(); };
   /* The tray is a second way back to a hidden rectangle, next to the switch in
    * the window. It saves the choice as well as showing the window: the loop
@@ -469,6 +489,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
             StartWidgetWindow();
           }
         } else if (HWND rectangle = ::FindWindowW(nullptr, L"gexonet-rectangle")) {
+          TraceLog("setting says hidden -> hiding the rectangle");
           ::ShowWindow(rectangle, SW_HIDE);
         }
       }
@@ -505,6 +526,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       /* Closing the window is not Exit, and it never was: it hides the window
        * and measurement carries on, with the tray icon still there. Exit is the
        * separate act, and that is the one his setting governs. */
+      TraceLog("dashboard close -> hide");
       ::ShowWindow(window.GetHandle(), SW_HIDE);
       continue;
     }
@@ -584,6 +606,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
  * difference between "shown" and "asked for". */
 bool StartWidgetWindow() {
   if (g_widget_window != nullptr) return true;
+  TraceLog("creating the rectangle window");
   flutter::DartProject widget_project(L"data");
   widget_project.set_dart_entrypoint_arguments(std::vector<std::string>{"--widget"});
 
@@ -610,5 +633,6 @@ bool StartWidgetWindow() {
   ::SetTimer(handle, 1, 1000, nullptr);
   window->Show();
   g_widget_window = window;
+  TraceLog("rectangle window shown");
   return true;
 }

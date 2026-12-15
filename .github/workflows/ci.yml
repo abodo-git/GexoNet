@@ -267,6 +267,11 @@ jobs:
             $events = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 10 -ErrorAction SilentlyContinue |
                       Where-Object { $_.Message -match 'gexonet' }
             foreach ($event in $events) { Write-Host "crash event: $($event.TimeGenerated)"; Write-Host $event.Message }
+            # What the runner itself saw, step by step: a window that was hidden
+            # and a window that was destroyed look the same from outside.
+            $trace = Join-Path $env:TEMP 'gexonet-runner.log'
+            if (Test-Path $trace) { Write-Host "runner trace:"; Get-Content $trace | ForEach-Object { Write-Host "  $_" } }
+            else { Write-Host "the runner wrote no trace at all" }
             exit 1
           }
           exit 0
