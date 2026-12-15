@@ -261,6 +261,12 @@ jobs:
           & $probe $app --visibility
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::error::Hiding or restoring the rectangle failed; the JSON line above says which part."
+            # Which module faults, the same way the idle job asks it: a crash
+            # while hiding is a different bug from a window that will not come
+            # back, and the two read alike in the JSON alone.
+            $events = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 10 -ErrorAction SilentlyContinue |
+                      Where-Object { $_.Message -match 'gexonet' }
+            foreach ($event in $events) { Write-Host "crash event: $($event.TimeGenerated)"; Write-Host $event.Message }
             exit 1
           }
           exit 0
