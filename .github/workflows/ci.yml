@@ -817,11 +817,36 @@ jobs:
         run: |
           $exe = "app\build\windows\x64\runner\Release\gexonet.exe"
           if (-not (Test-Path $exe)) { Write-Host "::error::The app was not built."; exit 1 }
+
+          # First, which half crashes: the app on its own, or the app with the
+          # rectangle. --no-widget starts the dashboard and no rectangle, so a
+          # crash here is not the rectangle's fault and a clean 20 seconds here
+          # with a crash below puts it squarely on the second window.
+          function Show-CrashEvent() {
+            $events = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 10 -ErrorAction SilentlyContinue |
+                      Where-Object { $_.Message -match 'gexonet' }
+            foreach ($event in $events) {
+              Write-Host "crash event: $($event.TimeCreated)"
+              Write-Host $event.Message
+            }
+          }
+          $alone = Start-Process -FilePath (Resolve-Path $exe) -ArgumentList '--no-widget' -PassThru
+          Start-Sleep -Seconds 20
+          if ($alone.HasExited) {
+            Write-Host "::error::The app crashes without the rectangle too (exit code $($alone.ExitCode)), so the second window is not the cause."
+            Show-CrashEvent
+            exit 1
+          }
+          Write-Host "the app runs for 20 seconds with the rectangle suppressed, so the rectangle is the difference"
+          Get-Process -Name gexonet -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 2
+
           $proc = Start-Process -FilePath (Resolve-Path $exe) -PassThru
           Write-Host "started pid $($proc.Id); letting it settle for 30 seconds"
           Start-Sleep -Seconds 30
           if ($proc.HasExited) {
             Write-Host "::error::The app exited during startup with code $($proc.ExitCode), so there is nothing to measure."
+            Show-CrashEvent
             exit 1
           }
 
@@ -835,6 +860,7 @@ jobs:
             $rows = @(Get-Process -Name gexonet -ErrorAction SilentlyContinue)
             if ($rows.Count -eq 0) {
               Write-Host "::error::Every GexoNet process is gone $([int]((Get-Date) - $started).TotalSeconds) seconds into the sample."
+              Show-CrashEvent
               exit 1
             }
             $totalCpu = 0.0
