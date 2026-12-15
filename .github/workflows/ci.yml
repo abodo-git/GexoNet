@@ -284,6 +284,13 @@ jobs:
           New-Item -Path "HKCU:\Software\GexoNet" -Force | Out-Null
           New-ItemProperty -Path "HKCU:\Software\GexoNet" -Name "rectangle_visible" `
             -Value 1 -PropertyType DWord -Force | Out-Null
+          # Start from nothing: the step before this one leaves an app running,
+          # and measuring a second launch against a leftover measured the
+          # leftover. A count that includes someone else's process is not a
+          # measurement of this launch.
+          Stop-Process -Name gexonet -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 3
+          Remove-Item (Join-Path $env:TEMP 'gexonet-runner.log') -ErrorAction SilentlyContinue
           # The dashboard plus the rectangle it starts are both gexonet.exe, so
           # the count is compared with itself rather than with one.
           $first = Start-Process -FilePath $app -PassThru
@@ -299,6 +306,10 @@ jobs:
           # privilege for a global object was not there.
           $scope = (Get-ItemProperty -Path "HKCU:\Software\GexoNet" -Name "single_instance_guard" -ErrorAction SilentlyContinue).single_instance_guard
           Write-Host "processes before the second launch: $before, after: $after; second launch exited: $exited with $code; single-instance guard: $scope"
+          Write-Host ("pids after: " + ((Get-Process -Name gexonet -ErrorAction SilentlyContinue | ForEach-Object { $_.Id }) -join ','))
+          $trace = Join-Path $env:TEMP 'gexonet-runner.log'
+          if (Test-Path $trace) { Write-Host "runner trace:"; Get-Content $trace | ForEach-Object { Write-Host "  $_" } }
+          else { Write-Host "the runner wrote no trace" }
           Stop-Process -Name gexonet -Force -ErrorAction SilentlyContinue
           if ($before -lt 1) {
             Write-Host "::error::The first launch left nothing running, so a second one cannot be judged."

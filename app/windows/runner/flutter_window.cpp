@@ -4,6 +4,11 @@
 
 #include "flutter/generated_plugin_registrant.h"
 
+/* The runner's trace, defined in main.cpp: a window that was hidden and a window
+ * that was destroyed look the same from outside, so the one that is destroyed
+ * says so here. */
+void TraceLog(const char* what);
+
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
 
@@ -62,6 +67,12 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   switch (message) {
+    case WM_CLOSE:
+      TraceLog("a window received WM_CLOSE");
+      break;
+    case WM_DESTROY:
+      TraceLog("a window was destroyed");
+      break;
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;
