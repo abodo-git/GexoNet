@@ -25,6 +25,10 @@ struct DesktopSettings {
   /* Whether the rectangle should be on screen at all. Off means hidden, not
    * gone: measurement carries on and the window can bring it back. */
   bool rectangle_visible = true;
+  /* Whether any GexoNet window is on screen. The runner publishes it, the core
+   * reads it to skip waking the window's isolate once a second to paint
+   * nothing. It is not a user setting and no switch writes it. */
+  bool ui_visible = true;
 };
 
 /* Reads them from HKCU\Software\GexoNet, where the rectangle's geometry also

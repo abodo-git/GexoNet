@@ -1054,11 +1054,24 @@ class Runtime {
         std::lock_guard<std::mutex> lock(data_mutex_);
         rates_.prune(now, 300);
       }
-      if (cb_) {
+      /* The tick builds the live figures and hands them to the window. With no
+       * window on screen nobody can see them, and waking the UI isolate once a
+       * second to paint nothing is the cost this exists to avoid. The minute
+       * flush below still runs: measuring is not what is being skipped. */
+      if (cb_ && ui_visible_.load()) {
         const std::string payload = liveSnapshot();
         cb_("tick", payload.c_str(), user_);
       }
       if (++tick % 5 == 0) {
+        /* What the runner last published about whether anything is on screen.
+         * Read here rather than pushed, because the runner and the core do not
+         * call each other and a value read once per five seconds is enough for
+         * a decision made once per second. */
+        gx::DesktopSettings visibility;
+        std::string visibility_error;
+        if (gx::LoadDesktopSettings(&visibility, &visibility_error)) {
+          ui_visible_.store(visibility.ui_visible);
+        }
         flushClosedMinutes(now);
         sampleAdapterDay(now);
         {
@@ -1113,6 +1126,9 @@ class Runtime {
   uint64_t name_cache_hits_ = 0;
   uint64_t pid_reuses_ = 0;
   uint64_t name_lookups_failed_ = 0;
+  /* Whether a window is on screen, as the runner last published it. */
+  std::atomic<bool> ui_visible_{true};
+
   uint64_t unattributed_events_ = 0;
   uint64_t unattributed_bytes_ = 0;
   std::thread ticker_;

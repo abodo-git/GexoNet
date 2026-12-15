@@ -413,6 +413,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   bool applied_topmost = widget_mode && placement.always_on_top;
   bool applied_desktop = widget_mode && placement.on_desktop;
   bool applied_click_through = widget_mode && placement.click_through;
+  /* What the core was last told about whether anything is on screen. */
+  bool published_visible = true;
   ULONGLONG last_fullscreen_check = 0;
 
   ::MSG msg;
@@ -454,6 +456,24 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
           }
         } else if (HWND rectangle = ::FindWindowW(nullptr, L"gexonet-rectangle")) {
           ::ShowWindow(rectangle, SW_HIDE);
+        }
+      }
+      /* Whether anything is on screen at all. The core skips waking the
+       * window's isolate once a second while nothing is, and it reads this
+       * value rather than being called: the runner knows about windows and the
+       * core knows about timers, and a flag nothing reads is worse than no
+       * flag. Written only when it changes, so the registry is not touched
+       * every second. */
+      const bool any_visible =
+          ::IsWindowVisible(window.GetHandle()) != 0 ||
+          ::IsWindowVisible(::FindWindowW(nullptr, L"gexonet-rectangle")) != 0;
+      if (any_visible != published_visible) {
+        published_visible = any_visible;
+        gx::DesktopSettings publish_settings;
+        std::string publish_error;
+        if (gx::LoadDesktopSettings(&publish_settings, &publish_error)) {
+          publish_settings.ui_visible = any_visible;
+          gx::SaveDesktopSettings(publish_settings, &publish_error);
         }
       }
     }
