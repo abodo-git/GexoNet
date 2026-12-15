@@ -798,3 +798,103 @@ jobs:
           # The last native command exited 1 on purpose; that is not this step's
           # result.
           exit 0
+
+  # What the app costs while it is doing nothing.
+  #
+  # "Better performance" is not a claim until it has a number, and the number
+  # that matters is the one on a real Windows machine over minutes rather than
+  # seconds. This starts the built app, lets it settle, then samples every
+  # process it runs for ten minutes and prints what it cost: mean and peak CPU,
+  # mean and peak working set, and how many processes there were.
+  #
+  # The job fails when the app is not running, so a green run always means a
+  # real measurement rather than a sampler that measured nothing.
+  windows-idle-cost:
+    name: Idle cost over ten minutes (Windows)
+    runs-on: windows-2022
+    needs: [windows-app]
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure unzip
+        run: choco install unzip -y --no-progress
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+      - name: Build the native core
+        run: |
+          cmake -S core -B core/build -A x64
+          cmake --build core/build --config Release -j
+      - name: Build the app
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build windows --release --dart-define=GX_COMMIT=${{ github.sha }} --dart-define=GX_BUILD_TIME=$((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))
+      - name: Put the core next to the app
+        run: |
+          Copy-Item -Path "core\build\Release\gx_core.dll" -Destination "app\build\windows\x64\runner\Release\gexonet_core.dll" -Force
+      - name: Sample the app while it does nothing
+        shell: pwsh
+        run: |
+          $exe = "app\build\windows\x64\runner\Release\gexonet.exe"
+          if (-not (Test-Path $exe)) { Write-Host "::error::The app was not built."; exit 1 }
+          $proc = Start-Process -FilePath (Resolve-Path $exe) -PassThru
+          Write-Host "started pid $($proc.Id); letting it settle for 30 seconds"
+          Start-Sleep -Seconds 30
+          if ($proc.HasExited) {
+            Write-Host "::error::The app exited during startup with code $($proc.ExitCode), so there is nothing to measure."
+            exit 1
+          }
+
+          $minutes = 10
+          $intervalSeconds = 5
+          $samples = [System.Collections.Generic.List[object]]::new()
+          $cpu = @{}
+          $started = Get-Date
+          for ($i = 0; $i -lt ($minutes * 60 / $intervalSeconds); $i++) {
+            Start-Sleep -Seconds $intervalSeconds
+            $rows = @(Get-Process -Name gexonet -ErrorAction SilentlyContinue)
+            if ($rows.Count -eq 0) {
+              Write-Host "::error::Every GexoNet process is gone $([int]((Get-Date) - $started).TotalSeconds) seconds into the sample."
+              exit 1
+            }
+            $totalCpu = 0.0
+            $totalWs = 0
+            foreach ($row in $rows) {
+              $seconds = $row.TotalProcessorTime.TotalSeconds
+              $delta = if ($cpu.ContainsKey($row.Id)) { $seconds - $cpu[$row.Id] } else { 0.0 }
+              $cpu[$row.Id] = $seconds
+              $totalCpu += $delta
+              $totalWs += $row.WorkingSet64
+            }
+            $samples.Add([pscustomobject]@{
+              at = (Get-Date).ToString('o')
+              processes = $rows.Count
+              cpu_percent = [math]::Round(($totalCpu / $intervalSeconds / [Environment]::ProcessorCount) * 100, 3)
+              working_set_mb = [math]::Round($totalWs / 1MB, 1)
+            })
+          }
+
+          $cpuValues = $samples | ForEach-Object { $_.cpu_percent }
+          $wsValues = $samples | ForEach-Object { $_.working_set_mb }
+          $summary = [pscustomobject]@{
+            commit = "${{ github.sha }}"
+            minutes = $minutes
+            processes = ($samples | Select-Object -Last 1).processes
+            cpu_percent_mean = [math]::Round(($cpuValues | Measure-Object -Average).Average, 3)
+            cpu_percent_peak = [math]::Round(($cpuValues | Measure-Object -Maximum).Maximum, 3)
+            working_set_mb_mean = [math]::Round(($wsValues | Measure-Object -Average).Average, 1)
+            working_set_mb_peak = [math]::Round(($wsValues | Measure-Object -Maximum).Maximum, 1)
+            samples = $samples.Count
+          }
+          $summary | ConvertTo-Json | Set-Content -Path idle-cost.json
+          Get-Content idle-cost.json
+          Write-Host "idle cost: $($summary.processes) processes, $($summary.cpu_percent_mean) percent CPU mean over $minutes minutes, $($summary.working_set_mb_mean) MB working set mean"
+
+          Get-Process -Name gexonet -ErrorAction SilentlyContinue | Stop-Process -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gx-idle-cost
+          path: idle-cost.json
+          if-no-files-found: error

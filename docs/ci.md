@@ -7,6 +7,23 @@ Three jobs in `.github/workflows/ci.yml`, all of them tests: nothing here builds
 | `linux-tests` | The measurement logic, the storage layer and the C ABI build and pass on gcc |
 | `windows-tests` | The same three suites build under MSVC and pass on Windows, which is the first real compile of the Windows layer (ETW consumer, adapter sampler, process map) |
 | `windows-gate` | The measurement gate: a fixed 100 MB download is timed while `gx_probe` samples, then `tools/check_gate.py` compares the numbers |
+| `windows-idle-cost` | What the app costs while doing nothing: ten minutes of samples of every GexoNet process, printed as mean and peak CPU and working set, and uploaded as `gx-idle-cost` |
+
+## The idle cost
+
+"Better performance" is not a claim until it has a number, and the number that
+matters is on a real Windows machine over minutes rather than seconds. The job
+starts the built app, lets it settle for thirty seconds, then samples every
+process it runs every five seconds for ten minutes. It fails when the app is not
+running at any sample, so a green run always means a real measurement rather
+than a sampler that measured nothing.
+
+Two things it does not measure, and both are stated rather than implied: a
+window nobody is looking at (a hosted runner has no desktop session a person
+would recognise, so the app's window is not drawn the way it is on his machine),
+and the cost of the tray icon's shell interaction. What it does measure is the
+cost of the timers, the ETW consumer, the database and the process snapshot -
+which is where the idle work is.
 
 ## The gate, in the plan's terms
 
