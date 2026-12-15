@@ -1033,7 +1033,14 @@ class Runtime {
         std::lock_guard<std::mutex> lock(data_mutex_);
         name_cache_[pid] = info;
       }
-      std::this_thread::sleep_for(std::chrono::milliseconds(300));
+      /* Two seconds, not three times a second. The snapshot is the most
+       * expensive thing the idle loop did - a full process list, forever - and
+       * the cache it fills is a convenience: an event names its own pid lazily
+       * when the poller has not seen it, and a failed name is retried every two
+       * seconds anyway (see name_attempt.h). A pid seen only inside a two
+       * second window is named on its first event instead of by the poller, and
+       * the cost drops six fold. */
+      std::this_thread::sleep_for(std::chrono::milliseconds(2000));
     }
   }
 
