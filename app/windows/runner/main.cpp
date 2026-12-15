@@ -18,8 +18,8 @@
 #include "win/firewall.h"
 #include "utils.h"
 
-/* Starts the rectangle in its own process; defined below. */
-HANDLE StartWidgetProcess();
+/* Starts the rectangle as a second window in this process; defined below. */
+bool StartWidgetWindow();
 
 namespace {
 
@@ -116,6 +116,11 @@ LRESULT CALLBACK WidgetWindowProc(HWND window, UINT message, WPARAM wparam, LPAR
 }  // namespace
 
 namespace {
+
+/* The rectangle's window and engine, when it is running in this process. Kept
+ * for the life of the process: it is one window, and freeing it would leave a
+ * dangling handle behind every caller that found it by name. */
+FlutterWindow* g_widget_window = nullptr;
 
 /* Which guard this process took: "global" when the machine-wide object could
  * be created, "local" when the privilege for one was not there. Recorded where
@@ -277,9 +282,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::SetTimer(handle, 1, 1000, nullptr);
   }
 
-  /* The rectangle runs as its own process, in a job object so it can never
-   * outlive the dashboard that started it. */
-  HANDLE widget_job = nullptr;
+  /* The rectangle is a second window in this process now, not a second copy of
+   * the program: one entry in Task Manager, and nothing to outlive the
+   * dashboard because there is no second process. */
   /* Read before starting anything, so a hidden rectangle never flashes on
    * screen at launch waiting for the first check a second later. */
   bool applied_visible = true;
@@ -291,7 +296,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     }
   }
   if (!widget_mode && start_widget && applied_visible) {
-    widget_job = StartWidgetProcess();
+    StartWidgetWindow();
   }
 
   /* Ctrl+Alt+L gives the rectangle its mouse back; Ctrl+Alt+G brings the
@@ -367,7 +372,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     if (HWND rectangle = ::FindWindowW(nullptr, L"gexonet-rectangle")) {
       ::ShowWindow(rectangle, SW_SHOW);
     } else {
-      widget_job = StartWidgetProcess();
+      StartWidgetWindow();
     }
   };
   const UINT kGexoAction = WM_APP + 2;
@@ -451,8 +456,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
         if (applied_visible) {
           if (HWND rectangle = ::FindWindowW(nullptr, L"gexonet-rectangle")) {
             ::ShowWindow(rectangle, SW_SHOW);
-          } else if (!widget_job) {
-            widget_job = StartWidgetProcess();
+          } else {
+            StartWidgetWindow();
           }
         } else if (HWND rectangle = ::FindWindowW(nullptr, L"gexonet-rectangle")) {
           ::ShowWindow(rectangle, SW_HIDE);
@@ -553,39 +558,48 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   if (tray_added) {
     ::Shell_NotifyIconW(NIM_DELETE, &tray);
   }
-  if (widget_job) ::CloseHandle(widget_job);
   if (single) ::CloseHandle(single);
   ::CoUninitialize();
   return EXIT_SUCCESS;
 }
 
-/* Starts the rectangle: this same program with --widget, in a job object so it
- * closes when the dashboard closes. */
-HANDLE StartWidgetProcess() {
-  wchar_t self[MAX_PATH] = {0};
-  if (::GetModuleFileNameW(nullptr, self, MAX_PATH) == 0) return nullptr;
-  wchar_t command[MAX_PATH + 32] = {0};
-  std::swprintf(command, MAX_PATH + 32, L"\"%s\" --widget", self);
+/* Starts the rectangle: a second Flutter window in this process, running the
+ * same program with the same flag the separate copy used to get.
+ *
+ * It used to be a second copy of the exe in a job object. That cost a whole
+ * second entry in Task Manager and a second engine's memory for one small
+ * window, which is what he objected to. There is nothing to kill on exit now:
+ * the window and its engine belong to this process, so they end with it.
+ *
+ * Returns false when the window could not be created, so a caller can tell the
+ * difference between "shown" and "asked for". */
+bool StartWidgetWindow() {
+  if (g_widget_window != nullptr) return true;
+  flutter::DartProject widget_project(L"data");
+  widget_project.set_dart_entrypoint_arguments(std::vector<std::string>{"--widget"});
 
-  STARTUPINFOW startup;
-  std::memset(&startup, 0, sizeof(startup));
-  startup.cb = sizeof(startup);
-  PROCESS_INFORMATION process;
-  std::memset(&process, 0, sizeof(process));
-  if (!::CreateProcessW(nullptr, command, nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr,
-                        nullptr, &startup, &process)) {
-    return nullptr;
+  auto* window = new FlutterWindow(widget_project);
+  const std::vector<gx::MonitorRect> monitors = overlay::QueryMonitorRects();
+  const gx::WidgetPlacement placement = overlay::LoadPlacement(monitors);
+  if (!window->Create(L"gexonet-rectangle",
+                      Win32Window::Point(placement.x, placement.y),
+                      Win32Window::Size(placement.width, placement.height))) {
+    delete window;
+    return false;
   }
-
-  HANDLE job = ::CreateJobObjectW(nullptr, nullptr);
-  if (job) {
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits;
-    std::memset(&limits, 0, sizeof(limits));
-    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-    ::SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
-    ::AssignProcessToJobObject(job, process.hProcess);
-  }
-  ::CloseHandle(process.hThread);
-  ::CloseHandle(process.hProcess);
-  return job;
+  /* Closing the rectangle is hiding it, never ending the program. */
+  window->SetQuitOnClose(false);
+  HWND handle = window->GetHandle();
+  overlay::ApplyFramelessStyles(handle);
+  /* The hit test that the styles just removed, on this window only. */
+  g_widget_previous_proc = reinterpret_cast<WNDPROC>(::SetWindowLongPtrW(
+      handle, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(WidgetWindowProc)));
+  overlay::SetAlwaysOnTop(handle, placement.always_on_top);
+  overlay::SetOnDesktop(handle, placement.on_desktop);
+  overlay::SetClickThrough(handle, placement.click_through);
+  /* The one-second timer the fullscreen check rides on. */
+  ::SetTimer(handle, 1, 1000, nullptr);
+  window->Show();
+  g_widget_window = window;
+  return true;
 }
