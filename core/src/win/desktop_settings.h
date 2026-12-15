@@ -22,7 +22,6 @@ struct DesktopSettings {
   /* What closing the window does. Off (the default) means closing stops the
    * meter and the rectangle; on means they keep running and Exit is the way to
    * stop them. */
-  bool stay_after_exit = false;
   /* Whether the rectangle should be on screen at all. Off means hidden, not
    * gone: measurement carries on and the window can bring it back. */
   bool rectangle_visible = true;

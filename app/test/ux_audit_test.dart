@@ -167,7 +167,7 @@ void main() {
       final Size row = tester.getSize(find.byType(SwitchListTile).first);
       // The last switch is below the fold at the larger sizes, so it has to be
       // reachable by scrolling rather than only present in the widget list.
-      final String lastSwitch = AppLocalizationsEn().stayAfterExit;
+      final String lastSwitch = AppLocalizationsEn().clickThrough;
       await tester.scrollUntilVisible(find.text(lastSwitch), 200,
           maxScrolls: 40, scrollable: find.byType(Scrollable).first);
       expect(find.text(lastSwitch), findsOneWidget,

@@ -611,24 +611,6 @@ abstract class AppLocalizations {
   /// **'Show all'**
   String get showAll;
 
-  /// No description provided for @stayAfterExit.
-  ///
-  /// In en, this message translates to:
-  /// **'Exit keeps live usage running'**
-  String get stayAfterExit;
-
-  /// No description provided for @stayAfterExitBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Applies to Exit in the tray menu. Off: Exit stops the meter and closes live usage. On: Exit leaves both running, and Stop monitoring and exit is the way out. Quit in this window always stops everything.'**
-  String get stayAfterExitBody;
-
-  /// No description provided for @rectangleHotkeysNoStay.
-  ///
-  /// In en, this message translates to:
-  /// **'Ctrl+Alt+L gives live usage its mouse back. Quit stops the meter and closes live usage.'**
-  String get rectangleHotkeysNoStay;
-
   /// No description provided for @showRectangle.
   ///
   /// In en, this message translates to:
@@ -650,7 +632,7 @@ abstract class AppLocalizations {
   /// No description provided for @quitStopsMeter.
   ///
   /// In en, this message translates to:
-  /// **'Quit stops measuring and closes live usage, whatever the Exit setting says.'**
+  /// **'Quit stops measuring and closes live usage.'**
   String get quitStopsMeter;
 
   /// No description provided for @notSaved.

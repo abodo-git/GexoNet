@@ -332,17 +332,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get showAll => 'Show all';
 
   @override
-  String get stayAfterExit => 'Exit keeps live usage running';
-
-  @override
-  String get stayAfterExitBody =>
-      'Applies to Exit in the tray menu. Off: Exit stops the meter and closes live usage. On: Exit leaves both running, and Stop monitoring and exit is the way out. Quit in this window always stops everything.';
-
-  @override
-  String get rectangleHotkeysNoStay =>
-      'Ctrl+Alt+L gives live usage its mouse back. Quit stops the meter and closes live usage.';
-
-  @override
   String get showRectangle => 'Show live usage';
 
   @override
@@ -353,8 +342,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hideRectangle => 'Hide live usage';
 
   @override
-  String get quitStopsMeter =>
-      'Quit stops measuring and closes live usage, whatever the Exit setting says.';
+  String get quitStopsMeter => 'Quit stops measuring and closes live usage.';
 
   @override
   String notSaved(Object bytes) {

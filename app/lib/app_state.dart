@@ -56,7 +56,6 @@ class AppState extends ChangeNotifier {
     'hide_on_fullscreen': true,
     'hotkey_mouse_back': true,
     'hotkey_dashboard': true,
-    'stay_after_exit': false,
     'rectangle_visible': true,
   };
 
@@ -247,7 +246,6 @@ class AppState extends ChangeNotifier {
           // screen only mentions it when it is false.
           'hotkey_mouse_back': rectangle['hotkey_mouse_back'] as bool? ?? true,
           'hotkey_dashboard': rectangle['hotkey_dashboard'] as bool? ?? true,
-          'stay_after_exit': rectangle['stay_after_exit'] as bool? ?? false,
           'rectangle_visible': rectangle['rectangle_visible'] as bool? ?? true,
         };
       }
@@ -328,7 +326,6 @@ class AppState extends ChangeNotifier {
         'hide_on_fullscreen': next['hide_on_fullscreen'] == true ? 1 : 0,
         // Read by the runner when the window is closed, so it has to be saved
         // with the rest rather than kept in the window's memory.
-        'stay_after_exit': next['stay_after_exit'] == true ? 1 : 0,
         'rectangle_visible': next['rectangle_visible'] == true ? 1 : 0,
       });
     } catch (e) {

@@ -15,7 +15,7 @@ void main() {
   historyFailureOnEveryScreenTests();
   firewallRuleCheckTests();
   emptyListReasonTests();
-  stayAfterExitTests();
+  exitIsUnconditionalTests();
   Future<void> pumpShell(WidgetTester tester, FakeCore core) async {
     final AppState state = AppState(core);
     await state.loadStatus();
@@ -570,8 +570,11 @@ void main() {
     expect(find.textContaining('Ctrl+Alt+G'), findsNothing);
     // The footnote sits under the switches, so it may need scrolling to.
     await tester.scrollUntilVisible(
-        find.textContaining('Quit stops the meter'), 200);
-    expect(find.textContaining('Quit stops the meter'), findsOneWidget);
+        find.textContaining('Quit stops measuring and closes live usage'), 200,
+        scrollable: find.descendant(
+            of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+    expect(find.textContaining('Quit stops measuring and closes live usage'),
+        findsOneWidget);
   });
 
   testWidgets('a key another program already owns is said at the moment it is true',
@@ -594,9 +597,10 @@ void main() {
   });
 }
 
-// What closing the window does is his choice, and off is the default.
-void stayAfterExitTests() {
-  testWidgets('closing the window can stop everything or keep measuring',
+// Exit is unconditional: the tray's Exit stops the meter, the dashboard and the
+// rectangle, and nothing in the window can change what the word means.
+void exitIsUnconditionalTests() {
+  testWidgets('the window offers no switch that changes what Exit does',
       (WidgetTester tester) async {
     final FakeCore core = FakeCore();
     final AppState state = AppState(core);
@@ -607,37 +611,27 @@ void stayAfterExitTests() {
     await tester.tap(find.text('Live usage'));
     await tester.pumpAndSettle();
 
-    SwitchListTile tileOf(String title) =>
-        tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title));
+    /* Walked to the bottom of the pane the way a person would: the switch that
+     * used to live here was the last one, and a switch that came back would be
+     * below the fold again. */
+    final Finder scroller = find
+        .descendant(of: find.byType(ListView), matching: find.byType(Scrollable))
+        .first;
+    final ScrollableState scroll = tester.state<ScrollableState>(scroller);
+    double last = -1;
+    for (int page = 0; page < 12; page++) {
+      expect(find.textContaining('Exit keeps live usage running'), findsNothing,
+          reason: 'Exit means exit, so no switch may say otherwise');
+      if (scroll.position.pixels >= scroll.position.maxScrollExtent) break;
+      if (scroll.position.pixels == last) break;
+      last = scroll.position.pixels;
+      await tester.drag(scroller, const Offset(0, -300));
+      await tester.pumpAndSettle();
+    }
 
-    // The last switch is below the fold of the test's window; scroll to it the
-    // way a person would. Reading it before scrolling reads a tile that was
-    // never built, which is a test artefact rather than a default - and a
-    // ListView does not build what it has not shown, so this drags rather than
-    // asking for a widget that does not exist yet.
-    await tester.dragUntilVisible(
-      find.text('Exit keeps live usage running'),
-      find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first,
-      const Offset(0, -200),
-    );
-    await tester.pumpAndSettle();
-
-    // Off by default: closing the window closes the app.
-    expect(tileOf('Exit keeps live usage running').value, isFalse);
-
-    await tester.tap(find.text('Exit keeps live usage running'));
-    await tester.pumpAndSettle();
-    expect(core.settings['stay_after_exit'], isTrue,
-        reason: 'the choice has to reach the runner, which reads it on close');
-
-    // And the description says what the choice does not change, so the two
-    // exits cannot be confused.
-    // The switch is about Exit, and says so: closing the window never stopped
-    // the meter, so a switch named after closing it was describing something
-    // it does not do.
-    expect(find.textContaining('Applies to Exit in the tray menu'), findsOneWidget);
-    expect(find.textContaining('Quit in this window always stops everything'),
-        findsOneWidget);
+    // And the choice never reaches the runner, because there is no choice.
+    expect(core.settings.containsKey('stay_after_exit'), isFalse,
+        reason: 'a setting nothing offers must not be written either');
     state.dispose();
   });
 }

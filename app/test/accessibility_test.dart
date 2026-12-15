@@ -606,7 +606,16 @@ void main() {
        * labelled Quit is the label coming from the wrong source. */
       expect(find.bySemanticsLabel(RegExp('^${RegExp.escape(l10n.quit)}\$')), findsWidgets,
           reason: '$locale: the Quit button has to announce its own word');
-      expect(find.bySemanticsLabel(RegExp(RegExp.escape(l10n.quitStopsMeter))), findsNothing,
+      /* Scoped to controls: the same sentence is legitimately a line of text in
+       * the settings pane, and a plain text node is not a control name. What
+       * must never carry it is a control. */
+      expect(
+          find.descendant(
+              of: find.byWidgetPredicate((Widget w) =>
+                  w is TextButton || w is FilledButton || w is IconButton),
+              matching:
+                  find.bySemanticsLabel(RegExp(RegExp.escape(l10n.quitStopsMeter)))),
+          findsNothing,
           reason: '$locale: a tooltip explanation must not become a control name');
 
       // The controls whose wording matters are the app's own, not a fallback.

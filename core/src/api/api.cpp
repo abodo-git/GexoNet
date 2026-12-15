@@ -1168,8 +1168,6 @@ char* gexonet_request(const char* method, const char* params_json) {
     settings.click_through = JsonInt(params_json, "click_through", settings.click_through ? 1 : 0) != 0;
     settings.hide_on_fullscreen =
         JsonInt(params_json, "hide_on_fullscreen", settings.hide_on_fullscreen ? 1 : 0) != 0;
-    settings.stay_after_exit =
-        JsonInt(params_json, "stay_after_exit", settings.stay_after_exit ? 1 : 0) != 0;
     settings.rectangle_visible =
         JsonInt(params_json, "rectangle_visible", settings.rectangle_visible ? 1 : 0) != 0;
     std::string why;
@@ -1321,7 +1319,7 @@ char* gexonet_query(const char* method, const char* params_json) {
                ",\"on_desktop\":" + flag(settings.on_desktop) +
                ",\"click_through\":" + flag(settings.click_through) +
                ",\"hide_on_fullscreen\":" + flag(settings.hide_on_fullscreen) +
-               ",\"stay_after_exit\":" + flag(settings.stay_after_exit) +
+
                ",\"hotkey_mouse_back\":" + flag(settings.hotkey_mouse_back) +
                ",\"hotkey_dashboard\":" + flag(settings.hotkey_dashboard) +
                ",\"rectangle_visible\":" + flag(settings.rectangle_visible) +

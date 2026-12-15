@@ -88,3 +88,16 @@ byte count still climbs while the rectangle is hidden, and that restoring
 twice leaves exactly one rectangle. What is not exercised: the actual mouse
 click on the button, and the switch's tap in a real session. Both send the
 commands the probe sends.
+
+## Exit is unconditional
+
+Exit in the tray menu stops the meter, closes the dashboard and closes the
+rectangle. There is no setting that changes what it means.
+
+There used to be one: a switch called «إنهاء» يُبقي «الاستهلاك المباشر» يعمل
+made Exit hide the window and leave the rectangle on screen. He asked for the
+opposite in his own words - closing the app for good from the tray deletes the
+rectangle - and a menu item whose name does not describe what it does is the
+defect, so the switch was removed from the window rather than left hidden. The
+window's own close button is unchanged and still only hides: closing a window
+is not exiting a program.

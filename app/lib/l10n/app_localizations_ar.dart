@@ -338,17 +338,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get showAll => 'عرض الكل';
 
   @override
-  String get stayAfterExit => '«إنهاء» يُبقي «الاستهلاك المباشر» يعمل';
-
-  @override
-  String get stayAfterExitBody =>
-      'يخصّ «إنهاء» في قائمة شريط المهام. مغلق: يوقف القياس ويُغلق «الاستهلاك المباشر». مفتوح: يتركهما يعملان، و«إيقاف المراقبة والإنهاء» هو المخرج. زر «إنهاء» في هذه النافذة يوقف كل شيء دائمًا.';
-
-  @override
-  String get rectangleHotkeysNoStay =>
-      'Ctrl+Alt+L يعيد الفأرة إلى «الاستهلاك المباشر». و«إنهاء» يوقف القياس ويُغلقه.';
-
-  @override
   String get showRectangle => 'إظهار الاستهلاك المباشر';
 
   @override
@@ -360,7 +349,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get quitStopsMeter =>
-      '«إنهاء» يوقف القياس ويُغلق «الاستهلاك المباشر»، مهما كان إعداد «إنهاء» في شريط المهام.';
+      '«إنهاء» يوقف القياس ويُغلق «الاستهلاك المباشر».';
 
   @override
   String notSaved(Object bytes) {
@@ -371,7 +360,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get stripStopped => 'توقّف القياس';
 
   @override
-  String get stripBehind => 'لسه ما اتسجلش';
+  String get stripBehind => 'لم يُسجَّل بعد';
 
   @override
   String get chartBeforeStop => 'آخر 30 دقيقة قبل توقّف القياس';

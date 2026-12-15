@@ -131,12 +131,13 @@ class _RectangleScreenState extends State<RectangleScreen> {
               : l10n.clickThroughBody,
         ),
         const SizedBox(height: 8),
+        /* Exit is unconditional now, so there is one sentence here and not a
+         * choice of two: the hotkey line no longer depends on a setting that
+         * decided whether Exit meant exit. */
         Text(
-            settings['stay_after_exit'] == true
-                ? (settings['hotkey_dashboard'] == false
-                    ? l10n.rectangleHotkeysTaken
-                    : l10n.rectangleHotkeys)
-                : l10n.rectangleHotkeysNoStay,
+            settings['hotkey_dashboard'] == false
+                ? l10n.rectangleHotkeysTaken
+                : l10n.rectangleHotkeys,
             style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
         // The gap between the second and the third group. It stays here so the
         // narrow layout keeps its order.
@@ -146,7 +147,6 @@ class _RectangleScreenState extends State<RectangleScreen> {
          * column had room, so this is what lets both columns fit a 720 window
          * instead of the pane scrolling 393 pixels. */
         groupTitle(l10n.groupOnClose),
-        switchRow('stay_after_exit', l10n.stayAfterExit, l10n.stayAfterExitBody),
         const SizedBox(height: 8),
         Text(l10n.quitStopsMeter,
             style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),

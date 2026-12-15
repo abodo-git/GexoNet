@@ -331,7 +331,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   const UINT kTrayMessage = WM_APP + 1;
   const int kTrayOpen = 1;
   const int kTrayExit = 2;
-  const int kTrayStop = 3;
   const int kTrayShowRectangle = 4;
   NOTIFYICONDATAW tray = {};
   bool tray_added = false;
@@ -346,17 +345,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   };
   /* Exit and Stop as named actions, so the tray items and the probe drive the
    * same code: a check that presses something else proves something else. */
-  auto do_exit = [&]() {
-    gx::DesktopSettings exit_settings;
-    std::string exit_error;
-    const bool stay = gx::LoadDesktopSettings(&exit_settings, &exit_error) &&
-                      exit_settings.stay_after_exit;
-    if (stay) {
-      ::ShowWindow(window.GetHandle(), SW_HIDE);
-    } else {
-      stop_everything();
-    }
-  };
+  /* Exit always means everything stops: the meter, the dashboard and the
+   * rectangle, which is in this process's job object. There used to be a setting
+   * that made Exit only hide the window, and it made the word on the menu
+   * untrue - the rectangle stayed on screen after a person had said exit. A
+   * control whose name does not describe what it does is the defect; the
+   * setting is gone rather than hidden. */
+  auto do_exit = [&]() { stop_everything(); };
   auto do_stop = [&]() { stop_everything(); };
   /* The tray is a second way back to a hidden rectangle, next to the switch in
    * the window. It saves the choice as well as showing the window: the loop
@@ -379,18 +374,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   const WPARAM kActionExit = 1;
   const WPARAM kActionStop = 2;
   auto tray_menu = [&]() {
-    gx::DesktopSettings menu_settings;
-    std::string menu_error;
-    const bool stay = gx::LoadDesktopSettings(&menu_settings, &menu_error) &&
-                      menu_settings.stay_after_exit;
     HMENU menu = ::CreatePopupMenu();
     ::AppendMenuW(menu, MF_STRING, kTrayOpen, L"Open GexoNet");
     ::AppendMenuW(menu, MF_STRING, kTrayShowRectangle, L"Show rectangle");
     ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     ::AppendMenuW(menu, MF_STRING, kTrayExit, L"Exit");
-    /* Offered only when Exit keeps the app running, because that is the case
-     * where a way to stop it is not otherwise obvious. */
-    if (stay) ::AppendMenuW(menu, MF_STRING, kTrayStop, L"Stop monitoring and exit");
     POINT cursor = {};
     ::GetCursorPos(&cursor);
     ::SetForegroundWindow(window.GetHandle());
@@ -401,7 +389,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     if (chosen == kTrayOpen) show_dashboard();
     if (chosen == kTrayShowRectangle) do_show_rectangle();
     if (chosen == kTrayExit) do_exit();
-    if (chosen == kTrayStop) do_stop();
   };
   if (!widget_mode) {
     tray.cbSize = sizeof(tray);
