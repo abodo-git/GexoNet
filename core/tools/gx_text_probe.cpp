@@ -43,7 +43,16 @@ IDWriteFontCollection* LoadCollection(IDWriteFactory5* factory, const wchar_t* p
     builder->Release();
     return nullptr;
   }
-  const HRESULT added = builder->AddFontFile(file);
+  /* Adding a file is on the second version of the builder; the first one only
+   * takes face references, which a file has to be turned into. */
+  IDWriteFontSetBuilder1* builder1 = nullptr;
+  HRESULT added = E_NOINTERFACE;
+  if (SUCCEEDED(builder->QueryInterface(__uuidof(IDWriteFontSetBuilder1),
+                                        reinterpret_cast<void**>(&builder1))) &&
+      builder1 != nullptr) {
+    added = builder1->AddFontFile(file);
+    builder1->Release();
+  }
   file->Release();
   IDWriteFontSet* set = nullptr;
   IDWriteFontCollection1* collection = nullptr;
