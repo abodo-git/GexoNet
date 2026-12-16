@@ -421,6 +421,10 @@ int main(int argc, char** argv) {
   /* Where to write a photograph of the rectangle, when the check has to look
    * at what the window drew rather than only that it exists. */
   std::string capture_path;
+  /* A photograph of a rectangle that is ALREADY running, with no launch and no
+   * kill: the capture step changes the settings under one process and photographs
+   * it between changes, so no frame can meet the previous launch shutting down. */
+  std::string attach_path;
   std::vector<std::string> app_args;
   for (int i = 1; i < argc; ++i) {
     const std::string arg(argv[i]);
@@ -432,6 +436,8 @@ int main(int argc, char** argv) {
       expect_widget_after_close = std::atoi(argv[++i]);
     } else if (arg == "--capture" && i + 1 < argc) {
       capture_path = argv[++i];
+    } else if (arg == "--attach" && i + 1 < argc) {
+      attach_path = argv[++i];
     } else if (arg == "--action" && i + 1 < argc) {
       const std::string which(argv[++i]);
       if (which == "exit") action = 1;
@@ -439,6 +445,27 @@ int main(int argc, char** argv) {
     } else {
       app_args.push_back(arg);
     }
+  }
+  if (!attach_path.empty()) {
+    /* The rectangle of an app that is already running: the window is created with
+     * the title "gexonet-rectangle" (app/windows/runner/native_card.cpp), and it
+     * is found by that name rather than by shape or by being a descendant of a
+     * process this program started - it started none. */
+    HWND widget = ::FindWindowW(nullptr, L"gexonet-rectangle");
+    if (widget == nullptr) {
+      std::printf("{\"capture\":\"failed\",\"reason\":\"no running rectangle window\"}\n");
+      return 1;
+    }
+    /* The card repaints on its own one-second timer; give it a full pass after
+     * the settings changed. */
+    ::Sleep(1200);
+    std::string detail;
+    if (!CaptureWindow(widget, attach_path, &detail)) {
+      std::printf("%s\n", detail.c_str());
+      return 1;
+    }
+    std::printf("%s\n", detail.c_str());
+    return 0;
   }
   if (app_args.empty()) return 2;
 

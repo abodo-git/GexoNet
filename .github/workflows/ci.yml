@@ -721,28 +721,41 @@ jobs:
           # photograph: that is what "no probe line at all" looked like, three
           # times, in different captures. Wait for the previous one, try three
           # times, and only then fail.
+          # One process, photographed between changes.
+          #
+          # Every frame used to launch the app and kill it, so each launch met the
+          # previous one still shutting down. Three runs in a row died there, and
+          # the fix each time was to wait longer, which is the wrong direction:
+          # the card reads its settings on every pass, so it does not need a new
+          # process to change mode, language or limit. The app is started once,
+          # the settings are written under it, and each photograph is of the
+          # running window.
+          $script:launched = $false
           function Photograph([string]$path, [string]$label) {
-            for ($try = 1; $try -le 4; $try++) {
+            if (-not $script:launched) {
+              Start-Process -FilePath $app | Out-Null
+              $script:launched = $true
+              # Wait for the rectangle to exist and to have drawn something: the
+              # first attach is the wait, and it writes the first frame.
               for ($wait = 0; $wait -lt 60; $wait++) {
-                $left = @(Get-Process gexonet -ErrorAction SilentlyContinue).Count
-                if ($left -eq 0) { break }
-                Start-Sleep -Milliseconds 250
+                Start-Sleep -Milliseconds 500
+                $probeOut = (& $probe --attach $path 2>&1 | Out-String)
+                $probeCode = $LASTEXITCODE
+                if ($probeOut.Trim().Length -gt 0) { Write-Host $probeOut.Trim() }
+                if ($probeCode -eq 0) { return }
+                if (@(Get-Process gexonet -ErrorAction SilentlyContinue).Count -eq 0) { break }
               }
-              # The probe's own line is the only thing that says why a photograph
-              # failed - the window missing, blank, or the app never starting.
-              # It used to be printed straight through, so a probe that exited
-              # without saying anything left "capture failed" and no reason.
-              $probeOut = (& $probe $app --capture $path 2>&1 | Out-String)
-              $probeCode = $LASTEXITCODE
-              if ($probeOut.Trim().Length -gt 0) { Write-Host $probeOut.Trim() }
-              else { Write-Host "the probe printed nothing and exited $probeCode for $label" }
-              if ($probeCode -eq 0) { return }
-              Write-Host "capture failed, attempt $try of 4: $label"
-              Get-Process gexonet -ErrorAction SilentlyContinue |
-                Stop-Process -Force -ErrorAction SilentlyContinue
-              Start-Sleep -Seconds 3
+              Write-Host "::error::The app was started and no rectangle window could be photographed for $label. The probe's line above says whether the window was missing, blank or unwritable."
+              exit 1
             }
-            Write-Host "::error::The rectangle was not photographed after three attempts: $label. The probe's JSON line above says whether the window was missing, blank or unwritable."
+            # The probe waits 1.2 seconds itself, one repaint of the card's own
+            # timer, so a setting written just before this call is on screen.
+            $probeOut = (& $probe --attach $path 2>&1 | Out-String)
+            $probeCode = $LASTEXITCODE
+            if ($probeOut.Trim().Length -gt 0) { Write-Host $probeOut.Trim() }
+            else { Write-Host "the probe printed nothing and exited $probeCode for $label" }
+            if ($probeCode -eq 0) { return }
+            Write-Host "::error::The rectangle could not be photographed for $label (probe exit $probeCode). The line above says whether the window was missing, blank or unwritable."
             exit 1
           }
           # Start from the rectangle showing: this step is about hiding it.
@@ -921,6 +934,10 @@ jobs:
           }
           python -c $setMode $db mode "0"
           python -c $setLocale $db locale "en"
+          # The one process this step started, ended here rather than by the next
+          # photograph's launch.
+          Get-Process gexonet -ErrorAction SilentlyContinue |
+            Stop-Process -Force -ErrorAction SilentlyContinue
       - name: Keep the photograph
         if: always()
         uses: actions/upload-artifact@v4
