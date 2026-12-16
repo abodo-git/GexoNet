@@ -210,7 +210,16 @@ void ReadFigures(Core* core, Figures* figures) {
   figures->today_up = today_up > 0 ? today_up : 0;
   figures->peak_name = TextAfterKey(live, "last_app_name");
   if (figures->peak_name.empty()) figures->peak_name = TextAfterKey(live, "top_name");
-  figures->mode = static_cast<int>(gx::NumberAfterKey(live, "mode"));
+  /* The mode is a setting he wrote, so it is read from the settings table
+   * itself. Reading it only out of the published figures made this window's
+   * mode depend on another process having published since the setting changed:
+   * the strip painted from the previous photo's record and drew «حساب الشهر»
+   * for every mode, which is what four identical mode frames were. */
+  const std::string mode_setting = core->Ask("settings.get", "{\"key\":\"mode\"}");
+  const long long stored_mode = gx::NumberAfterKey(mode_setting, "value");
+  figures->mode = (stored_mode >= 0 && stored_mode <= 2)
+                      ? static_cast<int>(stored_mode)
+                      : static_cast<int>(gx::NumberAfterKey(live, "mode"));
   figures->package_bytes = gx::NumberAfterKey(live, "package_bytes");
   figures->remaining_bytes = gx::NumberAfterKey(live, "remaining_bytes");
   figures->published_at = gx::NumberAfterKey(live, "ts");
