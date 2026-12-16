@@ -331,8 +331,11 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
    * first, so it sits where the reading starts. */
   const int down_left = rtl ? second_left : first_left;
   const int up_left = rtl ? first_left : second_left;
-  const UINT down_edge = rtl ? far_edge : near_edge;
-  const UINT up_edge = rtl ? near_edge : far_edge;
+  /* The download figure sits where the reading starts and is aligned to that
+   * edge, in both languages: left in English, right in Arabic. The reference
+   * frames are the same picture read in two directions, not two layouts. */
+  const UINT down_edge = near_edge;
+  const UINT up_edge = far_edge;
 
   if (!figures.available) {
     RECT box = {margin, 0, width - margin, height};
@@ -410,7 +413,9 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
   std::wstring peak = FormatRate(figures.peak_bps);
   if (!figures.peak_name.empty()) peak += L"  " + figures.peak_name;
   RECT peak_box = {margin, height - 24, width - margin, height - 4};
-  DrawTextIn(dc, peak, peak_box, 12, kText, far_edge, rtl);
+  /* The program line sits at the far end in English and the near end in
+   * Arabic, which is the same corner of the card in both. */
+  DrawTextIn(dc, peak, peak_box, 12, kText, rtl ? near_edge : far_edge, rtl);
 }
 
 }  // namespace
