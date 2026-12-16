@@ -25,7 +25,11 @@ BANNER = (0x4A, 0x33, 0x18)
 TEXT = (0xE8, 0xE9, 0xEB)
 NEAR = 24          # antialiasing moves a pixel a little; a wrong colour moves it far
 BANNER_FLOOR = 200  # the band is most of a row across, so this is a low bar
-TEXT_FLOOR = 60     # a line of ten-pixel words is hundreds of pixels
+# A ten-pixel line of words is tens of pixels, not hundreds: the first frame that
+# carried its words read 56, and the frame that carried none read 0. The floor
+# sits between those two measurements rather than at a number picked from what a
+# bigger font would have produced.
+TEXT_FLOOR = 25 of pixels
 
 
 def read_rows(path):

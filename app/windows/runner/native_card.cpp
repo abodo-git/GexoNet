@@ -326,6 +326,18 @@ void DrawTextIn(HDC dc, const std::wstring& text, RECT box, int pixels, COLORREF
   gx::text::Draw(dc, text, box, pixels, arabic, arabic, colour, align, kCard);
 }
 
+/* The same, on something other than the card's own colour.
+ *
+ * The shaper blits a bitmap the size of the box, filled with the colour the box
+ * already holds. On the banner that fill was the card colour, so drawing the
+ * banner's words painted the card colour over the band and left the amber only
+ * in the margins: the frame showed words on a dark band, which is why the text
+ * count read 56 where the band was meant to be amber. */
+void DrawTextOn(HDC dc, const std::wstring& text, RECT box, int pixels, COLORREF colour,
+                COLORREF background, gx::text::Align align, bool arabic) {
+  gx::text::Draw(dc, text, box, pixels, arabic, arabic, colour, align, background);
+}
+
 /* The card, laid out in the order the reference frame has it: the two speeds
  * with their names, the day's two directions under them, the column chart, and
  * the program that last moved bytes along the bottom. */
@@ -474,7 +486,7 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
     ::FillRect(dc, &strip, banner);
     ::DeleteObject(banner);
     RECT text = {margin, 0, width - margin, banner_height};
-    DrawTextIn(dc, figures.alert_text, text, 10, kText, gx::text::Align::Start, rtl);
+    DrawTextOn(dc, figures.alert_text, text, 10, kText, kAlert, gx::text::Align::Start, rtl);
   }
 }
 
