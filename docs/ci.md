@@ -130,3 +130,26 @@ prints those lines beside each photograph, and the step FAILS when the file is m
 A missing trace is the strongest signal in the set - it is what said the Dart card was
 not running at all - so it is a failure, never a warning. A picture with no line behind
 it is how a set of goldens came to describe a card nobody sees.
+
+**A photograph is read from the screen, and only from the screen once the window is proved
+to be at those pixels.** Asking a window to paint itself - `PrintWindow` - does not copy
+pixels: it sends `WM_PRINTCLIENT` to the target, so the target's paint handler runs in the
+*caller's* process and thread. The card's paint path is the app's own code, built for the
+app's process, drawing with a DirectWrite factory, fonts and brushes that live there; run
+inside the probe it is drawing with another process's state. On 16 December 2026 that took
+the probe down with an access violation (`0xC0000005`) while photographing the banner, with
+the app still alive a second earlier. The fault was in the probe, not the card - and it was
+a warning, because any screenshot, thumbnail or preview feature added later would make the
+same call on a user's machine and fail the same way.
+
+So the probe captures from the screen first, and `PrintWindow` survives only as a last
+resort for a window a screen capture cannot trust. When it runs it prints that it is running
+the app's paint code in this process.
+
+A screen capture reads pixels, so the picture is worth nothing unless the window is what is
+at those pixels. Before it trusts a frame the probe proves the window is visible, topmost,
+the size the card is meant to be (320x190), wholly on the desktop, and that the window owning
+each of five points inside the rectangle is the card and not something drawn in front of it.
+If that proof fails the probe refuses the screen route; if neither route then produces a
+picture, the frame FAILS rather than saving a picture of the desktop. `unobscured` in the
+probe's JSON says which of the two it was.

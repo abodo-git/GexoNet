@@ -187,11 +187,59 @@ bool WriteBmp(const std::string& path, const unsigned char* rgba, int width, int
   return true;
 }
 
+/* A screen capture reads pixels, so it is only worth something when the window
+ * is the thing at those pixels. This proves that before anything is trusted, and
+ * returns an empty string only when every part holds: the window is visible, it
+ * is topmost, it is the size the card is meant to be, it lies wholly on the
+ * desktop, and the window that owns each of five points inside the rectangle is
+ * this window and not something drawn in front of it. */
+std::string UnobscuredProblem(HWND window, const RECT& rect) {
+  char problem[256];
+  if (!::IsWindowVisible(window)) return "the window is not visible";
+  const LONG_PTR extended = ::GetWindowLongPtrW(window, GWL_EXSTYLE);
+  if ((extended & WS_EX_TOPMOST) == 0) return "the window is not topmost";
+  const int width = rect.right - rect.left;
+  const int height = rect.bottom - rect.top;
+  if (width != 320 || height != 190) {
+    std::snprintf(problem, sizeof(problem),
+                  "the window is %dx%d, not the 320x190 the card is", width, height);
+    return problem;
+  }
+  const int left = ::GetSystemMetrics(SM_XVIRTUALSCREEN);
+  const int top = ::GetSystemMetrics(SM_YVIRTUALSCREEN);
+  const int right = left + ::GetSystemMetrics(SM_CXVIRTUALSCREEN);
+  const int bottom = top + ::GetSystemMetrics(SM_CYVIRTUALSCREEN);
+  if (rect.left < left || rect.top < top || rect.right > right || rect.bottom > bottom) {
+    std::snprintf(problem, sizeof(problem),
+                  "the window at %ld,%ld %ldx%ld is not wholly on the desktop",
+                  static_cast<long>(rect.left), static_cast<long>(rect.top),
+                  static_cast<long>(width), static_cast<long>(height));
+    return problem;
+  }
+  const POINT probes[5] = {
+      {rect.left + width / 2, rect.top + height / 2},
+      {rect.left + width / 4, rect.top + height / 4},
+      {rect.right - width / 4, rect.top + height / 4},
+      {rect.left + width / 4, rect.bottom - height / 4},
+      {rect.right - width / 4, rect.bottom - height / 4},
+  };
+  for (const POINT& probe : probes) {
+    HWND owner = ::WindowFromPoint(probe);
+    if (owner != nullptr) owner = ::GetAncestor(owner, GA_ROOT);
+    if (owner != window) {
+      std::snprintf(problem, sizeof(problem),
+                    "the window at %ld,%ld is not this card", static_cast<long>(probe.x),
+                    static_cast<long>(probe.y));
+      return problem;
+    }
+  }
+  return std::string();
+}
+
 /* Returns true when a picture was written. The JSON in |detail| says where,
  * how big, which route painted it and how many distinct colours it holds, so a
  * blank window is reported as blank rather than as a success. */
-bool CaptureWindow(HWND window, const std::string& path, std::string* detail,
-                   bool prefer_screen = false) {
+bool CaptureWindow(HWND window, const std::string& path, std::string* detail) {
   RECT rect = {};
   if (!::GetWindowRect(window, &rect)) {
     *detail = "{\"capture\":\"failed\",\"reason\":\"the window has no rectangle\"}";
@@ -224,21 +272,52 @@ bool CaptureWindow(HWND window, const std::string& path, std::string* detail,
     return false;
   }
   HGDIOBJ previous = ::SelectObject(memory, bitmap);
-  /* PrintWindow runs the TARGET window's paint handler in THIS process and
-   * thread. The card's paint path is the app's own code, built for its own
-   * process, and on 16 Dec it took the probe down with an access violation
-   * (0xC0000005) while photographing the banner - a crash inside a call that was
-   * only supposed to read pixels. The attach route therefore takes the picture
-   * off the screen, where the window is topmost and unobstructed by definition,
-   * and never runs another process's drawing code. */
-  const bool painted =
-      !prefer_screen && ::PrintWindow(window, memory, PW_RENDERFULLCONTENT) != FALSE;
-  int colours = DistinctColours(static_cast<const unsigned char*>(bits), width, height);
-  const char* route = painted ? "printwindow" : "screen";
-  if (!painted || colours < 2) {
-    ::BitBlt(memory, 0, 0, width, height, screen, rect.left, rect.top, SRCCOPY);
+  /* Screen first: it reads pixels and never runs another process's code.
+   * PrintWindow does the opposite - it sends WM_PRINTCLIENT to the target, so the
+   * target's paint handler runs HERE, in the probe's own process and thread, with
+   * another process's DirectWrite factory, fonts and brushes. On 16 Dec that took
+   * the probe down with an access violation (0xC0000005) while photographing the
+   * banner. It stays only as a last resort, for a window a screen capture cannot
+   * trust, and it says so when it runs. */
+  const std::string problem = UnobscuredProblem(window, rect);
+  int colours = 0;
+  const char* route = "screen";
+  bool captured = false;
+  if (problem.empty()) {
+    captured = ::BitBlt(memory, 0, 0, width, height, screen, rect.left, rect.top, SRCCOPY) != FALSE;
     colours = DistinctColours(static_cast<const unsigned char*>(bits), width, height);
-    route = "screen";
+    /* Fewer than two colours is a blank rectangle, not a picture of the card. */
+    if (!captured || colours < 2) {
+      *detail = "{\"capture\":\"failed\",\"route\":\"screen\",\"reason\":\"the screen "
+                "capture came back blank\"}";
+      ::SelectObject(memory, previous);
+      ::DeleteObject(bitmap);
+      ::DeleteDC(memory);
+      ::ReleaseDC(nullptr, screen);
+      return false;
+    }
+  } else {
+    std::fprintf(stderr,
+                 "capture: screen route refused (%s); falling back to PrintWindow, which runs "
+                 "the app's paint code in this process\n",
+                 problem.c_str());
+    captured = ::PrintWindow(window, memory, PW_RENDERFULLCONTENT) != FALSE;
+    colours = DistinctColours(static_cast<const unsigned char*>(bits), width, height);
+    route = "printwindow";
+    if (!captured || colours < 2) {
+      char failed[512];
+      std::snprintf(failed, sizeof(failed),
+                    "{\"capture\":\"failed\",\"route\":\"printwindow\",\"unobscured\":false,"
+                    "\"problem\":\"%s\",\"reason\":\"neither route produced a picture of the "
+                    "card\"}",
+                    problem.c_str());
+      *detail = failed;
+      ::SelectObject(memory, previous);
+      ::DeleteObject(bitmap);
+      ::DeleteDC(memory);
+      ::ReleaseDC(nullptr, screen);
+      return false;
+    }
   }
   ::GdiFlush();
   const bool written =
@@ -248,11 +327,12 @@ bool CaptureWindow(HWND window, const std::string& path, std::string* detail,
   ::DeleteDC(memory);
   ::ReleaseDC(nullptr, screen);
 
-  char buffer[512];
+  char buffer[768];
   std::snprintf(buffer, sizeof(buffer),
                 "{\"capture\":\"%s\",\"width\":%d,\"height\":%d,\"route\":\"%s\","
-                "\"colours\":%d,\"written\":%s}",
-                path.c_str(), width, height, route, colours, written ? "true" : "false");
+                "\"unobscured\":%s,\"colours\":%d,\"written\":%s}",
+                path.c_str(), width, height, route, problem.empty() ? "true" : "false", colours,
+                written ? "true" : "false");
   *detail = buffer;
   return written && colours >= 2;
 }
@@ -469,7 +549,7 @@ int main(int argc, char** argv) {
      * the settings changed. */
     ::Sleep(1200);
     std::string detail;
-    if (!CaptureWindow(widget, attach_path, &detail, /*prefer_screen=*/true)) {
+    if (!CaptureWindow(widget, attach_path, &detail)) {
       std::printf("%s\n", detail.c_str());
       return 1;
     }
