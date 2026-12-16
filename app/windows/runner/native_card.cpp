@@ -310,7 +310,7 @@ void Trace(const char* what) {
   std::wstring path(temp);
   path += L"gexonet-runner.log";
   FILE* file = nullptr;
-  if (::fopen_s(&file, path.c_str(), "a") != 0 || file == nullptr) return;
+  if (::_wfopen_s(&file, path.c_str(), L"a") != 0 || file == nullptr) return;
   std::fprintf(file, "%llu %s\n",
                static_cast<unsigned long long>(::GetTickCount64()), what);
   std::fclose(file);
