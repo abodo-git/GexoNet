@@ -379,8 +379,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       /* Whether the dashboard is on screen, written down when it changes: with
        * the rectangle in this process, a dashboard that disappeared is either
        * hidden or destroyed and the two read the same from outside. */
-      static bool dashboard_was_visible = true;
       const bool dashboard_visible = ::IsWindowVisible(window.GetHandle()) != 0;
+      static bool dashboard_was_visible = dashboard_visible;
       if (dashboard_visible != dashboard_was_visible) {
         dashboard_was_visible = dashboard_visible;
         gxcard::Trace(dashboard_visible ? "the dashboard is visible"

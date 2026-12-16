@@ -519,7 +519,10 @@ int main(int argc, char** argv) {
     widget = counter.widget;
     windows_all = counter.all;
     captioned = counter.captioned;
-    if (widget > 0) break;
+    /* Both windows, not just the rectangle: the dashboard is shown a moment
+     * after it is created, so a count taken the instant the rectangle appears
+     * measures a dashboard that is not on screen yet and reads it as missing. */
+    if (widget > 0 && counter.captioned > 0) break;
   }
 
   /* The photograph, taken while the app is still running: the probe kills
