@@ -380,14 +380,19 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
   DrawTextIn(dc, up_label, up_name, 9, kMuted, up_edge, rtl);
 
   const std::wstring today = rtl ? L"اليوم" : L"Today";
-  RECT down_today = {down_left, 56, down_left + column, 72};
-  DrawTextIn(dc, FormatBytes(figures.today_down), down_today, 10, kText, down_edge, rtl);
-  RECT up_today = {up_left, 56, up_left + column, 72};
-  DrawTextIn(dc, FormatBytes(figures.today_up), up_today, 10, kText, up_edge, rtl);
-  RECT down_today_label = {down_left, 70, down_left + column, 84};
-  DrawTextIn(dc, today, down_today_label, 9, kMuted, down_edge, rtl);
-  RECT up_today_label = {up_left, 70, up_left + column, 84};
-  DrawTextIn(dc, today, up_today_label, 9, kMuted, up_edge, rtl);
+  /* The day's total and the word for it on one line, in the order each language
+   * reads: "2.6 GB Today" and "اليوم 2.6 GB". They were two boxes, one under the
+   * other, which put a line on the card the reference frame does not have. */
+  const std::wstring down_today_text = rtl
+      ? today + L" " + FormatBytes(figures.today_down)
+      : FormatBytes(figures.today_down) + L" " + today;
+  const std::wstring up_today_text = rtl
+      ? today + L" " + FormatBytes(figures.today_up)
+      : FormatBytes(figures.today_up) + L" " + today;
+  RECT down_today = {down_left, 55, down_left + column, 71};
+  DrawTextIn(dc, down_today_text, down_today, 10, kText, down_edge, rtl);
+  RECT up_today = {up_left, 55, up_left + column, 71};
+  DrawTextIn(dc, up_today_text, up_today, 10, kText, up_edge, rtl);
 
   /* The columns. Each one is the minute's download at the bottom in the down
    * colour with its upload stacked on top in the up colour, scaled to the
