@@ -115,13 +115,6 @@ LRESULT CALLBACK WidgetWindowProc(HWND window, UINT message, WPARAM wparam, LPAR
 
 }  // namespace
 
-namespace {
-
-/* The rectangle's window and engine, when it is running in this process. Kept
- * for the life of the process: it is one window, and freeing it would leave a
- * dangling handle behind every caller that found it by name. */
-FlutterWindow* g_widget_window = nullptr;
-
 /* A line per lifecycle step, in a file the build check prints when a window
  * does not come back. Two windows in one process is exactly the shape where a
  * window that is hidden and a window that is destroyed look the same from
@@ -137,6 +130,14 @@ void TraceLog(const char* what) {
                static_cast<unsigned long long>(::GetTickCount64()), what);
   std::fclose(file);
 }
+
+namespace {
+
+/* The rectangle's window and engine, when it is running in this process. Kept
+ * for the life of the process: it is one window, and freeing it would leave a
+ * dangling handle behind every caller that found it by name. */
+FlutterWindow* g_widget_window = nullptr;
+
 
 /* Which guard this process took: "global" when the machine-wide object could
  * be created, "local" when the privilege for one was not there. Recorded where
