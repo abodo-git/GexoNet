@@ -239,6 +239,12 @@ jobs:
           & $probe $app --lifecycle --action close --expect-widget-after-close 1
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::error::Closing the window stopped the app."
+            # Which module faulted, if the process did not simply quit: the
+            # trace says the loop never ended, so the question is now where the
+            # process died rather than which path it took out.
+            $events = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 10 -ErrorAction SilentlyContinue |
+                      Where-Object { $_.Message -match 'gexonet' }
+            foreach ($event in $events) { Write-Host "crash event: $($event.TimeGenerated)"; Write-Host $event.Message }
             # What the runner did to its windows, step by step: with two windows
             # in one process, "the rectangle went away" has four possible causes
             # and the trace names the one that happened.
@@ -320,6 +326,11 @@ jobs:
           $trace = Join-Path $env:TEMP 'gexonet-runner.log'
           if (Test-Path $trace) { Write-Host "runner trace:"; Get-Content $trace | ForEach-Object { Write-Host "  $_" } }
           else { Write-Host "the runner wrote no trace" }
+          # A process that stops without a line of its own did not quit; the
+          # event log says which module it died in.
+          $events = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 10 -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Message -match 'gexonet' }
+          foreach ($event in $events) { Write-Host "crash event: $($event.TimeGenerated)"; Write-Host $event.Message }
           Stop-Process -Name gexonet -Force -ErrorAction SilentlyContinue
           if ($before -lt 1) {
             Write-Host "::error::The first launch left nothing running, so a second one cannot be judged."
