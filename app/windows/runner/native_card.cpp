@@ -508,8 +508,8 @@ void DrawBanner(HDC dc, const Figures& figures, bool rtl, int width, int margin,
  * Under it the three facts that make it mean something - the package, what today
  * has used, and when it renews - and no speed anywhere, because a person reading
  * this mode is asking a different question. */
-void PaintWhatsLeft(HDC dc, const Figures& figures, bool rtl, int width, int margin,
-                    int shift) {
+void PaintWhatsLeft(HDC dc, const Figures& figures, bool rtl, int width, int height,
+                    int margin, int shift) {
   const std::wstring label = rtl ? L"\u0627\u0644\u0628\u0627\u0642\u064A" : L"Left";
   const std::wstring package_word = rtl ? L"\u0627\u0644\u0628\u0627\u0642\u0629" : L"Package";
   const std::wstring renew_word = rtl ? L"\u064A\u062A\u062C\u062F\u062F \u0641\u064A" : L"Renews on";
@@ -536,11 +536,30 @@ void PaintWhatsLeft(HDC dc, const Figures& figures, bool rtl, int width, int mar
       current && figures.renew_day > 0
           ? renew_word + L"  " + gx::text::IsolateFigure(std::to_wstring(figures.renew_day), rtl)
           : renew_word + L"  " + dash;
-  RECT package_box = {margin, 66 + shift, width - margin, 80 + shift};
+  /* The three facts spread down the card instead of stacking under the figure.
+   *
+   * Measured at the size the card opens at, 320 by 190: mode 1's content ended at
+   * row 108 of 190, so 43 percent of the card was empty below it and the face
+   * read as something that had failed to load. The window is his to resize and
+   * the mode is a choice inside it, so the card does not shrink to its content -
+   * it would change size every time he switched modes - and the content takes the
+   * height it is given instead. Where the height cannot separate three lines, they
+   * stack as they did before. */
+  const int line_height = 14;
+  const int first_top = 66 + shift;
+  const int last_top = height - 12 - line_height;
+  int tops[3] = {first_top, first_top + 16, first_top + 32};
+  if (last_top - first_top >= 2 * line_height) {
+    const int gap = (last_top - first_top) / 2;
+    tops[0] = first_top;
+    tops[1] = first_top + gap;
+    tops[2] = last_top;
+  }
+  RECT package_box = {margin, tops[0], width - margin, tops[0] + line_height};
   DrawTextIn(dc, package_line, package_box, 10, kText, gx::text::Align::Start, rtl);
-  RECT today_box = {margin, 82 + shift, width - margin, 96 + shift};
+  RECT today_box = {margin, tops[1], width - margin, tops[1] + line_height};
   DrawTextIn(dc, today_line, today_box, 10, kText, gx::text::Align::Start, rtl);
-  RECT renew_box = {margin, 98 + shift, width - margin, 112 + shift};
+  RECT renew_box = {margin, tops[2], width - margin, tops[2] + line_height};
   DrawTextIn(dc, renew_line, renew_box, 10, kText, gx::text::Align::Start, rtl);
 }
 
@@ -628,7 +647,7 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
    * nothing of the others': a mode that shows the speed must not show the
    * totals, and a mode about the month must not show today's rate. */
   if (figures.mode == 1) {
-    PaintWhatsLeft(dc, figures, rtl, width, margin, shift);
+    PaintWhatsLeft(dc, figures, rtl, width, height, margin, shift);
     DrawBanner(dc, figures, rtl, width, margin, banner_height);
     return;
   }
