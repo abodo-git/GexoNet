@@ -291,6 +291,48 @@ void main() {
     await expectLater(find.byType(WidgetCard), matchesGoldenFile('goldens/rectangle.png'));
   });
 
+  /* A series with a shape. The other card goldens draw a series where every
+   * minute carries the same traffic, so the chart is a flat wall: it can show
+   * that columns exist, and nothing about the chart's own shape - a peak marker
+   * drawn against it lands on the top edge and is invisible. This fixture has
+   * one loud minute in a quiet half hour. */
+  for (final String locale in <String>['en', 'ar']) {
+    testWidgets('golden rectangle with a peak, $locale', skip: !Platform.isLinux,
+        (WidgetTester tester) async {
+      await loadRealFonts();
+      tester.view.physicalSize = const Size(320, 190);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final FakeCore core = FakeCore(
+          nowSeconds: DateTime(2026, 12, 11, 14, 30).millisecondsSinceEpoch ~/ 1000,
+          minutePattern: const <int>[
+        120000, 90000, 400000, 250000, 1200000, 300000, 90000, 60000,
+        180000, 240000, 90000, 120000, 3000000, 600000, 240000, 120000,
+        90000, 400000, 2400000, 120000, 90000, 60000, 300000, 120000,
+        180000, 90000, 60000, 240000, 120000, 90000,
+      ]);
+      core.settings['live'] = jsonEncode(<String, dynamic>{
+        'down_bps': 42500000,
+        'up_bps': 3100000,
+        'top_app_bps': 18400000,
+        'events': 1200,
+        'bytes': 3000000000,
+        'today_down_bytes': 2600000000,
+        'today_up_bytes': 400000000,
+        'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
+        'top_name': 'chrome.exe',
+      });
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: WidgetCard(core: core, clock: () => DateTime(2026, 12, 11, 14, 30)),
+      ));
+      await tester.pump(const Duration(milliseconds: 200));
+      await expectLater(find.byType(WidgetCard),
+          matchesGoldenFile('goldens/rectangle_peak_$locale.png'));
+    });
+  }
+
   testWidgets('golden rectangle at its minimum size', skip: !Platform.isLinux,
       (WidgetTester tester) async {
     await loadRealFonts();
