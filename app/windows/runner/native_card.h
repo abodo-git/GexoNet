@@ -36,6 +36,12 @@ void SetPreviousProc(WNDPROC previous);
  * and returns its window. Returns nullptr and fills |error| when it cannot. */
 HWND CreateNative(std::string* error);
 
+/* One line per lifecycle step, in %TEMP%\gexonet-runner.log, which the build
+ * check prints when a window does not come back. With two windows in one
+ * process, a window that was hidden and a window that was destroyed look the
+ * same from outside, and the log is what tells them apart without a guess. */
+void Trace(const char* what);
+
 }  // namespace gxcard
 
 #endif  // RUNNER_NATIVE_CARD_H_

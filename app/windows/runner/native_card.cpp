@@ -304,6 +304,18 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures) {
 
 }  // namespace
 
+void Trace(const char* what) {
+  wchar_t temp[MAX_PATH] = {0};
+  if (::GetTempPathW(MAX_PATH, temp) == 0) return;
+  std::wstring path(temp);
+  path += L"gexonet-runner.log";
+  FILE* file = nullptr;
+  if (::fopen_s(&file, path.c_str(), "a") != 0 || file == nullptr) return;
+  std::fprintf(file, "%llu %s\n",
+               static_cast<unsigned long long>(::GetTickCount64()), what);
+  std::fclose(file);
+}
+
 void SetPreviousProc(WNDPROC previous) { g_previous_proc = previous; }
 
 LRESULT CALLBACK BehaviourProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
@@ -392,6 +404,7 @@ LRESULT CALLBACK BehaviourProc(HWND window, UINT message, WPARAM wparam, LPARAM 
 }
 
 HWND CreateNative(std::string* error) {
+  Trace("creating the rectangle window");
   EnsureFonts();
   const HINSTANCE instance = ::GetModuleHandleW(nullptr);
   WNDCLASSEXW window_class = {};
@@ -424,6 +437,7 @@ HWND CreateNative(std::string* error) {
   ::SetTimer(window, 1, 1000, nullptr);
   ::ShowWindow(window, SW_SHOW);
   ::UpdateWindow(window);
+  Trace("rectangle window shown");
   return window;
 }
 

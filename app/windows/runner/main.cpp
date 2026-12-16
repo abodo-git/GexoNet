@@ -473,13 +473,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
  * figures the dashboard publishes. */
 bool StartWidgetWindow() {
   if (::FindWindowW(nullptr, L"gexonet-rectangle") != nullptr) return true;
-  TraceLog("creating the rectangle window");
   std::string error;
   if (gxcard::CreateNative(&error) == nullptr) {
     const std::string line = "the rectangle window could not be created: " + error;
-    TraceLog(line.c_str());
+    gxcard::Trace(line.c_str());
     return false;
   }
-  TraceLog("rectangle window shown");
   return true;
 }
