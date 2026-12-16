@@ -758,11 +758,25 @@ jobs:
             Write-Host "::error::The rectangle with the banner was not photographed in Arabic."
             exit 1
           }
+          # A band that exists and a band with words in it are two facts, and the
+          # first version of this banner had only the first: the figures painted
+          # their own background over the words and every text check passed. This
+          # reads the picture where the picture is the product.
+          python tools/check_banner_frame.py $shotAlertAr
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::The Arabic banner frame is a band without words."
+            exit 1
+          }
           python -c $setLocale $db locale "en"
           python -c $insertAlert $db
           & $probe $app --capture $shotAlert
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::error::The rectangle with the banner was not photographed in English."
+            exit 1
+          }
+          python tools/check_banner_frame.py $shotAlert
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::The English banner frame is a band without words."
             exit 1
           }
       - name: Keep the photograph
