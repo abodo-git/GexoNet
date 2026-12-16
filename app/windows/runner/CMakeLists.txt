@@ -45,10 +45,11 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 # The widget geometry rules are shared with the native core and tested there,
 # so the runner compiles the same file instead of keeping a second copy.
 target_sources(${BINARY_NAME} PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../../core/src/win/text_shaping.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../../core/src/common/widget_geometry.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../../core/src/win/desktop_settings.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../../core/src/win/firewall.cpp")
-target_link_libraries(${BINARY_NAME} PRIVATE "ole32.lib" "oleaut32.lib")
+target_link_libraries(${BINARY_NAME} PRIVATE "ole32.lib" "oleaut32.lib" "dwrite.lib")
 target_include_directories(${BINARY_NAME} PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/../../../core/src")
 

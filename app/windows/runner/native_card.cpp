@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "common/json_field.h"
+#include "win/text_shaping.h"
 #include "overlay_behavior.h"
 #include "win/desktop_settings.h"
 
@@ -244,34 +245,24 @@ void EnsureFonts() {
       directory + L"data\\flutter_assets\\assets\\fonts\\IBMPlexSans-Regular.ttf";
   const std::wstring arabic =
       directory + L"data\\flutter_assets\\assets\\fonts\\IBMPlexSansArabic-Regular.ttf";
-  const int latin_added = ::AddFontResourceExW(latin.c_str(), FR_PRIVATE, nullptr);
-  const int arabic_added = ::AddFontResourceExW(arabic.c_str(), FR_PRIVATE, nullptr);
-  /* The faces are the card's typeface, so whether they were taken is worth a
-   * line: a window drawn in the fallback face looks like a font that was found
-   * until the two pictures are put side by side. */
+  /* The faces go to the shared shaper, which the check measures and this window
+   * draws through: one setup, so the numbers the check prints describe the card
+   * and not a copy of it. */
+  gx::text::Configure(latin, arabic);
   char line[320];
-  std::snprintf(line, sizeof(line),
-                "fonts: %d latin, %d arabic added (error %lu)", latin_added,
-                arabic_added, static_cast<unsigned long>(::GetLastError()));
+  std::snprintf(line, sizeof(line), "fonts: %s", gx::text::Ready() ? "loaded" : "missing");
   Trace(line);
 }
 
 /* The height is in pixels, not points: the window is measured in pixels, the
  * reference frames are pixels, and a font sized in points moves with the
- * monitor's scaling while the layout around it does not. */
-void DrawTextIn(HDC dc, const std::wstring& text, RECT box, int pixels,
-                COLORREF colour, UINT format, bool arabic) {
-  const wchar_t* face = arabic ? L"IBM Plex Sans Arabic" : L"IBM Plex Sans";
-  HFONT font = ::CreateFontW(-pixels, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-                             DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
-                             CLEARTYPE_QUALITY, DEFAULT_PITCH, face);
-  HGDIOBJ previous = ::SelectObject(dc, font);
-  ::SetTextColor(dc, colour);
-  ::SetBkMode(dc, TRANSPARENT);
-  ::DrawTextW(dc, text.c_str(), -1, &box,
-              format | DT_SINGLELINE | DT_NOPREFIX | DT_VCENTER);
-  ::SelectObject(dc, previous);
-  ::DeleteObject(font);
+ * monitor's scaling while the layout around it does not.
+ *
+ * The drawing itself is the shared shaper's, which is also what the check
+ * measures - the reason there is one file for both and not two. */
+void DrawTextIn(HDC dc, const std::wstring& text, RECT box, int pixels, COLORREF colour,
+                gx::text::Align align, bool arabic) {
+  gx::text::Draw(dc, text, box, pixels, arabic, arabic, colour, align, kCard);
 }
 
 /* The same rule the Dart formatter uses, because the two pictures are meant to
@@ -339,11 +330,6 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
   ::DeleteObject(card);
 
   const bool rtl = figures.rtl;
-  const UINT right = DT_RIGHT;
-  const UINT left = DT_LEFT;
-  const UINT near_edge = rtl ? right : left;
-  const UINT far_edge = rtl ? left : right;
-
   const int margin = 12;
   const int column = (width - margin * 3) / 2;
   const int first_left = margin;
@@ -356,28 +342,26 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
   /* The download figure sits where the reading starts and is aligned to that
    * edge, in both languages: left in English, right in Arabic. The reference
    * frames are the same picture read in two directions, not two layouts. */
-  const UINT down_edge = near_edge;
-  const UINT up_edge = far_edge;
 
   if (!figures.available) {
     RECT box = {margin, 0, width - margin, height};
-    DrawTextIn(dc, L"--", box, 26, kMuted, near_edge, rtl);
+    DrawTextIn(dc, L"--", box, 26, kMuted, gx::text::Align::Start, rtl);
     return;
   }
 
   /* The reference card's sizes, in its own units: a 24-pixel headline figure
    * and 9 to 10 pixels for the names, the day's totals and the program line. */
   RECT down_rate = {down_left, 4, down_left + column, 38};
-  DrawTextIn(dc, FormatRate(figures.down_bps), down_rate, 24, kDown, down_edge, rtl);
+  DrawTextIn(dc, FormatRate(figures.down_bps), down_rate, 24, kDown, gx::text::Align::Start, rtl);
   RECT up_rate = {up_left, 4, up_left + column, 38};
-  DrawTextIn(dc, FormatRate(figures.up_bps), up_rate, 24, kUp, up_edge, rtl);
+  DrawTextIn(dc, FormatRate(figures.up_bps), up_rate, 24, kUp, gx::text::Align::End, rtl);
 
   const std::wstring down_label = rtl ? L"تنزيل" : L"Down";
   const std::wstring up_label = rtl ? L"رفع" : L"Up";
   RECT down_name = {down_left, 40, down_left + column, 54};
-  DrawTextIn(dc, down_label, down_name, 9, kMuted, down_edge, rtl);
+  DrawTextIn(dc, down_label, down_name, 9, kMuted, gx::text::Align::Start, rtl);
   RECT up_name = {up_left, 40, up_left + column, 54};
-  DrawTextIn(dc, up_label, up_name, 9, kMuted, up_edge, rtl);
+  DrawTextIn(dc, up_label, up_name, 9, kMuted, gx::text::Align::End, rtl);
 
   const std::wstring today = rtl ? L"اليوم" : L"Today";
   /* The day's total and the word for it on one line, in the order each language
@@ -390,9 +374,9 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
       ? today + L" " + FormatBytes(figures.today_up)
       : FormatBytes(figures.today_up) + L" " + today;
   RECT down_today = {down_left, 55, down_left + column, 71};
-  DrawTextIn(dc, down_today_text, down_today, 10, kText, down_edge, rtl);
+  DrawTextIn(dc, down_today_text, down_today, 10, kText, gx::text::Align::Start, rtl);
   RECT up_today = {up_left, 55, up_left + column, 71};
-  DrawTextIn(dc, up_today_text, up_today, 10, kText, up_edge, rtl);
+  DrawTextIn(dc, up_today_text, up_today, 10, kText, gx::text::Align::End, rtl);
 
   /* The columns. Each one is the minute's download at the bottom in the down
    * colour with its upload stacked on top in the up colour, scaled to the
@@ -448,7 +432,7 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
   RECT peak_box = {margin, height - 22, width - margin, height - 3};
   /* The program line sits at the far end in English and the near end in
    * Arabic, which is the same corner of the card in both. */
-  DrawTextIn(dc, peak, peak_box, 10, kText, near_edge, rtl);
+  DrawTextIn(dc, peak, peak_box, 10, kText, gx::text::Align::Start, rtl);
 }
 
 }  // namespace
