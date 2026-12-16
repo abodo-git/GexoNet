@@ -76,8 +76,16 @@ int main(int argc, char** argv) {
   /* Both faces from the same file here: this check is about the Arabic face, and
    * the shaper needs both configured before it will lay anything out. */
   gx::text::Configure(arabic_font, arabic_font);
+  {
+    const std::wstring described = gx::text::Describe();
+    std::printf("faces: %ls\n", described.c_str());
+  }
   if (!gx::text::Ready()) {
-    std::printf("{\"error\":\"the bundled faces could not be loaded by the shaper\"}\n");
+    /* Not "the files could not be opened": a face that opened but cannot draw
+     * Arabic passes every other check and draws boxes, so the refusal names the
+     * coverage. */
+    std::printf("::error::a bundled face does not cover its own script, so any glyph count "
+                "below would describe the wrong font\n");
     return 2;
   }
 

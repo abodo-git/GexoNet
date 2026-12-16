@@ -249,9 +249,11 @@ void EnsureFonts() {
    * draws through: one setup, so the numbers the check prints describe the card
    * and not a copy of it. */
   gx::text::Configure(latin, arabic);
-  char line[320];
-  std::snprintf(line, sizeof(line), "fonts: %s", gx::text::Ready() ? "loaded" : "missing");
-  Trace(line);
+  /* The faces, named, with what each covers: "loaded" said the files opened and
+   * was true on a run that drew Arabic as empty boxes. */
+  const std::wstring described = L"fonts: " + gx::text::Describe();
+  const std::string narrow(described.begin(), described.end());
+  Trace(narrow.c_str());
 }
 
 const COLORREF kCard = RGB(0x1D, 0x1F, 0x23);

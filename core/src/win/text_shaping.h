@@ -31,9 +31,15 @@ enum class Align {
  * running window. */
 void Configure(const std::wstring& latin_font, const std::wstring& arabic_font);
 
-/* True when the factory and both faces loaded. A caller that gets false should
- * say so rather than draw nothing. */
+/* True when both faces loaded and each one can draw its own script. A caller
+ * that gets false should say so rather than draw nothing: a face without the
+ * script draws boxes, which looks like a font that was found. */
 bool Ready();
+
+/* What each face resolved to: its family name, the scripts it covers, and the
+ * file it came from. One line, for the trace: it is the difference between "the
+ * files opened" and "these are the faces on screen". */
+std::wstring Describe();
 
 /* Draws |text| inside |box| on |dc|, sized in pixels, vertically centred, in the
  * reading direction of the language. |background| is what the box already

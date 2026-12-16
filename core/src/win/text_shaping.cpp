@@ -10,9 +10,24 @@ namespace text {
 namespace {
 
 IDWriteFactory5* g_factory = nullptr;
-IDWriteFontCollection* g_latin = nullptr;
-IDWriteFontCollection* g_arabic = nullptr;
 bool g_tried = false;
+
+/* What a collection turned out to hold: the family name it resolved to, the file
+ * it came from, and whether that face can draw the script it is meant for. The
+ * card used to ask for a family by name and a collection that did not contain it
+ * answered with a font that had no Arabic in it - which draws boxes, and looks
+ * exactly like a font that was found. */
+struct Face {
+  IDWriteFontCollection* collection = nullptr;
+  std::wstring family;
+  std::wstring path;
+  bool covers_latin = false;
+  bool covers_arabic = false;
+  bool resolved = false;
+};
+
+Face g_latin;
+Face g_arabic;
 
 /* A bundled face as a collection DirectWrite can use. The private font the card
  * adds for GDI is invisible to DirectWrite, so the file is handed over directly;
@@ -134,7 +149,7 @@ bool Ensure() {
   return true;
 }
 
-IDWriteFontCollection* CollectionFor(bool arabic) {
+const Face& FaceFor(bool arabic) {
   return arabic ? g_arabic : g_latin;
 }
 
@@ -142,10 +157,14 @@ IDWriteFontCollection* CollectionFor(bool arabic) {
 IDWriteTextLayout* BuildLayout(const std::wstring& text, int width, int height, int pixels,
                                bool arabic, bool right_to_left, Align align) {
   if (!Ensure()) return nullptr;
-  IDWriteFontCollection* collection = CollectionFor(arabic);
-  const wchar_t* family = arabic ? L"IBM Plex Sans Arabic" : L"IBM Plex Sans";
+  /* The caller says which language, never which family: a family name passed in
+   * from outside is a second place the two callers can disagree, and that is how
+   * the card came to draw boxes while the check said the text was shaped. */
+  const Face& face = FaceFor(arabic);
+  if (!face.resolved || (arabic ? !face.covers_arabic : !face.covers_latin)) return nullptr;
   IDWriteTextFormat* format = nullptr;
-  if (FAILED(g_factory->CreateTextFormat(family, collection, DWRITE_FONT_WEIGHT_NORMAL,
+  if (FAILED(g_factory->CreateTextFormat(face.family.c_str(), face.collection,
+                                         DWRITE_FONT_WEIGHT_NORMAL,
                                          DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
                                          static_cast<FLOAT>(pixels), L"ar", &format)) ||
       format == nullptr) {
@@ -170,17 +189,65 @@ IDWriteTextLayout* BuildLayout(const std::wstring& text, int width, int height, 
   return layout;
 }
 
+/* Fills a face from a file: the collection, the family name the file itself
+ * declares, and whether that family has the characters its language needs. */
+void ResolveFace(Face* face, const std::wstring& path) {
+  face->path = path;
+  face->collection = LoadCollection(path.c_str());
+  if (face->collection == nullptr) return;
+  if (face->collection->GetFontFamilyCount() == 0) return;
+  IDWriteFontFamily* family = nullptr;
+  if (FAILED(face->collection->GetFontFamily(0, &family)) || family == nullptr) return;
+  IDWriteLocalizedStrings* names = nullptr;
+  if (SUCCEEDED(family->GetFamilyNames(&names)) && names != nullptr) {
+    wchar_t buffer[128] = {0};
+    if (SUCCEEDED(names->GetString(0, buffer, 128))) face->family = buffer;
+    names->Release();
+  }
+  IDWriteFont* font = nullptr;
+  if (SUCCEEDED(family->GetFirstMatchingFont(DWRITE_FONT_WEIGHT_NORMAL,
+                                             DWRITE_FONT_STRETCH_NORMAL,
+                                             DWRITE_FONT_STYLE_NORMAL, &font)) &&
+      font != nullptr) {
+    BOOL has_arabic = FALSE;
+    BOOL has_latin = FALSE;
+    font->HasCharacter(0x0627, &has_arabic); /* ARABIC LETTER ALEF */
+    font->HasCharacter(L'A', &has_latin);
+    face->covers_arabic = has_arabic != FALSE;
+    face->covers_latin = has_latin != FALSE;
+    font->Release();
+  }
+  family->Release();
+  face->resolved = !face->family.empty();
+}
+
 }  // namespace
 
 void Configure(const std::wstring& latin_font, const std::wstring& arabic_font) {
   if (g_tried) return;
   if (!Ensure()) return;
-  g_latin = LoadCollection(latin_font.c_str());
-  g_arabic = LoadCollection(arabic_font.c_str());
+  ResolveFace(&g_latin, latin_font);
+  ResolveFace(&g_arabic, arabic_font);
 }
 
 bool Ready() {
-  return Ensure() && g_latin != nullptr && g_arabic != nullptr;
+  return Ensure() && g_latin.resolved && g_arabic.resolved && g_latin.covers_latin &&
+         g_arabic.covers_arabic;
+}
+
+std::wstring Describe() {
+  if (!g_tried) return L"the shaper was never configured";
+  std::wstring out;
+  for (const Face* face : {&g_latin, &g_arabic}) {
+    out += face->resolved ? face->family : std::wstring(L"<no family>");
+    out += face->covers_latin ? L" [latin yes]" : L" [latin no]";
+    out += face->covers_arabic ? L" [arabic yes]" : L" [arabic no]";
+    out += L" from ";
+    const size_t slash = face->path.find_last_of(L'\\');
+    out += slash == std::wstring::npos ? face->path : face->path.substr(slash + 1);
+    out += L"; ";
+  }
+  return out;
 }
 
 bool Draw(HDC dc, const std::wstring& text, const RECT& box, int pixels, bool arabic,
