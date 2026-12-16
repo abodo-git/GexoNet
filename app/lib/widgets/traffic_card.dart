@@ -206,7 +206,19 @@ class TrafficCard extends StatelessWidget {
             if (meterStopped && stoppedLabel.isNotEmpty) _notice(stoppedLabel, compact),
             if (!meterStopped && recordBehind && behindLabel.isNotEmpty)
               _notice(behindLabel, compact),
-            Row(
+            /* Whether the row can give each block what it needs.
+             *
+             * An equal third of the row drew the download figure at 76 percent
+             * of its own type size while a corner note kept the same share; a
+             * 4-to-3 split with the note capped draws both figures at their own
+             * size. That arrangement needs room, so the condition is on what the
+             * card has to work with - the width and the text scale - and not on
+             * a named layout, so the next size does not need a third branch. */
+            Builder(builder: (BuildContext context) {
+              final bool byNeed = !compact &&
+                  MediaQuery.sizeOf(context).width >= 300 &&
+                  MediaQuery.textScalerOf(context).scale(1) <= 1.01;
+              return Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: <Widget>[
@@ -219,6 +231,7 @@ class TrafficCard extends StatelessWidget {
                   Flexible(child: _headline(compact, downColour))
                 else ...<Widget>[
                   Flexible(
+                    flex: byNeed ? 4 : 1,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: AlignmentDirectional.centerStart,
@@ -228,6 +241,7 @@ class TrafficCard extends StatelessWidget {
                   ),
                   SizedBox(width: compact ? 6 : 10),
                   Flexible(
+                    flex: byNeed ? 3 : 1,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: AlignmentDirectional.centerStart,
@@ -238,7 +252,9 @@ class TrafficCard extends StatelessWidget {
                 ],
                 SizedBox(width: compact ? 6 : 10),
                 Flexible(
-                  child: FittedBox(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: byNeed ? 64 : double.infinity),
+                    child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerEnd,
                     child: Column(
@@ -261,7 +277,14 @@ class TrafficCard extends StatelessWidget {
                                   fontSize: compact ? 10 : 12,
                                 ),
                               ),
-                              if (peakLabel.isNotEmpty) ...<Widget>[
+                              /* When the row is giving the figures their own
+                               * size, the note's words go: at 320 px they left
+                               * the figure 34 pixels and the words came out a
+                               * smudge, which is a note nobody can read rather
+                               * than a note that gives way. The figure stays,
+                               * and the window the note used to explain lives
+                               * in the detail view. */
+                              if (peakLabel.isNotEmpty && !byNeed) ...<Widget>[
                                 const SizedBox(width: 4),
                                 Text(
                                   peakWindowLabel.isEmpty ? peakLabel : peakWindowLabel,
@@ -276,9 +299,11 @@ class TrafficCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  ),
                 ),
               ],
-            ),
+              );
+            }),
             /* A flat row of zero columns is a picture of a chart, not of a
              * measurement: with nothing recorded the space carries words
              * instead, so the strip never draws a figure nobody can read. */
