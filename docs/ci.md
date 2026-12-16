@@ -81,3 +81,28 @@ fails when the numbers are wrong.
 The first run to hit this (c3146bd, 12 Dec 2026) went red on a step that had
 produced a complete report: 43,067,649 bytes downloaded, 43,192,492 attributed,
 0 lost, 0 decode failures. The gate never ran.
+
+## Rules that keep a check honest
+
+**An `.arb` change regenerates the localizations and the affected goldens in the same commit.**
+`app/lib/l10n/app_localizations_*.dart` are generated from the `.arb` files and committed,
+so a commit that edits the words and not the generated files leaves every local check
+reading the previous version of the app while CI regenerates them on the way to building.
+That is exactly how `strip_ar.png` came to disagree with the runner: same place, same
+size, same face, different words, and the local run passed because it drew the old string.
+
+**A check that reads a generated file proves what the generated file says.**
+The same shape appears wherever a generated artifact is committed: the check and the
+generator agree with each other and neither agrees with the source. When a generated file
+is part of the product, the source and the generated copy change together or the check is
+measuring history.
+
+**A frame the runner drew when a golden disagreed is kept.**
+`app/test/failures/` is uploaded as `gx-golden-failures` on every run. A percentage is not
+a description: the bounding box of the differing pixels and how many separate regions there
+are says whether it is a font metric, anti-aliasing, or something else being drawn.
+
+**A control that cannot fail is not a check.**
+Every script in `tools/` that a job runs exits 0 measured-and-clean, 1 measured-and-wrong,
+and 2 could-not-measure, each with its own line. A step that reports a finding it did not
+make is worse than no step.
