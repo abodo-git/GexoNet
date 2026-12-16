@@ -13,6 +13,13 @@
 #include <windows.h>
 #include <tlhelp32.h>
 
+/* The flag that asks a window to paint itself into a bitmap. It is in the
+ * Windows 8.1 SDK and later; the value is fixed by the API, so defining it for
+ * an older header changes nothing about the call. */
+#ifndef PW_RENDERFULLCONTENT
+#define PW_RENDERFULLCONTENT 0x00000002
+#endif
+
 #include "common/json_field.h"
 
 #include <cstdio>
@@ -113,6 +120,134 @@ int CountProcesses(DWORD root) {
 /* Calls the core the way the app does, from the DLL beside the exe, so the
  * probe exercises the very commands the close button and the switch send
  * instead of imitating their effect. */
+/* A photograph of a window, for the checks that have to look at what it drew.
+ *
+ * A count of windows says a window exists; it says nothing about whether
+ * anything was painted into it. PrintWindow asks the window to paint itself
+ * into a bitmap, which is what a composited window needs. A blank image is the
+ * failure that looks like success, so the result carries how many distinct
+ * colours came back and which route produced them, and a blank print is
+ * retried by copying the screen where the window is.
+ */
+int DistinctColours(const unsigned char* bits, int width, int height) {
+  unsigned int seen[64];
+  int count = 0;
+  for (int y = 0; y < height; y += 5) {
+    const unsigned char* row = bits + static_cast<size_t>(y) * width * 4;
+    for (int x = 0; x < width; x += 5) {
+      const unsigned char* pixel = row + static_cast<size_t>(x) * 4;
+      const unsigned int key = (static_cast<unsigned int>(pixel[0]) << 16) |
+                               (static_cast<unsigned int>(pixel[1]) << 8) |
+                               static_cast<unsigned int>(pixel[2]);
+      bool known = false;
+      for (int i = 0; i < count; ++i) {
+        if (seen[i] == key) { known = true; break; }
+      }
+      if (!known) {
+        if (count < 64) seen[count] = key;
+        ++count;
+      }
+    }
+  }
+  return count;
+}
+
+bool WriteBmp(const std::string& path, const unsigned char* rgba, int width, int height) {
+  const int row_bytes = ((width * 3) + 3) & ~3;
+  const int image_size = row_bytes * height;
+  BITMAPFILEHEADER file_header;
+  memset(&file_header, 0, sizeof(file_header));
+  file_header.bfType = 0x4D42;
+  file_header.bfOffBits = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER);
+  file_header.bfSize = file_header.bfOffBits + image_size;
+  BITMAPINFOHEADER header;
+  memset(&header, 0, sizeof(header));
+  header.biSize = sizeof(header);
+  header.biWidth = width;
+  header.biHeight = height;
+  header.biPlanes = 1;
+  header.biBitCount = 24;
+  header.biCompression = BI_RGB;
+  header.biSizeImage = image_size;
+  FILE* file = nullptr;
+  if (::fopen_s(&file, path.c_str(), "wb") != 0 || file == nullptr) return false;
+  std::fwrite(&file_header, sizeof(file_header), 1, file);
+  std::fwrite(&header, sizeof(header), 1, file);
+  std::vector<unsigned char> row(static_cast<size_t>(row_bytes), 0);
+  for (int y = height - 1; y >= 0; --y) {
+    const unsigned char* source = rgba + static_cast<size_t>(y) * width * 4;
+    for (int x = 0; x < width; ++x) {
+      row[static_cast<size_t>(x) * 3 + 0] = source[static_cast<size_t>(x) * 4 + 0];
+      row[static_cast<size_t>(x) * 3 + 1] = source[static_cast<size_t>(x) * 4 + 1];
+      row[static_cast<size_t>(x) * 3 + 2] = source[static_cast<size_t>(x) * 4 + 2];
+    }
+    std::fwrite(row.data(), row.size(), 1, file);
+  }
+  std::fclose(file);
+  return true;
+}
+
+/* Returns true when a picture was written. The JSON in |detail| says where,
+ * how big, which route painted it and how many distinct colours it holds, so a
+ * blank window is reported as blank rather than as a success. */
+bool CaptureWindow(HWND window, const std::string& path, std::string* detail) {
+  RECT rect = {};
+  if (!::GetWindowRect(window, &rect)) {
+    *detail = "{\"capture\":\"failed\",\"reason\":\"the window has no rectangle\"}";
+    return false;
+  }
+  const int width = rect.right - rect.left;
+  const int height = rect.bottom - rect.top;
+  if (width <= 0 || height <= 0) {
+    *detail = "{\"capture\":\"failed\",\"reason\":\"the window has no size\"}";
+    return false;
+  }
+
+  BITMAPINFO info;
+  memset(&info, 0, sizeof(info));
+  info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+  info.bmiHeader.biWidth = width;
+  info.bmiHeader.biHeight = -height; /* top-down: row 0 is the top of the window */
+  info.bmiHeader.biPlanes = 1;
+  info.bmiHeader.biBitCount = 32;
+  info.bmiHeader.biCompression = BI_RGB;
+
+  HDC screen = ::GetDC(nullptr);
+  HDC memory = ::CreateCompatibleDC(screen);
+  void* bits = nullptr;
+  HBITMAP bitmap = ::CreateDIBSection(screen, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+  if (bitmap == nullptr || bits == nullptr) {
+    ::DeleteDC(memory);
+    ::ReleaseDC(nullptr, screen);
+    *detail = "{\"capture\":\"failed\",\"reason\":\"no bitmap\"}";
+    return false;
+  }
+  HGDIOBJ previous = ::SelectObject(memory, bitmap);
+  const bool painted = ::PrintWindow(window, memory, PW_RENDERFULLCONTENT) != FALSE;
+  int colours = DistinctColours(static_cast<const unsigned char*>(bits), width, height);
+  const char* route = "printwindow";
+  if (!painted || colours < 2) {
+    ::BitBlt(memory, 0, 0, width, height, screen, rect.left, rect.top, SRCCOPY);
+    colours = DistinctColours(static_cast<const unsigned char*>(bits), width, height);
+    route = "screen";
+  }
+  ::GdiFlush();
+  const bool written =
+      WriteBmp(path, static_cast<const unsigned char*>(bits), width, height);
+  ::SelectObject(memory, previous);
+  ::DeleteObject(bitmap);
+  ::DeleteDC(memory);
+  ::ReleaseDC(nullptr, screen);
+
+  char buffer[512];
+  std::snprintf(buffer, sizeof(buffer),
+                "{\"capture\":\"%s\",\"width\":%d,\"height\":%d,\"route\":\"%s\","
+                "\"colours\":%d,\"written\":%s}",
+                path.c_str(), width, height, route, colours, written ? "true" : "false");
+  *detail = buffer;
+  return written && colours >= 2;
+}
+
 struct CoreCall {
   HMODULE lib = nullptr;
   char* (*request)(const char*, const char*) = nullptr;
@@ -250,7 +385,7 @@ int RunVisibility(DWORD root, const std::string& exe, std::string* out) {
 int main(int argc, char** argv) {
   if (argc < 2) {
     std::printf("usage: gx_window_probe <exe> [args...] [--lifecycle] "
-                "[--expect-widget-after-close 0|1]\n");
+                "[--expect-widget-after-close 0|1] [--capture out.bmp]\n");
     return 2;
   }
 
@@ -264,6 +399,9 @@ int main(int argc, char** argv) {
   /* Which act to drive: the same window messages the tray items send, so the
    * check exercises Exit and Stop rather than the X. */
   int action = 0;  // 0 = close the window, 1 = Exit, 2 = Stop monitoring and exit
+  /* Where to write a photograph of the rectangle, when the check has to look
+   * at what the window drew rather than only that it exists. */
+  std::string capture_path;
   std::vector<std::string> app_args;
   for (int i = 1; i < argc; ++i) {
     const std::string arg(argv[i]);
@@ -273,6 +411,8 @@ int main(int argc, char** argv) {
       lifecycle = true;
     } else if (arg == "--expect-widget-after-close" && i + 1 < argc) {
       expect_widget_after_close = std::atoi(argv[++i]);
+    } else if (arg == "--capture" && i + 1 < argc) {
+      capture_path = argv[++i];
     } else if (arg == "--action" && i + 1 < argc) {
       const std::string which(argv[++i]);
       if (which == "exit") action = 1;
@@ -347,6 +487,44 @@ int main(int argc, char** argv) {
     windows = counter.windows;
     widget = counter.widget;
     if (widget > 0) break;
+  }
+
+  /* The photograph, taken while the app is still running: the probe kills
+   * whatever it started before it prints anything. */
+  std::string capture_json;
+  int capture_code = 0;
+  if (!capture_path.empty()) {
+    const auto parents = SnapshotParents();
+    struct WidgetFinder {
+      DWORD root;
+      const std::vector<std::pair<DWORD, DWORD>>* parents;
+      HWND widget;
+    } finder{root, &parents, nullptr};
+    EnumWindows(
+        [](HWND window, LPARAM param) -> BOOL {
+          WidgetFinder* state = reinterpret_cast<WidgetFinder*>(param);
+          if (!::IsWindowVisible(window)) return TRUE;
+          DWORD owner = 0;
+          ::GetWindowThreadProcessId(window, &owner);
+          if (!IsDescendant(owner, state->root, *state->parents)) return TRUE;
+          const LONG style = ::GetWindowLongW(window, GWL_STYLE);
+          const LONG ex_style = ::GetWindowLongW(window, GWL_EXSTYLE);
+          if ((style & WS_CAPTION) != WS_CAPTION && (ex_style & WS_EX_TOPMOST) != 0) {
+            state->widget = window;
+            return FALSE;
+          }
+          return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&finder));
+    /* The window has just appeared and the first frame is not on screen yet;
+     * photographing it immediately would photograph the empty background. */
+    if (finder.widget != nullptr) ::Sleep(1500);
+    if (finder.widget == nullptr) {
+      capture_json = "{\"capture\":\"failed\",\"reason\":\"no rectangle window to photograph\"}";
+      capture_code = 1;
+    } else if (!CaptureWindow(finder.widget, capture_path, &capture_json)) {
+      capture_code = 1;
+    }
   }
 
   std::string visibility_json;
@@ -456,6 +634,10 @@ int main(int argc, char** argv) {
   CloseHandle(process.hThread);
   CloseHandle(process.hProcess);
 
+  if (!capture_path.empty()) {
+    std::printf("%s\n", capture_json.c_str());
+    return capture_code;
+  }
   if (visibility) {
     std::printf("%s\n", visibility_json.c_str());
     return visibility_code;

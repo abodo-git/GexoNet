@@ -228,6 +228,33 @@ jobs:
           }
           Write-Host "Proven: the rectangle window exists in the release build."
           exit 0
+      - name: Photograph the rectangle
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $probe = (Resolve-Path ".\corebuild\Release\gx_window_probe.exe").Path
+          $app = (Resolve-Path ".\app\build\windows\x64\runner\Release\gexonet.exe").Path
+          New-Item -Path "HKCU:\Software\GexoNet" -Force | Out-Null
+          New-ItemProperty -Path "HKCU:\Software\GexoNet" -Name "rectangle_visible" `
+            -Value 1 -PropertyType DWord -Force | Out-Null
+          # A window that exists and a window that drew something are two
+          # different facts, and only the second one is what a person sees. The
+          # probe reports which route painted the image and how many distinct
+          # colours came back, so a blank window fails here as blank instead of
+          # passing as a window.
+          $shot = Join-Path $PWD "rectangle-window.bmp"
+          & $probe $app --capture $shot
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::The rectangle was not photographed: the JSON line above says whether the window was missing, blank or unwritable."
+            exit 1
+          }
+      - name: Keep the photograph
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gx-rectangle-window
+          path: rectangle-window.bmp
+
       - name: Closing the window, and Exit
         shell: pwsh
         run: |
