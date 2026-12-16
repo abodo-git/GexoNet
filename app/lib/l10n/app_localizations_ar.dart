@@ -366,7 +366,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chartBeforeStop => 'آخر 30 دقيقة قبل توقّف القياس';
 
   @override
-  String get peakWindow => 'أسرع في آخر 30 دقيقة';
+  String get peakWindow => 'أعلى سرعة';
 
   @override
   String get appearanceSection => 'المظهر';
@@ -581,7 +581,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get stripRemaining => 'الباقي';
 
   @override
-  String get stripNoLimit => 'لا حد شهري بعد. حدِّده في «الحدود» لترى الباقي.';
+  String get stripNoLimit => 'لا حد شهري بعد. حدِّده في «الحدود».';
 
   @override
   String stripPackageLine(String size, int day) {
