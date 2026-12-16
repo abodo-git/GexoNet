@@ -532,8 +532,6 @@ class Runtime {
       std::string ignored;
       return db_.getSetting(key, value, &ignored) && !value->empty();
     };
-    std::string mode;
-    if (read("strip_mode", &mode)) out->mode = static_cast<gx::StripMode>(std::atoi(mode.c_str()));
     std::string view;
     if (read("strip_view", &view)) out->view = static_cast<gx::StripView>(std::atoi(view.c_str()));
     std::string bars;
@@ -548,16 +546,13 @@ class Runtime {
 
   bool saveAppearance(const gx::Appearance& a, std::string* error) {
     if (!ensureDb(error)) return false;
-    char mode[16];
     char view[16];
     char bars[16];
-    std::snprintf(mode, sizeof(mode), "%d", static_cast<int>(a.mode));
     std::snprintf(view, sizeof(view), "%d", static_cast<int>(a.view));
     std::snprintf(bars, sizeof(bars), "%d", static_cast<int>(a.bars));
     /* All six or none: a half-saved appearance is a strip drawn in a mixture of
      * two people's choices. */
     std::string why;
-    if (!db_.setSetting("strip_mode", mode, &why)) return false;
     if (!db_.setSetting("strip_view", view, &why)) return false;
     if (!db_.setSetting("strip_bars", bars, &why)) return false;
     if (!db_.setSetting("strip_background", a.background, &why)) return false;
@@ -1217,9 +1212,9 @@ char* gexonet_request(const char* method, const char* params_json) {
     if (!Runtime::instance().loadAppearance(&a, &get_error)) return reply(std::string(), get_error);
     char buf[512];
     std::snprintf(buf, sizeof(buf),
-                  "{\"mode\":%d,\"view\":%d,\"bars\":%d,\"background\":\"%s\",\"text\":\"%s\","
+                  "{\"view\":%d,\"bars\":%d,\"background\":\"%s\",\"text\":\"%s\","
                   "\"down\":\"%s\",\"up\":\"%s\"}",
-                  static_cast<int>(a.mode), static_cast<int>(a.view), static_cast<int>(a.bars),
+                  static_cast<int>(a.view), static_cast<int>(a.bars),
                   JsonEscape(a.background).c_str(), JsonEscape(a.text).c_str(),
                   JsonEscape(a.down).c_str(), JsonEscape(a.up).c_str());
     return Dup(buf);
@@ -1228,7 +1223,6 @@ char* gexonet_request(const char* method, const char* params_json) {
     gx::Appearance a;
     std::string get_error;
     if (!Runtime::instance().loadAppearance(&a, &get_error)) return reply(std::string(), get_error);
-    a.mode = static_cast<gx::StripMode>(JsonInt(params_json, "mode", static_cast<int>(a.mode)));
     a.view = static_cast<gx::StripView>(JsonInt(params_json, "view", static_cast<int>(a.view)));
     a.bars = static_cast<gx::BarStyle>(JsonInt(params_json, "bars", static_cast<int>(a.bars)));
     a.background = JsonStr(params_json, "background", a.background);
