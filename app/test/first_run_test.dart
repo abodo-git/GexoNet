@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/app_state.dart';
 import 'package:gexonet/main.dart';
-import 'package:gexonet/theme/appearance.dart';
 
 import 'support/fake_core.dart';
 
@@ -48,7 +47,7 @@ void main() {
   testWidgets('Start is dead until a mode is chosen, then writes it',
       (WidgetTester tester) async {
     final FakeCore core = newInstall();
-    final AppState state = await pumpFirstRun(tester, core);
+    await pumpFirstRun(tester, core);
 
     final Finder start = find.widgetWithText(FilledButton, 'Start');
     expect(tester.widget<FilledButton>(start).onPressed, isNull);
@@ -69,7 +68,7 @@ void main() {
   testWidgets('choosing What is left asks for the package before it promises anything',
       (WidgetTester tester) async {
     final FakeCore core = newInstall();
-    final AppState state = await pumpFirstRun(tester, core);
+    await pumpFirstRun(tester, core);
 
     await tester.tap(find.text("What's left"));
     await tester.pumpAndSettle();

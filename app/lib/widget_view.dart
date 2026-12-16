@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Directory, File, FileMode, Platform;
 
 import 'package:flutter/material.dart';
 
@@ -191,6 +192,11 @@ class _WidgetCardState extends State<WidgetCard> {
           _notify(_alertKind);
         }
       }
+      /* What the strip decided, written down once per change. A photograph can
+       * only say what was drawn; it cannot say whether the card was handed the
+       * wrong mode or drew the right one wrongly, and those have different
+       * fixes. The line carries both numbers: the setting it read and the mode
+       * it resolved to. */
       if (!mounted) return;
       setState(() {
         _buckets = buckets;
@@ -250,6 +256,7 @@ class _WidgetCardState extends State<WidgetCard> {
           _todayUpBytes = (values['today_up_bytes'] as num?)?.toInt() ?? 0;
         }
       });
+      _traceMode(modeSetting, _mode);
     } catch (_) {
       // A rectangle that cannot read yet shows the last numbers it had.
     }
@@ -272,6 +279,25 @@ class _WidgetCardState extends State<WidgetCard> {
       return bucketsFromSeries(reply, nowSecond: now, spec: cardSpec);
     } catch (_) {
       return _buckets;
+    }
+  }
+
+  /// One line per change of mind, in the temp folder the runner prints after
+  /// each photograph. Absent on a platform without a temp folder, and never a
+  /// reason to fail a draw.
+  String _tracedMode = '';
+  void _traceMode(int setting, int drawn) {
+    if (!Platform.isWindows) return;
+    final String line = 'setting=$setting drawn=$drawn locale=$_locale';
+    if (line == _tracedMode) return;
+    _tracedMode = line;
+    try {
+      File('${Directory.systemTemp.path}\\gexonet-widget.log').writeAsStringSync(
+        'strip $line\n',
+        mode: FileMode.append,
+      );
+    } catch (_) {
+      // A trace that cannot be written must not stop the card drawing.
     }
   }
 
