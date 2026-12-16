@@ -586,6 +586,54 @@ std::wstring StaleMark(const Figures& figures, bool rtl) {
   return rtl ? std::to_wstring(hours) + L"\u0633" : std::to_wstring(hours) + L" h";
 }
 
+/* The day a monthly package renews, drawn as the date it next lands on.
+ *
+ * The table stores an anchor day and nothing else, so the month is worked out
+ * here: the next occurrence, this month when the day has not passed, otherwise
+ * next month, clamped to the month's own length. A bare "3" on a card that shows
+ * a month total reads as a fragment - the reader has to work out what the 3 is
+ * for - and the fix belongs in the line, not in the reader. */
+std::wstring RenewalDate(long long anchor_day, const std::wstring& word, bool rtl) {
+  const std::wstring dash = L"\u2014";
+  if (anchor_day <= 0) return word + L"  " + dash;
+  std::time_t now = std::time(nullptr);
+  std::tm local = {};
+#ifdef _WIN32
+  localtime_s(&local, &now);
+#else
+  localtime_r(&now, &local);
+#endif
+  int year = local.tm_year + 1900;
+  int month = local.tm_mon + 1;
+  const int today = local.tm_mday;
+  auto days_in = [](int y, int m) {
+    static const int lengths[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (m == 2 && ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0)) return 29;
+    return lengths[m - 1];
+  };
+  if (today > anchor_day) {
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+  }
+  const int length = days_in(year, month);
+  int day = anchor_day > length ? length : static_cast<int>(anchor_day);
+  if (day < 1) day = 1;
+  static const wchar_t* const english[12] = {L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"Jun",
+                                             L"Jul", L"Aug", L"Sep", L"Oct", L"Nov", L"Dec"};
+  static const wchar_t* const arabic[12] = {
+      L"\u064A\u0646\u0627\u064A\u0631", L"\u0641\u0628\u0631\u0627\u064A\u0631",
+      L"\u0645\u0627\u0631\u0633",       L"\u0623\u0628\u0631\u064A\u0644",
+      L"\u0645\u0627\u064A\u0648",       L"\u064A\u0648\u0646\u064A\u0648",
+      L"\u064A\u0648\u0644\u064A\u0648", L"\u0623\u063A\u0633\u0637\u0633",
+      L"\u0633\u0628\u062A\u0645\u0628\u0631", L"\u0623\u0643\u062A\u0648\u0628\u0631",
+      L"\u0646\u0648\u0641\u0645\u0628\u0631", L"\u062F\u064A\u0633\u0645\u0628\u0631"};
+  const std::wstring month_name = rtl ? arabic[month - 1] : english[month - 1];
+  return word + L"  " + gx::text::IsolateFigure(std::to_wstring(day), rtl) + L" " + month_name;
+}
+
 /* «الباقي»: the one number this mode exists for, large, and it never gives way.
  * Under it the three facts that make it mean something - the package, what today
  * has used, and when it renews - and no speed anywhere, because a person reading
@@ -659,36 +707,58 @@ void PaintWhatsLeft(HDC dc, const Figures& figures, bool rtl, int width, int hei
   const int block_top =
       (height - block_height > 12 + shift) ? (height - block_height) / 2 : 6 + shift;
 
+  const std::wstring package_line =
+      figures.package_bytes > 0
+          ? package_word + L"  " +
+                gx::text::IsolateFigure(gx::text::FormatBytes(figures.package_bytes), rtl)
+          : package_word + L"  " + dash;
+  const std::wstring today_line =
+      gx::text::TodayLine(today, figures.today_down + figures.today_up, rtl);
+  const std::wstring renew_line = RenewalDate(figures.renew_day, renew_word, rtl);
+  const std::wstring sentence = has_record ? no_limit_sentence : no_data_sentence;
+
+  /* The block is centred as a block, and the text inside it stays left-aligned.
+   * The frames of 16 Dec showed why: with a limit the card drew five lines at
+   * x12 with the right 60 percent of it empty, which reads as a card that
+   * stopped early, and the no-limit face sat at the same padding only because
+   * both used one margin. The block's width is measured with the shaper - the
+   * same call that draws it - so a font change cannot move the block off centre
+   * the way a character-count estimate would. */
+  int block_width = gx::text::TextWidth(has_limit ? remaining : sentence,
+                                        has_limit ? figure_pixels : 14, rtl, rtl);
+  block_width = std::max(block_width, gx::text::TextWidth(label, 10, rtl, rtl));
+  block_width = std::max(block_width, gx::text::TextWidth(today_line, 10, rtl, rtl));
   if (has_limit) {
-    RECT big = {margin, block_top, width - margin, block_top + figure_box};
+    block_width = std::max(block_width, gx::text::TextWidth(package_line, 10, rtl, rtl));
+    block_width = std::max(block_width, gx::text::TextWidth(renew_line, 10, rtl, rtl));
+  }
+  const int inner = width - 2 * margin;
+  if (block_width > inner) block_width = inner;
+  if (block_width <= 0) block_width = inner;
+  const int block_left = margin + (inner - block_width) / 2;
+  const int block_right = block_left + block_width;
+
+  if (has_limit) {
+    RECT big = {block_left, block_top, block_right, block_top + figure_box};
     DrawTextIn(dc, remaining, big, figure_pixels, stale.empty() ? kText : kMuted,
                gx::text::Align::Start, rtl);
     if (!stale.empty()) {
+      /* The age mark stays at the card's own edge: it belongs to the record, not
+       * to the block, and putting it inside a narrow block would push it against
+       * the figure it is meant to qualify. */
       RECT age_box = {margin, block_top + figure_box, width - margin,
                       block_top + figure_box + line_height};
       DrawTextIn(dc, stale, age_box, 10, kMuted, gx::text::Align::End, rtl);
     }
-    RECT label_box = {margin, block_top + figure_box, width - margin,
+    RECT label_box = {block_left, block_top + figure_box, block_right,
                       block_top + figure_box + line_height};
     DrawTextIn(dc, label, label_box, 10, kMuted, gx::text::Align::Start, rtl);
-    const std::wstring package_line =
-        figures.package_bytes > 0
-            ? package_word + L"  " +
-                  gx::text::IsolateFigure(gx::text::FormatBytes(figures.package_bytes), rtl)
-            : package_word + L"  " + dash;
-    const std::wstring today_line = gx::text::TodayLine(
-        today, figures.today_down + figures.today_up, rtl);
-    const std::wstring renew_line =
-        figures.renew_day > 0
-            ? renew_word + L"  " +
-                  gx::text::IsolateFigure(std::to_wstring(figures.renew_day), rtl)
-            : renew_word + L"  " + dash;
     const int first_top = block_top + figure_box + line_height + gap_between_facts;
     const int step = line_height + gap_between_facts;
     const int tops[3] = {first_top, first_top + step, first_top + 2 * step};
     const std::wstring lines[3] = {package_line, today_line, renew_line};
     for (int i = 0; i < 3; ++i) {
-      RECT box = {margin, tops[i], width - margin, tops[i] + line_height};
+      RECT box = {block_left, tops[i], block_right, tops[i] + line_height};
       DrawTextIn(dc, lines[i], box, 10, kText, gx::text::Align::Start, rtl);
     }
     return;
@@ -696,16 +766,15 @@ void PaintWhatsLeft(HDC dc, const Figures& figures, bool rtl, int width, int hei
 
   /* No limit, or no record: the label first, then the sentence in the figure's
    * own box, then today's use. */
-  RECT label_box = {margin, block_top, width - margin, block_top + line_height};
+  RECT label_box = {block_left, block_top, block_right, block_top + line_height};
   DrawTextIn(dc, label, label_box, 10, kMuted, gx::text::Align::Start, rtl);
-  RECT sentence = {margin, block_top + line_height + 6, width - margin,
-                   block_top + line_height + 6 + figure_box};
-  DrawTextIn(dc, has_record ? no_limit_sentence : no_data_sentence, sentence, 14,
-             has_record ? kText : kMuted, gx::text::Align::Start, rtl);
+  RECT sentence_box = {block_left, block_top + line_height + 6, block_right,
+                       block_top + line_height + 6 + figure_box};
+  DrawTextIn(dc, sentence, sentence_box, 14, has_record ? kText : kMuted,
+             gx::text::Align::Start, rtl);
   const int facts_top = block_top + line_height + 6 + figure_box + gap_between_facts;
-  RECT today_box = {margin, facts_top, width - margin, facts_top + line_height};
-  DrawTextIn(dc, gx::text::TodayLine(today, figures.today_down + figures.today_up, rtl),
-             today_box, 10, kText, gx::text::Align::Start, rtl);
+  RECT today_box = {block_left, facts_top, block_right, facts_top + line_height};
+  DrawTextIn(dc, today_line, today_box, 10, kText, gx::text::Align::Start, rtl);
   if (!stale.empty()) {
     RECT age_box = {margin, facts_top, width - margin, facts_top + line_height};
     DrawTextIn(dc, stale, age_box, 10, kMuted, gx::text::Align::End, rtl);

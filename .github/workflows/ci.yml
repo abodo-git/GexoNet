@@ -965,6 +965,8 @@ jobs:
               Write-Host "::error::The card's trace for the no-limit frame ($lang) carried no remaining= field."
               exit 1
             }
+            Write-Host "card trace after the no-limit frame ($lang):"
+            Write-Host "  $noneNewest"
             if ([long]$matches[1] -gt 0) {
               Write-Host "::error::The card still drew remaining=$($matches[1]) for the no-limit frame ($lang) after the limits row was deleted, so a deleted row is not reaching the card and the no-limit face was never photographed."
               exit 1

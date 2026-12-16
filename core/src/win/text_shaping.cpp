@@ -305,6 +305,20 @@ Measurement Measure(const std::wstring& text, unsigned first_index, unsigned sec
   return MeasureIn(text, first_index, second_index, right_to_left, Align::Start, 600, 80, 16);
 }
 
+int TextWidth(const std::wstring& text, int pixels, bool arabic, bool right_to_left) {
+  if (text.empty() || pixels <= 0) return 0;
+  IDWriteTextLayout* layout =
+      BuildLayout(text, 4096, pixels * 3, pixels, arabic, right_to_left, Align::Start);
+  if (layout == nullptr) return 0;
+  DWRITE_TEXT_METRICS metrics = {};
+  int width = 0;
+  if (SUCCEEDED(layout->GetMetrics(&metrics))) {
+    width = static_cast<int>(metrics.widthIncludingTrailingWhitespace + 0.5f);
+  }
+  layout->Release();
+  return width;
+}
+
 Measurement MeasureIn(const std::wstring& text, unsigned first_index, unsigned second_index,
                       bool right_to_left, Align align, int width, int height, int pixels) {
   Measurement out;

@@ -66,6 +66,14 @@ struct Measurement {
 Measurement Measure(const std::wstring& text, unsigned first_index, unsigned second_index,
                     bool right_to_left);
 
+/* How wide |text| is at |pixels|, in device pixels, laid out on one line.
+ *
+ * The card centres its block as a block and keeps the text left-aligned inside
+ * it, which is only possible if it knows how wide the widest line is. Guessing
+ * from character counts would be a second model of the shaper's layout, and the
+ * two would disagree the first time a font changed. */
+int TextWidth(const std::wstring& text, int pixels, bool arabic, bool right_to_left);
+
 /* The same measurement in a box of the caller's size and at the caller's edge:
  * the card's lines are not all laid out in the same box, and the question of
  * which edge a line sits on only has an answer inside the box it is drawn in. */
