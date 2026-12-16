@@ -135,6 +135,13 @@ jobs:
         env:
           TZ: UTC
         run: flutter test
+      - name: Keep the frames the runner drew when a golden disagreed
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gx-golden-failures
+          path: app/test/failures/
+          if-no-files-found: ignore
       - name: The calendar arithmetic, in a zone with a daylight-saving change
         working-directory: app
         # A day is 86400 seconds only where the offset never moves. The week
