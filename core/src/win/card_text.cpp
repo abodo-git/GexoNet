@@ -67,9 +67,22 @@ std::wstring TodayLine(const std::wstring& today, long long bytes, bool right_to
 
 std::wstring ProgramLine(const std::wstring& name, double bits_per_second,
                          bool right_to_left) {
+  const std::wstring figure = IsolateFigure(FormatRate(bits_per_second), right_to_left);
+  /* Two compositions, one fact each: the English reference reads the name first
+   * and the Arabic one reads the figure first. This line is Latin text in both,
+   * so it keeps the order it is written in - the difference is the order, not
+   * the direction, and a direction fix would leave it exactly as it is. */
+  if (right_to_left) {
+    std::wstring line = figure;
+    if (!name.empty()) {
+      line += L"  ";
+      line += name;
+    }
+    return line;
+  }
   std::wstring line = name;
   if (!line.empty()) line += L"  ";
-  line += IsolateFigure(FormatRate(bits_per_second), right_to_left);
+  line += figure;
   return line;
 }
 
