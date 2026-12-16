@@ -7,6 +7,7 @@
  * here rather than by looking at a photograph of a card. */
 
 using gx::text::AlertIsNews;
+using gx::text::FormatRate;
 using gx::text::AlertLine;
 
 namespace {
@@ -48,4 +49,27 @@ TEST(card_banner_names_the_program_in_arabic_label_first) {
 TEST(card_banner_says_this_pc_when_the_limit_is_on_the_whole_line) {
   const std::wstring line = AlertLine(std::wstring(), L"warn", false);
   CHECK(line == L"This PC is near its limit");
+}
+
+TEST(card_program_line_always_separates_the_name_from_the_figure) {
+  /* A name and its figure joined with nothing between them reads as one word:
+   * "chrome.exe2047053871" is a program nobody has, and a person reading it has
+   * no way to tell the name from the number. Whatever the name and whatever the
+   * magnitude, there is a space between them. */
+  const wchar_t* names[] = {L"chrome.exe", L"a", L"provjobd.exe2047053871",
+                            L"very-long-program-name-with-dashes.exe"};
+  const double rates[] = {0.0, 52.0, 1674.0, 18400000.0, 999000000000.0};
+  for (const wchar_t* name : names) {
+    for (const double rate : rates) {
+      const std::wstring line = gx::text::ProgramLine(name, rate, false);
+      const size_t at = line.find(name);
+      CHECK(at == 0);
+      const size_t name_end = std::wstring(name).size();
+      CHECK(line.size() > name_end);
+      CHECK(line[name_end] == L' ');
+      /* And the figure itself is in there, in the order it was written. */
+      const std::wstring figure = gx::text::FormatRate(rate);
+      CHECK(line.find(figure) != std::wstring::npos);
+    }
+  }
 }
