@@ -243,7 +243,12 @@ jobs:
           # colours came back, so a blank window fails here as blank instead of
           # passing as a window.
           $shot = Join-Path $PWD "rectangle-window.bmp"
+          Remove-Item (Join-Path $env:TEMP 'gexonet-runner.log') -ErrorAction SilentlyContinue
           & $probe $app --capture $shot
+          # What the card asked the core and what came back, every run: an empty
+          # chart and a failed query look the same in a photograph.
+          $trace = Join-Path $env:TEMP 'gexonet-runner.log'
+          if (Test-Path $trace) { Write-Host "runner trace:"; Get-Content $trace | ForEach-Object { Write-Host "  $_" } }
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::error::The rectangle was not photographed: the JSON line above says whether the window was missing, blank or unwritable."
             exit 1

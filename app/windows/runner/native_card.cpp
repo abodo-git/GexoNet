@@ -184,7 +184,19 @@ void ReadBuckets(Core* core, Buckets* buckets) {
                 "{\"from\":%lld,\"to\":%lld,\"granularity\":%lld}", now - 1800,
                 now + 60, kBucketSeconds);
   const std::string reply = core->Ask("history.series", params);
-  if (reply.empty()) return;
+  if (reply.empty()) {
+    Trace("the series query answered nothing");
+    return;
+  }
+  if (reply.size() < 400) {
+    const std::string line = "the series reply: " + reply;
+    Trace(line.c_str());
+  } else {
+    char line[96];
+    std::snprintf(line, sizeof(line), "the series reply is %zu bytes",
+                  reply.size());
+    Trace(line);
+  }
   const long long start = now - 1800 + 1;
   size_t position = 0;
   while ((position = reply.find('{', position)) != std::string::npos) {
@@ -343,10 +355,10 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
     return;
   }
 
-  RECT down_rate = {down_left, 8, down_left + column, 44};
-  DrawTextIn(dc, FormatRate(figures.down_bps), down_rate, 26, kDown, down_edge, rtl);
-  RECT up_rate = {up_left, 8, up_left + column, 44};
-  DrawTextIn(dc, FormatRate(figures.up_bps), up_rate, 26, kUp, up_edge, rtl);
+  RECT down_rate = {down_left, 6, down_left + column, 40};
+  DrawTextIn(dc, FormatRate(figures.down_bps), down_rate, 19, kDown, down_edge, rtl);
+  RECT up_rate = {up_left, 6, up_left + column, 40};
+  DrawTextIn(dc, FormatRate(figures.up_bps), up_rate, 19, kUp, up_edge, rtl);
 
   const std::wstring down_label = rtl ? L"تنزيل" : L"Down";
   const std::wstring up_label = rtl ? L"رفع" : L"Up";
