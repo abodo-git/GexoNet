@@ -235,8 +235,18 @@ jobs:
           $probe = (Resolve-Path ".\corebuild\Release\gx_window_probe.exe").Path
           $app = (Resolve-Path ".\app\build\windows\x64\runner\Release\gexonet.exe").Path
           Write-Host "closing the window is not Exit: it must keep the rectangle"
+          Remove-Item (Join-Path $env:TEMP 'gexonet-runner.log') -ErrorAction SilentlyContinue
           & $probe $app --lifecycle --action close --expect-widget-after-close 1
-          if ($LASTEXITCODE -ne 0) { Write-Host "::error::Closing the window stopped the app."; exit 1 }
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::Closing the window stopped the app."
+            # What the runner did to its windows, step by step: with two windows
+            # in one process, "the rectangle went away" has four possible causes
+            # and the trace names the one that happened.
+            $trace = Join-Path $env:TEMP 'gexonet-runner.log'
+            if (Test-Path $trace) { Write-Host "runner trace:"; Get-Content $trace | ForEach-Object { Write-Host "  $_" } }
+            else { Write-Host "the runner wrote no trace" }
+            exit 1
+          }
 
           Write-Host "Exit: everything must stop, and the rectangle with it"
           & $probe $app --lifecycle --action exit --expect-widget-after-close 0
