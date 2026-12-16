@@ -51,8 +51,8 @@ IDWriteFontCollection* LoadCollection(const wchar_t* path) {
  * it reports is the number the card would put on screen. */
 class Renderer : public IDWriteTextRenderer {
  public:
-  explicit Renderer(IDWriteBitmapRenderTarget* target, COLORREF colour)
-      : target_(target), colour_(colour) {}
+  Renderer(IDWriteBitmapRenderTarget* target, IDWriteRenderingParams* params, COLORREF colour)
+      : target_(target), params_(params), colour_(colour) {}
 
   UINT32 glyphs = 0;
   UINT32 runs = 0;
@@ -99,7 +99,8 @@ class Renderer : public IDWriteTextRenderer {
     ++runs;
     if (target_ == nullptr) return S_OK;
     RECT black_box = {};
-    return target_->DrawGlyphRun(baseline_x, baseline_y, mode, run, this, colour_, &black_box);
+    return target_->DrawGlyphRun(baseline_x, baseline_y, mode, run, params_, colour_,
+                                 &black_box);
   }
   HRESULT STDMETHODCALLTYPE DrawUnderline(void*, FLOAT, FLOAT, const DWRITE_UNDERLINE*,
                                           IUnknown*) override {
@@ -116,6 +117,7 @@ class Renderer : public IDWriteTextRenderer {
 
  private:
   IDWriteBitmapRenderTarget* target_ = nullptr;
+  IDWriteRenderingParams* params_ = nullptr;
   COLORREF colour_ = RGB(255, 255, 255);
   ULONG references_ = 1;
 };
@@ -214,7 +216,9 @@ bool Draw(HDC dc, const std::wstring& text, const RECT& box, int pixels, bool ar
   ::FillRect(memory, &whole, brush);
   ::DeleteObject(brush);
 
-  Renderer* renderer = new Renderer(target, colour);
+  IDWriteRenderingParams* params = nullptr;
+  if (FAILED(g_factory->CreateRenderingParams(&params))) params = nullptr;
+  Renderer* renderer = new Renderer(target, params, colour);
   const HRESULT drawn = layout->Draw(nullptr, renderer, 0.0f, 0.0f);
   renderer->Release();
   layout->Release();
@@ -222,6 +226,7 @@ bool Draw(HDC dc, const std::wstring& text, const RECT& box, int pixels, bool ar
   if (SUCCEEDED(drawn)) {
     ::BitBlt(dc, box.left, box.top, width, height, memory, 0, 0, SRCCOPY);
   }
+  if (params != nullptr) params->Release();
   target->Release();
   return SUCCEEDED(drawn);
 }
@@ -238,7 +243,7 @@ Measurement Measure(const std::wstring& text, unsigned first_index, unsigned sec
     out.error = "the layout could not be built";
     return out;
   }
-  Renderer* renderer = new Renderer(nullptr, RGB(255, 255, 255));
+  Renderer* renderer = new Renderer(nullptr, nullptr, RGB(255, 255, 255));
   const HRESULT drawn = layout->Draw(nullptr, renderer, 0.0f, 0.0f);
   out.shaped_glyphs = renderer->glyphs;
   renderer->Release();
