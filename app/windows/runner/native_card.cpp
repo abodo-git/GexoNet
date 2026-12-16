@@ -3,8 +3,10 @@
 #include <windows.h>
 #include <windowsx.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <ctime>
 #include <cstring>
 #include <cwchar>
 #include <string>
@@ -21,6 +23,7 @@ namespace {
  * the native card, which owns its window outright; set for a Flutter window
  * that this behaviour is subclassed onto. */
 WNDPROC g_previous_proc = nullptr;
+
 
 /* The width handle either side, in pixels. The rectangle has no frame, so the
  * hit test is the frame. */
@@ -158,6 +161,60 @@ void ReadFigures(Core* core, Figures* figures) {
   figures->available = true;
 }
 
+/* The recent minutes as columns: the whole point of the rectangle, and the
+ * reason it is not just two numbers. Thirty one-minute buckets ending now, the
+ * same window and bucket the Dart card draws, filled from the same
+ * history.series query - a quiet minute is an empty column, not a gap. */
+struct Buckets {
+  std::vector<double> down;
+  std::vector<double> up;
+};
+
+constexpr int kBucketCount = 30;
+constexpr long long kBucketSeconds = 60;
+
+void ReadBuckets(Core* core, Buckets* buckets) {
+  buckets->down.assign(kBucketCount, 0.0);
+  buckets->up.assign(kBucketCount, 0.0);
+  if (core->module == nullptr) core->Open();
+  if (core->query == nullptr) return;
+  const long long now = static_cast<long long>(std::time(nullptr));
+  char params[160];
+  std::snprintf(params, sizeof(params),
+                "{\"from\":%lld,\"to\":%lld,\"granularity\":%lld}", now - 1800,
+                now + 60, kBucketSeconds);
+  const std::string reply = core->Ask("history.series", params);
+  if (reply.empty()) return;
+  const long long start = now - 1800 + 1;
+  size_t position = 0;
+  while ((position = reply.find('{', position)) != std::string::npos) {
+    const size_t end = reply.find('}', position);
+    if (end == std::string::npos) break;
+    const std::string object = reply.substr(position, end - position + 1);
+    const long long ts = gx::NumberAfterKey(object, "ts");
+    const long long dir = gx::NumberAfterKey(object, "dir");
+    const long long bytes = gx::NumberAfterKey(object, "bytes");
+    if (ts > 0 && bytes > 0) {
+      const long long index = (ts - start) / kBucketSeconds;
+      if (index >= 0 && index < kBucketCount) {
+        if (dir == 1) {
+          buckets->up[static_cast<size_t>(index)] += static_cast<double>(bytes);
+        } else {
+          buckets->down[static_cast<size_t>(index)] += static_cast<double>(bytes);
+        }
+      }
+    }
+    position = end + 1;
+  }
+}
+
+/* One card per process, so its figures live with the window rather than being
+ * fetched again on every paint. */
+Core g_core;
+Figures g_figures;
+Buckets g_buckets;
+bool g_hidden_for_fullscreen = false;
+
 /* The two faces the card is drawn in, added privately from the bundle the app
  * ships: the same faces the Dart card uses, so the two pictures are the same
  * typeface and not two that merely look alike. */
@@ -249,7 +306,8 @@ const COLORREF kMuted = RGB(0x9A, 0xA0, 0xA8);
 /* The card, laid out in the order the reference frame has it: the two speeds
  * with their names, the day's two directions under them, the column chart, and
  * the program that last moved bytes along the bottom. */
-void Paint(HDC dc, const RECT& bounds, const Figures& figures) {
+void Paint(HDC dc, const RECT& bounds, const Figures& figures,
+           const Buckets& buckets) {
   const int width = bounds.right - bounds.left;
   const int height = bounds.bottom - bounds.top;
   if (width <= 0 || height <= 0) return;
@@ -304,13 +362,48 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures) {
   RECT up_today_label = {up_left, 82, up_left + column, 96};
   DrawTextIn(dc, today, up_today_label, 10, kMuted, up_edge, rtl);
 
-  /* The chart's floor for now: the columns themselves are the next piece of
-   * this card, and a frame without them is honest about what is drawn. */
+  /* The columns. Each one is the minute's download at the bottom in the down
+   * colour with its upload stacked on top in the up colour, scaled to the
+   * busiest minute in the window, so the shape of the half hour is readable at
+   * a glance. A window where nothing moved draws the floor and no columns. */
   RECT chart = {margin, 100, width - margin, height - 26};
-  if (chart.bottom > chart.top) {
+  if (chart.bottom > chart.top && chart.right > chart.left) {
     HBRUSH floor_brush = ::CreateSolidBrush(RGB(0x2A, 0x2D, 0x32));
     ::FillRect(dc, &chart, floor_brush);
     ::DeleteObject(floor_brush);
+
+    double peak = 0;
+    for (int i = 0; i < kBucketCount; ++i) {
+      const double total = buckets.down[static_cast<size_t>(i)] +
+                           buckets.up[static_cast<size_t>(i)];
+      if (total > peak) peak = total;
+    }
+    if (peak > 0) {
+      const double column_width =
+          static_cast<double>(chart.right - chart.left) / kBucketCount;
+      HBRUSH down_brush = ::CreateSolidBrush(kDown);
+      HBRUSH up_brush = ::CreateSolidBrush(kUp);
+      for (int i = 0; i < kBucketCount; ++i) {
+        const double down = buckets.down[static_cast<size_t>(i)];
+        const double up = buckets.up[static_cast<size_t>(i)];
+        if (down + up <= 0) continue;
+        const int left = chart.left + static_cast<int>(i * column_width);
+        const int column = std::max(1, static_cast<int>(column_width) - 1);
+        const int span = chart.bottom - chart.top;
+        const int total_height =
+            std::max(1, static_cast<int>((down + up) / peak * span));
+        const int down_height = static_cast<int>(down / (down + up) * total_height);
+        RECT down_rect = {left, chart.bottom - down_height, left + column, chart.bottom};
+        ::FillRect(dc, &down_rect, down_brush);
+        if (up > 0) {
+          RECT up_rect = {left, chart.bottom - total_height, left + column,
+                          chart.bottom - down_height};
+          ::FillRect(dc, &up_rect, up_brush);
+        }
+      }
+      ::DeleteObject(down_brush);
+      ::DeleteObject(up_brush);
+    }
   }
 
   std::wstring peak = FormatRate(figures.peak_bps);
@@ -380,14 +473,12 @@ LRESULT CALLBACK BehaviourProc(HWND window, UINT message, WPARAM wparam, LPARAM 
       break;
     case WM_TIMER: {
       if (g_previous_proc != nullptr) break;
-      /* One tick a second: read the published figures, get out of the way of
-       * anything fullscreen, and repaint. */
-      static Core core;
-      static Figures figures;
-      static bool hidden_for_fullscreen = false;
-      ReadFigures(&core, &figures);
-      hidden_for_fullscreen = overlay::UpdateFullscreenVisibility(
-          window, overlay::LoadHideOnFullscreen(), hidden_for_fullscreen);
+      /* One tick a second: read the published figures and the recent minutes,
+       * get out of the way of anything fullscreen, and repaint. */
+      ReadFigures(&g_core, &g_figures);
+      ReadBuckets(&g_core, &g_buckets);
+      g_hidden_for_fullscreen = overlay::UpdateFullscreenVisibility(
+          window, overlay::LoadHideOnFullscreen(), g_hidden_for_fullscreen);
       ::InvalidateRect(window, nullptr, FALSE);
       return 0;
     }
@@ -397,10 +488,13 @@ LRESULT CALLBACK BehaviourProc(HWND window, UINT message, WPARAM wparam, LPARAM 
       HDC dc = ::BeginPaint(window, &paint);
       RECT bounds = {};
       ::GetClientRect(window, &bounds);
-      static Core core;
-      static Figures figures;
-      ReadFigures(&core, &figures);
-      Paint(dc, bounds, figures);
+      /* The first frame is painted before the first tick, so it reads once
+       * rather than drawing a card of zeroes. */
+      if (!g_figures.available) {
+        ReadFigures(&g_core, &g_figures);
+        ReadBuckets(&g_core, &g_buckets);
+      }
+      Paint(dc, bounds, g_figures, g_buckets);
       ::EndPaint(window, &paint);
       return 0;
     }
