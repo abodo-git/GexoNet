@@ -695,11 +695,11 @@ jobs:
           # command for it and a card that can only be photographed in English
           # is half checked.
           $db = Join-Path $env:LOCALAPPDATA "GexoNet\gexonet.db"
-          $setLocale = 'import sqlite3,sys;db,lang=sys.argv[1:3];c=sqlite3.connect(db);c.execute("INSERT INTO settings(key,value) VALUES('locale',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(lang,));c.commit()'
+          $setLocale = 'import sqlite3,sys;db,key,val=sys.argv[1:4];c=sqlite3.connect(db);c.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(key,val));c.commit()'
           $shot = Join-Path $PWD "rectangle-window.bmp"
           $shotAr = Join-Path $PWD "rectangle-window-ar.bmp"
           Remove-Item (Join-Path $env:TEMP 'gexonet-runner.log') -ErrorAction SilentlyContinue
-          python -c $setLocale $db "en"
+          python -c $setLocale $db locale "en"
           & $probe $app --capture $shot
           # What the card asked the core and what came back, every run: an empty
           # chart and a failed query look the same in a photograph.
@@ -709,13 +709,13 @@ jobs:
             Write-Host "::error::The rectangle was not photographed: the JSON line above says whether the window was missing, blank or unwritable."
             exit 1
           }
-          python -c $setLocale $db "ar"
+          python -c $setLocale $db locale "ar"
           & $probe $app --capture $shotAr
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::error::The rectangle was not photographed in Arabic: the JSON line above says whether the window was missing, blank or unwritable."
             exit 1
           }
-          python -c $setLocale $db "en"
+          python -c $setLocale $db locale "en"
       - name: Keep the photograph
         if: always()
         uses: actions/upload-artifact@v4
