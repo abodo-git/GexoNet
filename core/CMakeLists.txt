@@ -78,7 +78,7 @@ if(WIN32)
 
   # Proves the card's text is shaped and laid out right to left, by comparing
   # DirectWrite's glyph count with GDI's one-glyph-per-character answer.
-  add_executable(gx_text_probe tools/gx_text_probe.cpp src/win/text_shaping.cpp)
+  add_executable(gx_text_probe tools/gx_text_probe.cpp src/win/text_shaping.cpp src/win/card_text.cpp)
   target_include_directories(gx_text_probe PRIVATE src)
   target_link_libraries(gx_text_probe PRIVATE dwrite)
   target_compile_definitions(gx_text_probe PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)

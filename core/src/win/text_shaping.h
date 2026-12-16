@@ -55,11 +55,22 @@ struct Measurement {
   unsigned shaped_glyphs = 0;
   float first_x = 0;
   float second_x = 0;
+  /* Where the line itself landed inside the box it was given: a caller that
+   * asked for one edge can read whether it got it, instead of looking at a
+   * picture and deciding the line "looks" right. */
+  float line_left = 0;
+  float line_width = 0;
   std::string error;
 };
 
 Measurement Measure(const std::wstring& text, unsigned first_index, unsigned second_index,
                     bool right_to_left);
+
+/* The same measurement in a box of the caller's size and at the caller's edge:
+ * the card's lines are not all laid out in the same box, and the question of
+ * which edge a line sits on only has an answer inside the box it is drawn in. */
+Measurement MeasureIn(const std::wstring& text, unsigned first_index, unsigned second_index,
+                      bool right_to_left, Align align, int width, int height, int pixels);
 
 }  // namespace text
 }  // namespace gx

@@ -26,6 +26,7 @@
 #include <windows.h>
 #include <dwrite_3.h>
 
+#include "win/card_text.h"
 #include "win/text_shaping.h"
 
 #include <cstdio>
@@ -165,8 +166,8 @@ int main(int argc, char** argv) {
    * lay out to a glyph count the shaping explains. A mangled string - the fault
    * this exists for - fails the first of those before any font is asked. */
   bool words_ok = true;
+  std::vector<std::wstring> words;
   if (!words_path.empty()) {
-    std::vector<std::wstring> words;
     std::string words_error;
     if (!ReadWords(words_path.c_str(), &words, &words_error)) {
       std::printf("::error::%s\n", words_error.c_str());
@@ -190,6 +191,94 @@ int main(int argc, char** argv) {
   if (!words_ok) {
     std::printf("::error::a word from the file is not Arabic or did not lay out; a mangled "
                 "string draws boxes that no font check can see\n");
+    return 1;
+  }
+
+  /* The day's total and the program line, built by the card's own builders: the
+   * same question the headline figure asks - which run leads - one and two lines
+   * down the card, and for the program line a second question, which edge it
+   * sits on. Measuring the card's builder rather than a copy of the string is
+   * the point: the headline figure was fixed at two call sites and left broken
+   * at these, and a check that built its own strings would have agreed with
+   * whichever one it copied. */
+  auto first_digit = [](const std::wstring& text) -> unsigned {
+    for (size_t i = 0; i < text.size(); ++i) {
+      if (text[i] >= L'0' && text[i] <= L'9') return static_cast<unsigned>(i);
+    }
+    return 0;
+  };
+  auto unit_start = [](const std::wstring& text) -> unsigned {
+    const size_t space = text.find_last_of(L' ');
+    return space == std::wstring::npos ? 0 : static_cast<unsigned>(space + 1);
+  };
+  auto first_arabic = [](const std::wstring& text) -> unsigned {
+    for (size_t i = 0; i < text.size(); ++i) {
+      if (text[i] >= 0x0600 && text[i] <= 0x06FF) return static_cast<unsigned>(i);
+    }
+    return 0;
+  };
+
+  const std::wstring today = words.empty() ? std::wstring() : words.back();
+  const std::wstring totals = gx::text::TodayLine(today, 781000, true);
+  const std::wstring program = gx::text::ProgramLine(L"chrome.exe", 18400000.0, true);
+  const gx::text::Measurement totals_figure =
+      gx::text::MeasureIn(totals, first_digit(totals), unit_start(totals), true,
+                          gx::text::Align::Start, 296, 16, 10);
+  const gx::text::Measurement totals_word =
+      gx::text::MeasureIn(totals, first_arabic(totals), first_digit(totals), true,
+                          gx::text::Align::Start, 296, 16, 10);
+  const gx::text::Measurement program_figure =
+      gx::text::MeasureIn(program, first_digit(program), unit_start(program), true,
+                          gx::text::Align::Start, 296, 19, 10);
+  const gx::text::Measurement program_name =
+      gx::text::MeasureIn(program, 0, first_digit(program), true, gx::text::Align::Start, 296,
+                          19, 10);
+  const gx::text::Measurement leading =
+      gx::text::MeasureIn(totals, 0, 0, true, gx::text::Align::Start, 296, 16, 10);
+  const gx::text::Measurement trailing =
+      gx::text::MeasureIn(totals, 0, 0, true, gx::text::Align::End, 296, 16, 10);
+
+  /* The figure reads digits then unit, left to right, in both lines. */
+  const bool totals_reads = totals_figure.ok &&
+                            totals_figure.first_x < totals_figure.second_x;
+  const bool program_reads = program_figure.ok &&
+                             program_figure.first_x < program_figure.second_x;
+  /* The word leads its line: in a right-to-left paragraph the first thing read
+   * is the one furthest right, so the day's word and the program's name both sit
+   * to the right of the figure. */
+  const bool totals_leads = totals_word.ok && totals_word.first_x > totals_word.second_x;
+  const bool program_leads = program_name.ok && program_name.first_x > program_name.second_x;
+  /* And the edge: Align::Start in a right-to-left line is the right edge of the
+   * box, Align::End the left one. The card asks for Start on the program line. */
+  const bool leading_ok = leading.ok && leading.line_left + leading.line_width >= 294.0f;
+  const bool trailing_ok = trailing.ok && trailing.line_left <= 2.0f;
+
+  std::printf("totals: digits %.1f, unit %.1f, word %.1f, %s\n", totals_figure.first_x,
+              totals_figure.second_x, totals_word.second_x,
+              totals_reads && totals_leads ? "reads figure then word" : "WRONG ORDER");
+  std::printf("program: digits %.1f, unit %.1f, name %.1f, %s\n", program_figure.first_x,
+              program_figure.second_x, program_name.second_x,
+              program_reads && program_leads ? "reads figure then name" : "WRONG ORDER");
+  std::printf("edges: start line left %.1f width %.1f, end line left %.1f width %.1f, %s\n",
+              leading.line_left, leading.line_width, trailing.line_left, trailing.line_width,
+              leading_ok && trailing_ok ? "both edges as asked" : "EDGE NOT AS ASKED");
+  if (!totals_reads || !totals_leads) {
+    std::printf("::error::the day's total does not read figure then word in the Arabic card: "
+                "the digits sit at %.1f and the unit at %.1f, the word at %.1f\n",
+                totals_figure.first_x, totals_figure.second_x, totals_word.second_x);
+    return 1;
+  }
+  if (!program_reads || !program_leads) {
+    std::printf("::error::the program line does not read figure then name in the Arabic card: "
+                "the digits sit at %.1f and the unit at %.1f, the name at %.1f\n",
+                program_figure.first_x, program_figure.second_x, program_name.second_x);
+    return 1;
+  }
+  if (!leading_ok || !trailing_ok) {
+    std::printf("::error::a line does not sit on the edge it asked for: asked for the start "
+                "edge and got left %.1f width %.1f in a 296-wide box, asked for the end edge "
+                "and got left %.1f\n",
+                leading.line_left, leading.line_width, trailing.line_left);
     return 1;
   }
   if (!shaped) {

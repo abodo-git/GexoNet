@@ -1,5 +1,7 @@
 #include "native_card.h"
 
+#include "win/card_text.h"
+
 #include <windows.h>
 #include <windowsx.h>
 
@@ -282,51 +284,6 @@ void DrawTextIn(HDC dc, const std::wstring& text, RECT box, int pixels, COLORREF
   gx::text::Draw(dc, text, box, pixels, arabic, arabic, colour, align, kCard);
 }
 
-/* The same rule the Dart formatter uses, because the two pictures are meant to
- * be the same picture: bits per second for a speed, powers of 1000 for a total,
- * and one rounding rule everywhere - no decimals above a hundred, one above
- * ten, two below - with trailing zeros dropped so a round number reads round. */
-std::wstring Trim(double value, int decimals) {
-  wchar_t buffer[64];
-  std::swprintf(buffer, 64, L"%.*f", decimals, value);
-  std::wstring text(buffer);
-  if (text.find(L'.') != std::wstring::npos) {
-    while (!text.empty() && text.back() == L'0') text.pop_back();
-    if (!text.empty() && text.back() == L'.') text.pop_back();
-  }
-  return text;
-}
-
-int DecimalsFor(double value) {
-  if (value >= 100) return 0;
-  if (value >= 10) return 1;
-  return 2;
-}
-
-std::wstring FormatRate(double bits_per_second) {
-  const wchar_t* units[5] = {L"bps", L"Kbps", L"Mbps", L"Gbps", L"Tbps"};
-  if (!(bits_per_second > 0)) return L"0 bps";
-  int index = 0;
-  double value = bits_per_second;
-  while (value >= 1000 && index < 4) {
-    value /= 1000;
-    ++index;
-  }
-  return Trim(value, DecimalsFor(value)) + L" " + units[index];
-}
-
-std::wstring FormatBytes(long long bytes) {
-  const wchar_t* units[6] = {L"B", L"KB", L"MB", L"GB", L"TB", L"PB"};
-  if (bytes <= 0) return L"0 B";
-  int index = 0;
-  double value = static_cast<double>(bytes);
-  while (value >= 1000 && index < 5) {
-    value /= 1000;
-    ++index;
-  }
-  return Trim(value, DecimalsFor(value)) + L" " + units[index];
-}
-
 /* The card, laid out in the order the reference frame has it: the two speeds
  * with their names, the day's two directions under them, the column chart, and
  * the program that last moved bytes along the bottom. */
@@ -367,15 +324,14 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
    * paragraph puts the unit to the left of the digits, which reads "bps 0". The
    * marks around it make the figure one left-to-right run, so it keeps the order
    * it is written in and still sits at the edge the reading starts from. */
-  const std::wstring left_to_right_mark = L"\u200E";
-  auto figure = [&left_to_right_mark](const std::wstring& rate, bool rtl_card) {
-    return rtl_card ? left_to_right_mark + rate + left_to_right_mark : rate;
+  auto figure = [](const std::wstring& value, bool rtl_card) {
+    return gx::text::IsolateFigure(value, rtl_card);
   };
   RECT down_rate = {down_left, 4, down_left + column, 38};
-  DrawTextIn(dc, figure(FormatRate(figures.down_bps), rtl), down_rate, 24, kDown,
+  DrawTextIn(dc, figure(gx::text::FormatRate(figures.down_bps), rtl), down_rate, 24, kDown,
              gx::text::Align::Start, rtl);
   RECT up_rate = {up_left, 4, up_left + column, 38};
-  DrawTextIn(dc, figure(FormatRate(figures.up_bps), rtl), up_rate, 24, kUp,
+  DrawTextIn(dc, figure(gx::text::FormatRate(figures.up_bps), rtl), up_rate, 24, kUp,
              gx::text::Align::End, rtl);
 
   /* Written as escapes on purpose: a wide literal in a source file is decoded
@@ -394,12 +350,10 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
   /* The day's total and the word for it on one line, in the order each language
    * reads: "2.6 GB Today" and "اليوم 2.6 GB". They were two boxes, one under the
    * other, which put a line on the card the reference frame does not have. */
-  const std::wstring down_today_text = rtl
-      ? today + L" " + FormatBytes(figures.today_down)
-      : FormatBytes(figures.today_down) + L" " + today;
-  const std::wstring up_today_text = rtl
-      ? today + L" " + FormatBytes(figures.today_up)
-      : FormatBytes(figures.today_up) + L" " + today;
+  const std::wstring down_today_text =
+      gx::text::TodayLine(today, figures.today_down, rtl);
+  const std::wstring up_today_text =
+      gx::text::TodayLine(today, figures.today_up, rtl);
   RECT down_today = {down_left, 55, down_left + column, 71};
   DrawTextIn(dc, down_today_text, down_today, 10, kText, gx::text::Align::Start, rtl);
   RECT up_today = {up_left, 55, up_left + column, 71};
@@ -453,9 +407,8 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
   /* The program and its speed, in the order the reference frame shows them:
    * the name first in English, and in Arabic the same pair read right to left,
    * which puts the speed first. */
-  std::wstring peak = figures.peak_name;
-  if (!peak.empty()) peak += L"  ";
-  peak += FormatRate(figures.peak_bps);
+  const std::wstring peak =
+      gx::text::ProgramLine(figures.peak_name, figures.peak_bps, rtl);
   RECT peak_box = {margin, height - 22, width - margin, height - 3};
   /* The program line sits at the far end in English and the near end in
    * Arabic, which is the same corner of the card in both. */

@@ -1,0 +1,76 @@
+#include "win/card_text.h"
+
+#include <cwchar>
+
+namespace gx {
+namespace text {
+namespace {
+
+/* Drops the trailing zeros a fixed-point number does not need, so 42.50 reads
+ * 42.5 and 42.00 reads 42. */
+std::wstring Trim(double value, int decimals) {
+  wchar_t buffer[64];
+  std::swprintf(buffer, 64, L"%.*f", decimals, value);
+  std::wstring text(buffer);
+  if (text.find(L'.') != std::wstring::npos) {
+    while (!text.empty() && text.back() == L'0') text.pop_back();
+    if (!text.empty() && text.back() == L'.') text.pop_back();
+  }
+  return text;
+}
+
+int DecimalsFor(double value) {
+  if (value >= 100) return 0;
+  if (value >= 10) return 1;
+  return 2;
+}
+
+}  // namespace
+
+std::wstring IsolateFigure(const std::wstring& figure, bool right_to_left) {
+  if (!right_to_left) return figure;
+  return L"\u200E" + figure + L"\u200E";
+}
+
+std::wstring FormatRate(double bits_per_second) {
+  const wchar_t* units[5] = {L"bps", L"Kbps", L"Mbps", L"Gbps", L"Tbps"};
+  if (!(bits_per_second > 0)) return L"0 bps";
+  int index = 0;
+  double value = bits_per_second;
+  while (value >= 1000 && index < 4) {
+    value /= 1000;
+    ++index;
+  }
+  return Trim(value, DecimalsFor(value)) + L" " + units[index];
+}
+
+std::wstring FormatBytes(long long bytes) {
+  const wchar_t* units[6] = {L"B", L"KB", L"MB", L"GB", L"TB", L"PB"};
+  if (bytes <= 0) return L"0 B";
+  int index = 0;
+  double value = static_cast<double>(bytes);
+  while (value >= 1000 && index < 5) {
+    value /= 1000;
+    ++index;
+  }
+  return Trim(value, DecimalsFor(value)) + L" " + units[index];
+}
+
+std::wstring TodayLine(const std::wstring& today, long long bytes, bool right_to_left) {
+  const std::wstring figure = FormatBytes(bytes);
+  return right_to_left ? today + L" " + figure : figure + L" " + today;
+}
+
+std::wstring ProgramLine(const std::wstring& name, double bits_per_second,
+                         bool right_to_left) {
+  std::wstring line = name;
+  if (!line.empty()) line += L"  ";
+  line += FormatRate(bits_per_second);
+  /* The figure is not isolated yet: the check this commit adds measures exactly
+   * that, and it fails until the next commit makes the line one run. */
+  (void)right_to_left;
+  return line;
+}
+
+}  // namespace text
+}  // namespace gx

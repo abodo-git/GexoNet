@@ -300,12 +300,18 @@ bool Draw(HDC dc, const std::wstring& text, const RECT& box, int pixels, bool ar
 
 Measurement Measure(const std::wstring& text, unsigned first_index, unsigned second_index,
                     bool right_to_left) {
+  return MeasureIn(text, first_index, second_index, right_to_left, Align::Start, 600, 80, 16);
+}
+
+Measurement MeasureIn(const std::wstring& text, unsigned first_index, unsigned second_index,
+                      bool right_to_left, Align align, int width, int height, int pixels) {
   Measurement out;
   if (!Ready()) {
     out.error = "the bundled faces are not loaded";
     return out;
   }
-  IDWriteTextLayout* layout = BuildLayout(text, 600, 80, 16, true, right_to_left, Align::Start);
+  IDWriteTextLayout* layout =
+      BuildLayout(text, width, height, pixels, true, right_to_left, align);
   if (layout == nullptr) {
     out.error = "the layout could not be built";
     return out;
@@ -314,6 +320,12 @@ Measurement Measure(const std::wstring& text, unsigned first_index, unsigned sec
   const HRESULT drawn = layout->Draw(nullptr, renderer, 0.0f, 0.0f);
   out.shaped_glyphs = renderer->glyphs;
   renderer->Release();
+
+  DWRITE_TEXT_METRICS line = {};
+  if (SUCCEEDED(layout->GetMetrics(&line))) {
+    out.line_left = line.left;
+    out.line_width = line.width;
+  }
 
   FLOAT x = 0;
   FLOAT y = 0;
