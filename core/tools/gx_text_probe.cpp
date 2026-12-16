@@ -249,7 +249,13 @@ int main(int argc, char** argv) {
                                      &error);
 
   const bool shaped = ligature_ok && shaped_glyphs < unshaped_glyphs;
-  const bool right_to_left = mixed_ok && arabic_x > latin_x;
+  /* In a right-to-left paragraph the first logical character sits furthest to
+   * the right, so the Latin run is to the right of the Arabic one. Laid out
+   * without bidi the two would appear in the order they are written, which puts
+   * the Arabic to the right instead - so this is the difference between the two
+   * layouts, and the run failed on it the first time because the assertion was
+   * written the wrong way round. */
+  const bool right_to_left = mixed_ok && latin_x > arabic_x;
   std::printf("{\"characters\":2,\"shaped_glyphs\":%u,\"unshaped_glyphs\":%u,"
               "\"shaped\":%s,\"latin_x\":%.1f,\"arabic_x\":%.1f,\"right_to_left\":%s}\n",
               shaped_glyphs, unshaped_glyphs, shaped ? "true" : "false", latin_x, arabic_x,
@@ -269,9 +275,9 @@ int main(int argc, char** argv) {
     return 1;
   }
   if (!right_to_left) {
-    std::printf("::error::the Arabic run is not to the right of the Latin one (%.1f against "
-                "%.1f)\n",
-                arabic_x, latin_x);
+    std::printf("::error::the paragraph is not laid out right to left: the Latin run sits at "
+                "%.1f and the Arabic at %.1f, which is the order they were written in\n",
+                latin_x, arabic_x);
     return 1;
   }
   return 0;
