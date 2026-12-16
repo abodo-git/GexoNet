@@ -551,8 +551,24 @@ void PaintWhatsLeft(HDC dc, const Figures& figures, bool rtl, int width, int hei
       figure_box + 4 * line_height + 3 * gap_between_facts;
   const int block_top =
       (height - block_height > 12 + shift) ? (height - block_height) / 2 : 6 + shift;
+  /* With no limit there is nothing to subtract from, so the big figure would be a
+   * dash standing alone - the widest, darkest thing on the card saying "no
+   * number" without saying why. The card says why instead, in the same box and at
+   * a size the width holds: "No monthly limit yet" / «لا حد شهري بعد» measures
+   * about 100 px at 14 px type against the 156 px the smallest window gives, and
+   * the two lines it replaces were both dashes. */
+  const bool has_limit = current && figures.remaining_bytes >= 0;
+  const std::wstring no_limit_sentence =
+      rtl ? L"\u0644\u0627 \u062D\u062F\u0651 \u0634\u0647\u0631\u064A \u0628\u0639\u062F"
+          : L"No monthly limit yet";
   RECT big = {margin, block_top, width - margin, block_top + figure_box};
-  DrawTextIn(dc, remaining, big, figure_pixels, kText, gx::text::Align::Start, rtl);
+  if (has_limit) {
+    DrawTextIn(dc, remaining, big, figure_pixels, kText, gx::text::Align::Start, rtl);
+  } else {
+    RECT sentence = {margin, block_top + figure_box / 2 - line_height,
+                     width - margin, block_top + figure_box / 2 + line_height};
+    DrawTextIn(dc, no_limit_sentence, sentence, 14, kText, gx::text::Align::Start, rtl);
+  }
   RECT label_box = {margin, block_top + figure_box, width - margin,
                     block_top + figure_box + line_height};
   DrawTextIn(dc, label, label_box, 10, kMuted, gx::text::Align::Start, rtl);
@@ -579,12 +595,17 @@ void PaintWhatsLeft(HDC dc, const Figures& figures, bool rtl, int width, int hei
   const int first_top = block_top + figure_box + line_height + gap_between_facts;
   const int step = line_height + gap_between_facts;
   int tops[3] = {first_top, first_top + step, first_top + 2 * step};
-  RECT package_box = {margin, tops[0], width - margin, tops[0] + line_height};
-  DrawTextIn(dc, package_line, package_box, 10, kText, gx::text::Align::Start, rtl);
-  RECT today_box = {margin, tops[1], width - margin, tops[1] + line_height};
-  DrawTextIn(dc, today_line, today_box, 10, kText, gx::text::Align::Start, rtl);
-  RECT renew_box = {margin, tops[2], width - margin, tops[2] + line_height};
-  DrawTextIn(dc, renew_line, renew_box, 10, kText, gx::text::Align::Start, rtl);
+  if (has_limit) {
+    RECT package_box = {margin, tops[0], width - margin, tops[0] + line_height};
+    DrawTextIn(dc, package_line, package_box, 10, kText, gx::text::Align::Start, rtl);
+    RECT today_box = {margin, tops[1], width - margin, tops[1] + line_height};
+    DrawTextIn(dc, today_line, today_box, 10, kText, gx::text::Align::Start, rtl);
+    RECT renew_box = {margin, tops[2], width - margin, tops[2] + line_height};
+    DrawTextIn(dc, renew_line, renew_box, 10, kText, gx::text::Align::Start, rtl);
+  } else {
+    RECT today_box = {margin, tops[0], width - margin, tops[0] + line_height};
+    DrawTextIn(dc, today_line, today_box, 10, kText, gx::text::Align::Start, rtl);
+  }
 }
 
 /* «حساب الشهر»: what the month came to, the biggest program of it, and the month

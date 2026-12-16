@@ -821,6 +821,14 @@ jobs:
           python -c $clearAlerts $db
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::The limit events could not be cleared, so a mode frame would photograph the banner instead of the card."; exit 1 }
           $readSetting = 'import sqlite3,sys;db,key=sys.argv[1:3];c=sqlite3.connect(db,timeout=30);r=c.execute("SELECT value FROM settings WHERE key=?",(key,)).fetchone();print(key,"=",r[0] if r else "<absent>")'
+          # «الباقي» has to be photographed with a number in it. Every mode frame
+          # so far drew a dash where the figure goes, because the build machine
+          # has no monthly limit, and a dash has no height or weight to compare
+          # the three facts under it against - so the picture could not show
+          # whether the block's hierarchy works, only that it is laid out.
+          $setLimit = 'import sqlite3,sys;db=sys.argv[1];c=sqlite3.connect(db,timeout=30);c.execute("DELETE FROM limits");c.execute("INSERT INTO limits(scope,app_id,period,bytes,warn_percent,on_reach,anchor_day,enabled) VALUES(0,0,1,?,80,1,3,1)",(120*1000*1000*1000,));c.commit();print("monthly limit set to 120 GB")'
+          python -c $setLimit $db
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::The monthly limit could not be written, so «الباقي» would be photographed with a dash instead of a figure."; exit 1 }
           foreach ($mode in @("1","2")) {
             foreach ($lang in @("ar","en")) {
               python -c $setLocale $db locale $lang
@@ -870,6 +878,17 @@ jobs:
             Write-Host "::error::The mode frames did not differ (exit $LASTEXITCODE). The line above says which pair matched, or that the check could not run."
             exit 1
           }
+          # And the state with no limit at all, because that is the one a new
+          # install is in: the figure has nothing to subtract from, and the card
+          # says so in a sentence instead of leaving a dash standing alone.
+          python -c 'import sqlite3,sys;db=sys.argv[1];c=sqlite3.connect(db,timeout=30);c.execute("DELETE FROM limits");c.commit();print("limits cleared for the no-limit frames")' $db
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::The limits could not be cleared, so the no-limit frames would show a limit that is set."; exit 1 }
+          foreach ($lang in @("ar","en")) {
+            python -c $setLocale $db locale $lang
+            python -c $setMode $db mode "1"
+            $shotNone = Join-Path $PWD "rectangle-window-nolimit-$lang.bmp"
+            Photograph $shotNone "mode 1 with no limit ($lang)"
+          }
           # And a mode frame must not be a photograph of the banner: that is how
           # four mode frames came back identical to the two banner frames, with
           # the mode never in the picture at all.
@@ -899,6 +918,8 @@ jobs:
             rectangle-window-mode1-en.bmp
             rectangle-window-mode2-ar.bmp
             rectangle-window-mode2-en.bmp
+            rectangle-window-nolimit-ar.bmp
+            rectangle-window-nolimit-en.bmp
 
       - name: Build the installer
         run: |
