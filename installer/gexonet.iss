@@ -15,7 +15,7 @@
 ; it is so it can be deleted by hand if wanted.
 
 #define AppName "GexoNet"
-#define AppVersion "0.1.2"
+#define AppVersion "0.1.3"
 #define AppExe "gexonet.exe"
 
 [Setup]
