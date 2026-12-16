@@ -321,6 +321,74 @@ void main() {
     await expectLater(find.byType(WidgetCard), matchesGoldenFile('goldens/rectangle_min.png'));
   });
 
+  /* The rectangle in Arabic, at the two sizes the window actually opens at.
+   *
+   * It had no reference frame in Arabic at all: every rectangle golden was
+   * English, so the one window that is usually on screen had nothing to check
+   * its Arabic against, and the card's Arabic is not a translation of the
+   * English layout - it is the same card read right to left, with the numbers
+   * where an Arabic reader looks for them. These two images are that reference.
+   * They are also the specification the native card is drawn against. */
+  testWidgets('golden rectangle in Arabic', skip: !Platform.isLinux,
+      (WidgetTester tester) async {
+    await loadRealFonts();
+    tester.view.physicalSize = const Size(320, 190);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final FakeCore core =
+        FakeCore(nowSeconds: DateTime(2026, 12, 11, 14, 30).millisecondsSinceEpoch ~/ 1000);
+    core.settings['locale'] = 'ar';
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 42500000,
+      'up_bps': 3100000,
+      'top_app_bps': 18400000,
+      'events': 1200,
+      'bytes': 3000000000,
+      'today_down_bytes': 2600000000,
+      'today_up_bytes': 400000000,
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
+      'top_name': 'chrome.exe',
+    });
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: WidgetCard(core: core, clock: () => DateTime(2026, 12, 11, 14, 30)),
+    ));
+    await tester.pump(const Duration(milliseconds: 200));
+    await expectLater(
+        find.byType(WidgetCard), matchesGoldenFile('goldens/rectangle_ar.png'));
+  });
+
+  testWidgets('golden rectangle at its minimum size in Arabic', skip: !Platform.isLinux,
+      (WidgetTester tester) async {
+    await loadRealFonts();
+    tester.view.physicalSize = const Size(180, 100);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final FakeCore core =
+        FakeCore(nowSeconds: DateTime(2026, 12, 11, 14, 30).millisecondsSinceEpoch ~/ 1000);
+    core.settings['locale'] = 'ar';
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 42500000,
+      'up_bps': 3100000,
+      'top_app_bps': 18400000,
+      'events': 1200,
+      'bytes': 3000000000,
+      'today_down_bytes': 2600000000,
+      'today_up_bytes': 400000000,
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
+      'top_name': 'chrome.exe',
+    });
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: WidgetCard(core: core, clock: () => DateTime(2026, 12, 11, 14, 30)),
+    ));
+    await tester.pump(const Duration(milliseconds: 200));
+    await expectLater(
+        find.byType(WidgetCard), matchesGoldenFile('goldens/rectangle_min_ar.png'));
+  });
+
   testWidgets('golden rectangle settings', skip: !Platform.isLinux,
       (WidgetTester tester) async {
     await pumpShell(tester, 'en');
