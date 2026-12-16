@@ -220,30 +220,6 @@ void ReadFigures(Core* core, Figures* figures) {
   figures->mode = (stored_mode >= 0 && stored_mode <= 2)
                       ? static_cast<int>(stored_mode)
                       : static_cast<int>(gx::NumberAfterKey(live, "mode"));
-  /* One line when the answer changes, so a photograph can be tied to what the
-   * card was told: the setting it read and the mode it drew. A picture says
-   * what was drawn and never by which code, and that gap is what let four
-   * commits land on a card nobody sees. */
-  {
-    static int traced_setting = -99;
-    static int traced_drawn = -99;
-    if (static_cast<int>(stored_mode) != traced_setting ||
-        figures->mode != traced_drawn) {
-      traced_setting = static_cast<int>(stored_mode);
-      traced_drawn = figures->mode;
-      char line[200];
-      /* The age of the record travels with it. A figure is only drawn when the
-       * record is current, so a photograph taken before the dashboard's first
-       * publish shows a dash - and the frame then says nothing about the figure
-       * that was meant to be in it. The age is what tells those apart. */
-      const long long age = static_cast<long long>(std::time(nullptr)) - figures->published_at;
-      std::snprintf(line, sizeof(line),
-                    "card mode setting=%d drawn=%d live=%lld age=%lld",
-                    static_cast<int>(stored_mode), figures->mode,
-                    gx::NumberAfterKey(live, "mode"), age);
-      Trace(line);
-    }
-  }
   figures->package_bytes = gx::NumberAfterKey(live, "package_bytes");
   figures->remaining_bytes = gx::NumberAfterKey(live, "remaining_bytes");
   figures->published_at = gx::NumberAfterKey(live, "ts");
@@ -252,6 +228,33 @@ void ReadFigures(Core* core, Figures* figures) {
   const std::string locale = core->Ask("settings.get", "{\"key\":\"locale\"}");
   figures->rtl = locale.find("\"ar\"") != std::string::npos ||
                  locale.find("\\\"ar\\\"") != std::string::npos;
+  /* One line when the answer changes, so a photograph can be tied to what the
+   * card was told: the mode it read, the mode it drew, what the published copy
+   * says, how old the record is, and the two numbers the limit decides. It is
+   * written AFTER every field it reports is read - the first version of this sat
+   * beside the mode and printed an age taken from the previous tick, which read
+   * as "the record is 1,797,434,547 seconds old" and failed a run on its own
+   * arithmetic. */
+  {
+    static int traced_setting = -99;
+    static int traced_drawn = -99;
+    static long long traced_remaining = -99;
+    if (static_cast<int>(stored_mode) != traced_setting ||
+        figures->mode != traced_drawn ||
+        figures->remaining_bytes != traced_remaining) {
+      traced_setting = static_cast<int>(stored_mode);
+      traced_drawn = figures->mode;
+      traced_remaining = figures->remaining_bytes;
+      char line[240];
+      const long long age =
+          static_cast<long long>(std::time(nullptr)) - figures->published_at;
+      std::snprintf(line, sizeof(line),
+                    "card mode setting=%d drawn=%d live=%lld age=%lld remaining=%lld",
+                    static_cast<int>(stored_mode), figures->mode,
+                    gx::NumberAfterKey(live, "mode"), age, figures->remaining_bytes);
+      Trace(line);
+    }
+  }
   figures->available = true;
 }
 
