@@ -291,8 +291,21 @@ bool CaptureWindow(HWND window, const std::string& path, std::string* detail) {
   const char* route = "screen";
   bool captured = false;
   if (problem.empty()) {
+    /* Two markers, not one: the crash on 16 Dec sat between the unobscured proof
+     * and the pixel read, and that gap held two calls. Splitting it costs one
+     * line and saves a run. The flush is there for a different reason - GDI
+     * batches, and reading the DIB without it can return the previous frame. */
+    std::fprintf(stderr, "capture: blitting %dx%d from %ld,%ld\n", width, height,
+                 static_cast<long>(rect.left), static_cast<long>(rect.top));
+    std::fflush(stderr);
     captured = ::BitBlt(memory, 0, 0, width, height, screen, rect.left, rect.top, SRCCOPY) != FALSE;
+    ::GdiFlush();
+    std::fprintf(stderr, "capture: blit returned %s, counting colours\n",
+                 captured ? "true" : "false");
+    std::fflush(stderr);
     colours = DistinctColours(static_cast<const unsigned char*>(bits), width, height);
+    std::fprintf(stderr, "capture: %d colours\n", colours);
+    std::fflush(stderr);
     /* Fewer than two colours is a blank rectangle, not a picture of the card. */
     if (!captured || colours < 2) {
       *detail = "{\"capture\":\"failed\",\"route\":\"screen\",\"reason\":\"the screen "
