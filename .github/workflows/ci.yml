@@ -809,6 +809,16 @@ jobs:
           # adopts «حساب الشهر» on first run whatever the mode says, so writing
           # the mode alone left every frame in mode 2 - which is what the first
           # run of this step photographed, four frames of the same screen.
+          # The banner photographs left two limit events in the table, and the
+          # strip announces an event from the last two minutes. Every mode
+          # photograph therefore started a fresh app that put the banner up
+          # again, and the four frames came back byte-identical to the two
+          # banner frames: the mode was never the thing in the picture. The
+          # events are cleared first so a mode frame is a picture of the card.
+          $clearAlerts = 'import sqlite3,sys;db=sys.argv[1];c=sqlite3.connect(db,timeout=30);n=c.execute("DELETE FROM limit_events").rowcount;c.commit();print("limit events cleared:",n)'
+          python -c $clearAlerts $db
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::The limit events could not be cleared, so a mode frame would photograph the banner instead of the card."; exit 1 }
+          $readSetting = 'import sqlite3,sys;db,key=sys.argv[1:3];c=sqlite3.connect(db,timeout=30);r=c.execute("SELECT value FROM settings WHERE key=?",(key,)).fetchone();print(key,"=",r[0] if r else "<absent>")'
           foreach ($mode in @("1","2")) {
             foreach ($lang in @("ar","en")) {
               python -c $setLocale $db locale $lang
@@ -817,6 +827,11 @@ jobs:
               if ($LASTEXITCODE -ne 0) { Write-Host "::error::The mode $mode could not be written ($lang), so the frame would not show it."; exit 1 }
               python -c $setMode $db welcomed "1"
               if ($LASTEXITCODE -ne 0) { Write-Host "::error::welcomed could not be written ($lang), so the app would adopt a mode of its own."; exit 1 }
+              # Read back what the frame is supposed to show. A write that the
+              # app never sees and a write that never landed look the same in a
+              # photograph of the wrong mode.
+              python -c $readSetting $db mode
+              python -c $readSetting $db locale
               $shotMode = Join-Path $PWD "rectangle-window-mode$mode-$lang.bmp"
               Photograph $shotMode "mode $mode ($lang)"
             }
@@ -833,6 +848,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::error::The mode frames did not differ (exit $LASTEXITCODE). The line above says which pair matched, or that the check could not run."
             exit 1
+          }
+          # And a mode frame must not be a photograph of the banner: that is how
+          # four mode frames came back identical to the two banner frames, with
+          # the mode never in the picture at all.
+          foreach ($modeShot in @("rectangle-window-mode1-en.bmp","rectangle-window-mode2-en.bmp","rectangle-window-mode1-ar.bmp","rectangle-window-mode2-ar.bmp")) {
+            foreach ($bannerShot in @("rectangle-window-alert.bmp","rectangle-window-alert-ar.bmp")) {
+              $a = (Get-FileHash (Join-Path $PWD $modeShot)).Hash
+              $b = (Get-FileHash (Join-Path $PWD $bannerShot)).Hash
+              if ($a -eq $b) {
+                Write-Host "::error::$modeShot is the same picture as $bannerShot, so the mode frame is a photograph of the banner and not of the card."
+                exit 1
+              }
+            }
           }
           python -c $setMode $db mode "0"
           python -c $setLocale $db locale "en"
