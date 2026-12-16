@@ -244,8 +244,16 @@ void EnsureFonts() {
       directory + L"data\\flutter_assets\\assets\\fonts\\IBMPlexSans-Regular.ttf";
   const std::wstring arabic =
       directory + L"data\\flutter_assets\\assets\\fonts\\IBMPlexSansArabic-Regular.ttf";
-  ::AddFontResourceExW(latin.c_str(), FR_PRIVATE, nullptr);
-  ::AddFontResourceExW(arabic.c_str(), FR_PRIVATE, nullptr);
+  const int latin_added = ::AddFontResourceExW(latin.c_str(), FR_PRIVATE, nullptr);
+  const int arabic_added = ::AddFontResourceExW(arabic.c_str(), FR_PRIVATE, nullptr);
+  /* The faces are the card's typeface, so whether they were taken is worth a
+   * line: a window drawn in the fallback face looks like a font that was found
+   * until the two pictures are put side by side. */
+  char line[320];
+  std::snprintf(line, sizeof(line),
+                "fonts: %d latin, %d arabic added (error %lu)", latin_added,
+                arabic_added, static_cast<unsigned long>(::GetLastError()));
+  Trace(line);
 }
 
 void DrawTextIn(HDC dc, const std::wstring& text, RECT box, int points,
