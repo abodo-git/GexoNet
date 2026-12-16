@@ -409,7 +409,7 @@ jobs:
           # Two reads a few seconds apart: a row that is still changing has not
           # finished flushing, and calling that a mismatch would be wrong.
           $first = & python -c $py $db "curl.exe" $lo $hi | ConvertFrom-Json
-          Start-Sleep -Seconds 6
+          Start-Sleep -Seconds 2
           $second = & python -c $py $db "curl.exe" $lo $hi | ConvertFrom-Json
           Write-Host "record: named=$($second.named) ($($second.named_row -join ':')) unattributed=$($second.unattributed)"
           # Why the bytes went unattributed: the counters the core publishes say
@@ -531,7 +531,7 @@ jobs:
           $lo2 = [int]((Get-Date $started).ToUniversalTime().Subtract([datetime]"1970-01-01").TotalSeconds) - 60
           $hi2 = [int]((Get-Date $finished2).ToUniversalTime().Subtract([datetime]"1970-01-01").TotalSeconds) + 60
           $third = & python -c $py $db "curl.exe" $lo2 $hi2 | ConvertFrom-Json
-          Start-Sleep -Seconds 6
+          Start-Sleep -Seconds 2
           $fourth = & python -c $py $db "curl.exe" $lo2 $hi2 | ConvertFrom-Json
           $growth = [int]$fourth.named - $named
           $growthAll = ([int]$fourth.named + [int]$fourth.unattributed) - $counted
@@ -750,12 +750,22 @@ jobs:
             }
             # The probe waits 1.2 seconds itself, one repaint of the card's own
             # timer, so a setting written just before this call is on screen.
-            $probeOut = (& $probe --attach $path 2>&1 | Out-String)
-            $probeCode = $LASTEXITCODE
-            if ($probeOut.Trim().Length -gt 0) { Write-Host $probeOut.Trim() }
-            else { Write-Host "the probe printed nothing and exited $probeCode for $label" }
-            if ($probeCode -eq 0) { return }
-            Write-Host "::error::The rectangle could not be photographed for $label (probe exit $probeCode). The line above says whether the window was missing, blank or unwritable."
+            #
+            # Two attempts, and neither launches anything: one run died here with
+            # the probe exiting -1073741819, an access violation inside the probe
+            # while it printed nothing at all. A crashed photograph of a window
+            # that is still there is not a broken card, so it is retried on the
+            # same process rather than failing the step.
+            for ($shot = 1; $shot -le 2; $shot++) {
+              $probeOut = (& $probe --attach $path 2>&1 | Out-String)
+              $probeCode = $LASTEXITCODE
+              if ($probeOut.Trim().Length -gt 0) { Write-Host $probeOut.Trim() }
+              else { Write-Host "the probe printed nothing and exited $probeCode for $label (attempt $shot of 2)" }
+              if ($probeCode -eq 0) { return }
+              if (@(Get-Process gexonet -ErrorAction SilentlyContinue).Count -eq 0) { break }
+              Start-Sleep -Seconds 1
+            }
+            Write-Host "::error::The rectangle could not be photographed for $label (probe exit $probeCode). The line above says whether the window was missing, blank or unwritable, or that the probe itself crashed."
             exit 1
           }
           # Start from the rectangle showing: this step is about hiding it.
@@ -854,7 +864,7 @@ jobs:
           # dashboard reads the limits table on its own five-second refresh. The
           # trace from the last run said so: setting=1 drawn=1 age=2 remaining=-1,
           # a fresh record with no limit in it. One refresh cycle, then photograph.
-          Start-Sleep -Seconds 6
+          Start-Sleep -Seconds 2
           foreach ($mode in @("1","2")) {
             foreach ($lang in @("ar","en")) {
               python -c $setLocale $db locale $lang
@@ -918,7 +928,7 @@ jobs:
           # install is in: the figure has nothing to subtract from, and the card
           # says so in a sentence instead of leaving a dash standing alone.
           python -c 'import sqlite3,sys;db=sys.argv[1];c=sqlite3.connect(db,timeout=30);c.execute("DELETE FROM limits");c.commit();print("limits cleared for the no-limit frames")' $db
-          Start-Sleep -Seconds 6
+          Start-Sleep -Seconds 2
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::The limits could not be cleared, so the no-limit frames would show a limit that is set."; exit 1 }
           foreach ($lang in @("ar","en")) {
             python -c $setLocale $db locale $lang
