@@ -724,7 +724,12 @@ jobs:
           # command for it and a card that can only be photographed in English
           # is half checked.
           $db = Join-Path $env:LOCALAPPDATA "GexoNet\gexonet.db"
-          $setLocale = 'import sqlite3,sys;db,key,val=sys.argv[1:4];c=sqlite3.connect(db);c.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(key,val));c.commit()'
+          # A write into the core's table while a card process is still closing
+          # fails with "database is locked", and the step used to ignore python's
+          # exit code: the mode was written, nothing happened, and four frames
+          # came back identical. The timeout makes the write wait instead of
+          # failing, and every write below is checked.
+          $setLocale = 'import sqlite3,sys;db,key,val=sys.argv[1:4];c=sqlite3.connect(db,timeout=30);c.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(key,val));c.commit()'
           $shot = Join-Path $PWD "rectangle-window.bmp"
           $shotAr = Join-Path $PWD "rectangle-window-ar.bmp"
           Remove-Item (Join-Path $env:TEMP 'gexonet-runner.log') -ErrorAction SilentlyContinue
@@ -786,7 +791,7 @@ jobs:
           # switched: the mode is a setting in the core's own table, written here
           # because the app has no command for it, and a card photographed in one
           # mode only is two thirds unlooked-at.
-          $setMode = 'import sqlite3,sys;db,key,val=sys.argv[1:4];c=sqlite3.connect(db);c.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(key,val));c.commit()'
+          $setMode = 'import sqlite3,sys;db,key,val=sys.argv[1:4];c=sqlite3.connect(db,timeout=30);c.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(key,val));c.commit()'
           # welcomed=1 as well as the mode: a machine with yesterday's history
           # adopts «حساب الشهر» on first run whatever the mode says, so writing
           # the mode alone left every frame in mode 2 - which is what the first
@@ -794,8 +799,11 @@ jobs:
           foreach ($mode in @("1","2")) {
             foreach ($lang in @("ar","en")) {
               python -c $setLocale $db locale $lang
+              if ($LASTEXITCODE -ne 0) { Write-Host "::error::The language could not be written for the mode $mode ($lang) frame."; exit 1 }
               python -c $setMode $db mode $mode
+              if ($LASTEXITCODE -ne 0) { Write-Host "::error::The mode $mode could not be written ($lang), so the frame would not show it."; exit 1 }
               python -c $setMode $db welcomed "1"
+              if ($LASTEXITCODE -ne 0) { Write-Host "::error::welcomed could not be written ($lang), so the app would adopt a mode of its own."; exit 1 }
               $shotMode = Join-Path $PWD "rectangle-window-mode$mode-$lang.bmp"
               & $probe $app --capture $shotMode
               if ($LASTEXITCODE -ne 0) {
