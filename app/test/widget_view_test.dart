@@ -143,11 +143,11 @@ void main() {
     expect(find.text('تنزيل'), findsOneWidget);
     expect(find.text('رفع'), findsOneWidget);
     expect(find.text('اليوم'), findsNWidgets(2));
-    // The peak's figure is still on the card; its words are not, at this width,
-    // because the row gives the two figures their own size and the note is the
-    // one that gives way. The figure is language-neutral, so it is not a word an
-    // Arabic window has to explain.
-    expect(find.text('10.8 Kbps'), findsOneWidget);
+    // The peak is not on the card face at this width at all: the row gives the
+    // two figures their own size, and the note would be squeezed to a smudge.
+    // What must hold is the rule this test is named for - no English word in an
+    // Arabic window - and the peak's figure is not an English word either way.
+    expect(find.text('10.8 Kbps'), findsNothing);
   });
 
   testWidgets('a stopped meter says so on the strip, in the window\'s language',
@@ -383,9 +383,9 @@ void main() {
         find.byWidgetPredicate((Widget w) =>
             w is CustomPaint && w.painter is TrafficColumnPainter),
         findsWidgets);
-    // The peak is the chart's summary, so the mode that draws the chart keeps
-    // its figure. Its words give way at this width, as they do in every mode.
-    expect(find.text('10.8 Kbps'), findsOneWidget);
+    // The chart is what this mode draws; the peak lives in the detail view at
+    // this width, so the card face carries no peak figure at all.
+    expect(find.text('10.8 Kbps'), findsNothing);
   });
 
   testWidgets('with nothing published it draws zeroes and does not crash',

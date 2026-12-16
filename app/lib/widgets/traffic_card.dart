@@ -250,6 +250,23 @@ class TrafficCard extends StatelessWidget {
                     ),
                   ),
                 ],
+                /* The peak note is not on the card face when the row is giving
+                 * the two figures their own size.
+                 *
+                 * Measured at 320 px, the block has 64 px: the figure alone
+                 * wants 108 and the figure with any word that says which window
+                 * it belongs to wants 168 («10.3 Kbps أعلى» and "10.3 Kbps peak"
+                 * both), and a word that names the window - «أعلى 30 دقيقة» -
+                 * wants 276. So the number would either be squeezed to a smudge
+                 * or stand bare, and a bare number is a figure nobody can name.
+                 * The peak belongs in the detail view; the card shows the two
+                 * figures and the chart. Nothing else was shrunk to make room.
+                 *
+                 * A dashed line at the peak's height was the other candidate and
+                 * it cannot work on this chart: the scale IS the busiest minute,
+                 * so the tallest column already touches the top and the line
+                 * lands on the edge. Headroom would shorten every column. */
+                if (!byNeed) ...<Widget>[
                 SizedBox(width: compact ? 6 : 10),
                 Flexible(
                   child: ConstrainedBox(
@@ -301,6 +318,7 @@ class TrafficCard extends StatelessWidget {
                   ),
                   ),
                 ),
+                ],
               ],
               );
             }),

@@ -7,6 +7,17 @@ import 'package:gexonet/widget_view.dart';
 
 import 'support/fake_core.dart';
 
+/// The width a string wants at the card's note size, in the card's own face.
+Size _textSize(String text) {
+  final TextPainter painter = TextPainter(
+    text: TextSpan(text: text, style: const TextStyle(fontSize: 12)),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  final Size size = painter.size;
+  painter.dispose();
+  return size;
+}
+
 /// Whether the card's figures are drawn at their own size or squeezed to fit.
 ///
 /// Each of the three blocks in the card's top row sits in a FittedBox that
@@ -70,6 +81,21 @@ List<String> _squeezed(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('how wide the peak note would need to be, with a word', (WidgetTester tester) async {
+    /* Measured before deciding: the card face has 64 px for the peak block when
+     * the two figures are drawn at their own size, and the figure alone takes
+     * most of it. */
+    for (final List<String> candidate in <List<String>>[
+      <String>['10.3 Kbps', '10.3 Kbps أعلى', '10.3 Kbps peak', '10.3 Kbps أعلى 30 دقيقة'],
+    ]) {
+      for (final String text in candidate) {
+        final Size size = _textSize(text);
+        print('candidate "$text": ${size.width.toStringAsFixed(1)} px at 12 px type');
+      }
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the compact card still lays out, where the split is not used', (WidgetTester tester) async {
     /* The 4:3 split is switched off in the compact layout, so the equal split
      * has to keep working there. A test that only guards the case that was
