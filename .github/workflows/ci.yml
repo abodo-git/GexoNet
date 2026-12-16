@@ -744,7 +744,27 @@ jobs:
             Write-Host "::error::The rectangle was not photographed in Arabic: the JSON line above says whether the window was missing, blank or unwritable."
             exit 1
           }
+          # The banner is a state the card enters when a limit event is news, so
+          # the photograph needs an event that just happened. It is written into
+          # the core's own table through the same columns the evaluator writes,
+          # with fired_at now: a banner photographed against a synthetic drawing
+          # would prove the drawing and not the rule that puts it up.
+          $shotAlertAr = Join-Path $PWD "rectangle-window-alert-ar.bmp"
+          $shotAlert = Join-Path $PWD "rectangle-window-alert.bmp"
+          $insertAlert = 'import sqlite3,sys,time;db=sys.argv[1];c=sqlite3.connect(db);now=int(time.time());c.execute("INSERT INTO limit_events(limit_id,period_start,bytes_used,kind,fired_at,app_id,app_name) VALUES(1,?,?,?,?,?,?)",(now-3600,42000000000,"reached",now,0,"chrome.exe"));c.commit();print("limit event inserted, fired_at",now)'
+          python -c $insertAlert $db
+          & $probe $app --capture $shotAlertAr
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::The rectangle with the banner was not photographed in Arabic."
+            exit 1
+          }
           python -c $setLocale $db locale "en"
+          python -c $insertAlert $db
+          & $probe $app --capture $shotAlert
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::The rectangle with the banner was not photographed in English."
+            exit 1
+          }
       - name: Keep the photograph
         if: always()
         uses: actions/upload-artifact@v4
@@ -753,6 +773,8 @@ jobs:
           path: |
             rectangle-window.bmp
             rectangle-window-ar.bmp
+            rectangle-window-alert.bmp
+            rectangle-window-alert-ar.bmp
 
       - name: Build the installer
         run: |

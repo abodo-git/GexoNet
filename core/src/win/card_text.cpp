@@ -86,5 +86,42 @@ std::wstring ProgramLine(const std::wstring& name, double bits_per_second,
   return line;
 }
 
+std::wstring AlertLine(const std::wstring& name, const std::wstring& kind, bool right_to_left) {
+  /* The four words the store writes, and nothing invented on top of them: what
+   * the person needs from a banner is which program and what happened, and the
+   * rest belongs on the screen where the limit can be changed. The Arabic here
+   * is provisional, like the card's other three lines: it needs the audiences'
+   * word before it is the card's word. */
+  std::wstring label;
+  if (kind == L"warn") {
+    label = right_to_left ? L"\u064A\u0642\u0627\u0631\u0628 \u0627\u0644\u062D\u062F"
+                          : L"is near its limit";
+  } else if (kind == L"reached") {
+    label = right_to_left ? L"\u0628\u0644\u063A \u0627\u0644\u062D\u062F"
+                          : L"reached its limit";
+  } else if (kind == L"blocked") {
+    label = right_to_left ? L"\u0645\u062D\u062C\u0648\u0628" : L"is blocked";
+  } else if (kind == L"block_failed") {
+    label = right_to_left ? L"\u0644\u0645 \u064A\u064F\u062D\u062C\u0628"
+                          : L"could not be blocked";
+  } else {
+    label = right_to_left ? L"\u062D\u062F\u0651 \u0627\u0644\u0627\u0633\u062A\u0647\u0644\u0627\u0643"
+                          : L"hit a limit";
+  }
+  std::wstring subject = name;
+  if (subject.empty()) subject = right_to_left ? L"\u0647\u0630\u0627 \u0627\u0644\u062C\u0647\u0627\u0632"
+                                               : L"This PC";
+  /* The Arabic reads label then subject: in a right-to-left line the label is
+   * the first thing read, and the program's Latin name follows it. */
+  return right_to_left ? label + L" " + subject : subject + L" " + label;
+}
+
+bool AlertIsNews(long long fired_at, long long now) {
+  if (fired_at <= 0) return false;
+  const long long age = now - fired_at;
+  /* A clock that moved backwards is not evidence of a fresh event. */
+  return age >= 0 && age <= 120;
+}
+
 }  // namespace text
 }  // namespace gx

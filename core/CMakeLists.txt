@@ -141,6 +141,8 @@ add_executable(gx_tests
   tests/test_rate_window.cpp
   tests/test_speed_meter.cpp
   tests/test_widget_geometry.cpp
+  tests/test_card_text.cpp
+  src/win/card_text.cpp
 )
 target_link_libraries(gx_tests PRIVATE gx_logic)
 target_include_directories(gx_tests PRIVATE tests)

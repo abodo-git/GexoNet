@@ -135,7 +135,32 @@ struct Figures {
   long long today_down = 0;
   long long today_up = 0;
   std::wstring peak_name;
+  /* The banner: set only while a limit event is news, and it carries the whole
+   * line rather than the parts, because the card draws it in one call. */
+  bool alert = false;
+  long long alert_id = 0;
+  std::wstring alert_text;
 };
+
+/* The newest limit event, if it is news.
+ *
+ * The store keeps every event; the card shows only one that has just happened,
+ * because a card is where the numbers are and not a place to catch up on
+ * history. The rule lives in AlertIsNews so a test can hold it to the boundary
+ * without waiting for a limit to fire. */
+void ReadAlert(Core* core, Figures* figures, bool rtl) {
+  figures->alert = false;
+  const std::string reply = core->Ask("limits.events", "{\"limit\":1}");
+  if (reply.empty()) return;
+  const long long fired_at = gx::NumberAfterKey(reply, "fired_at");
+  const long long now = static_cast<long long>(std::time(nullptr));
+  if (!gx::text::AlertIsNews(fired_at, now)) return;
+  const long long id = gx::NumberAfterKey(reply, "id");
+  figures->alert_id = id;
+  figures->alert_text = gx::text::AlertLine(TextAfterKey(reply, "app_name"),
+                                            TextAfterKey(reply, "kind"), rtl);
+  figures->alert = true;
+}
 
 /* One reading: the live figure the dashboard published, the day's two
  * directions, the program that last moved bytes, and which language the window
@@ -272,6 +297,9 @@ const COLORREF kDown = RGB(0x2F, 0x9E, 0x8F);
 const COLORREF kUp = RGB(0xC0, 0x7A, 0x28);
 const COLORREF kText = RGB(0xE8, 0xE9, 0xEB);
 const COLORREF kMuted = RGB(0x9A, 0xA0, 0xA8);
+/* The banner's own colour: dark amber, so the line reads against it without
+ * borrowing the download or upload colour and implying a direction. */
+const COLORREF kAlert = RGB(0x4A, 0x33, 0x18);
 
 /* The height is in pixels, not points: the window is measured in pixels, the
  * reference frames are pixels, and a font sized in points moves with the
@@ -327,6 +355,29 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
   auto figure = [](const std::wstring& value, bool rtl_card) {
     return gx::text::IsolateFigure(value, rtl_card);
   };
+  /* The banner, over the top of the card rather than above the figures: the
+   * reference frame has no banner, so this is a state the card enters and
+   * leaves, not a line the card always has. Thirty seconds is how long it stays
+   * once it is up, so a person looking at the card when an event fires sees it
+   * and one who looks ten seconds later still does. */
+  if (figures.alert) {
+    static long long shown_id = 0;
+    static long long shown_at = 0;
+    const long long now = static_cast<long long>(std::time(nullptr));
+    if (figures.alert_id != shown_id || shown_at == 0) {
+      shown_id = figures.alert_id;
+      shown_at = now;
+    }
+    if (now - shown_at <= 30) {
+      RECT strip = {0, 0, width, 20};
+      HBRUSH banner = ::CreateSolidBrush(kAlert);
+      ::FillRect(dc, &strip, banner);
+      ::DeleteObject(banner);
+      RECT text = {margin, 1, width - margin, 19};
+      DrawTextIn(dc, figures.alert_text, text, 10, kText, gx::text::Align::Start, rtl);
+    }
+  }
+
   RECT down_rate = {down_left, 4, down_left + column, 38};
   DrawTextIn(dc, figure(gx::text::FormatRate(figures.down_bps), rtl), down_rate, 24, kDown,
              gx::text::Align::Start, rtl);
@@ -479,6 +530,7 @@ LRESULT CALLBACK BehaviourProc(HWND window, UINT message, WPARAM wparam, LPARAM 
       /* One tick a second: read the published figures and the recent minutes,
        * get out of the way of anything fullscreen, and repaint. */
       ReadFigures(&g_core, &g_figures);
+      ReadAlert(&g_core, &g_figures, g_figures.rtl);
       ReadBuckets(&g_core, &g_buckets);
       g_hidden_for_fullscreen = overlay::UpdateFullscreenVisibility(
           window, overlay::LoadHideOnFullscreen(), g_hidden_for_fullscreen);
@@ -495,6 +547,7 @@ LRESULT CALLBACK BehaviourProc(HWND window, UINT message, WPARAM wparam, LPARAM 
        * rather than drawing a card of zeroes. */
       if (!g_figures.available) {
         ReadFigures(&g_core, &g_figures);
+        ReadAlert(&g_core, &g_figures, g_figures.rtl);
         ReadBuckets(&g_core, &g_buckets);
       }
       Paint(dc, bounds, g_figures, g_buckets);
