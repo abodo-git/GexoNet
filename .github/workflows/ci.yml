@@ -800,6 +800,14 @@ jobs:
           $setLimit = 'import sqlite3,sys;db=sys.argv[1];c=sqlite3.connect(db,timeout=30);c.execute("DELETE FROM limits");c.execute("INSERT INTO limits(scope,app_id,period,bytes,warn_percent,on_reach,anchor_day,enabled) VALUES(0,0,1,?,80,1,3,1)",(120*1000*1000*1000,));c.commit();print("monthly limit set to 120 GB")'
           python -c $setLimit $db
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::The monthly limit could not be written, so «الباقي» would be photographed with a dash instead of a figure."; exit 1 }
+          # Counting started two hours ago: the chart has a shape, so the plain
+          # frames photograph the columns rather than the "still collecting"
+          # sentence. The app writes this setting only when it is empty, so
+          # writing it first is what decides the face. It is flipped back later
+          # for the collecting frames.
+          $setCounting = 'import sqlite3,sys,time;db,ago=sys.argv[1:3];c=sqlite3.connect(db,timeout=30);c.execute("INSERT INTO settings(key,value) VALUES(''counting_since'',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(str(int(time.time())-int(ago)),));c.commit();print("counting_since set to",int(time.time())-int(ago))'
+          python -c $setCounting $db 7200
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::counting_since could not be written, so the plain frame would show the collecting sentence instead of the chart."; exit 1 }
           # Written BEFORE the app starts, so the first frame already has it: the
           # card reads the limits table itself, so nothing waits on the dashboard's
           # five-second refresh any more, and there is no sleep to tune.
@@ -972,6 +980,45 @@ jobs:
               exit 1
             }
           }
+          # The still-collecting face. Counting started two minutes ago, so the
+          # half hour has no shape and the card says so instead of drawing one bar
+          # at the edge of an empty box. The clock decides, not the number of bars:
+          # a quiet half hour is a full window and it draws.
+          python -c $setCounting $db 120
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::counting_since could not be moved to two minutes ago, so the collecting face was never set up."; exit 1 }
+          python -c $setMode $db mode "0"
+          foreach ($lang in @("ar","en")) {
+            python -c $setLocale $db locale $lang
+            $shotCollecting = Join-Path $PWD "rectangle-window-collecting-$lang.bmp"
+            Photograph $shotCollecting "the still collecting face ($lang)"
+            $collectingLines = @(Get-Content (Join-Path $env:TEMP 'gexonet-runner.log') |
+              Where-Object { $_ -match 'card mode ' })
+            if ($collectingLines.Count -eq 0) {
+              Write-Host "::error::The card wrote no trace for the collecting frame ($lang)."
+              exit 1
+            }
+            $collectingNewest = $collectingLines | Select-Object -Last 1
+            Write-Host "card trace after the collecting frame ($lang):"
+            Write-Host "  $collectingNewest"
+            if ($collectingNewest -notmatch 'collecting=(\d)') {
+              Write-Host "::error::The card's trace for the collecting frame ($lang) carried no collecting= field, so the frame cannot be tied to the rule that drew it."
+              exit 1
+            }
+            if ($matches[1] -ne "1") {
+              Write-Host "::error::The card drew collecting=$($matches[1]) with counting_since two minutes old, so the collecting face was not photographed."
+              exit 1
+            }
+            $plain = Join-Path $PWD ($lang -eq "ar" ? "rectangle-window-ar.bmp" : "rectangle-window.bmp")
+            if ((Get-FileHash $shotCollecting).Hash -eq (Get-FileHash $plain).Hash) {
+              Write-Host "::error::The collecting frame ($lang) is the same picture as the plain frame, so the sentence was never drawn in the chart's place."
+              exit 1
+            }
+          }
+          # Back to a window with a shape, so nothing after this is in the
+          # collecting state by accident.
+          python -c $setCounting $db 7200
+          python -c $setMode $db mode "1"
+
           # The figure band itself, rows 18-50, compared between the two faces.
           # The whole-picture comparison that stood here first was measuring the
           # wrong region: the "Today" line moves every second, so two frames that
@@ -1020,6 +1067,8 @@ jobs:
             rectangle-window-mode2-en.bmp
             rectangle-window-nolimit-ar.bmp
             rectangle-window-nolimit-en.bmp
+            rectangle-window-collecting-ar.bmp
+            rectangle-window-collecting-en.bmp
 
       - name: Build the installer
         run: |

@@ -112,3 +112,46 @@ build check uses it to prove the rectangle appears).
 The measurements below were made against that Flutter card and are kept because they are
 decisions about the card, not about the toolkit that drew it. Where the native card now
 implements them, this file is the record of the figure that was decided.
+
+## The centred block, measured (16 Dec 2026)
+
+Both faces centre the block and keep the text left-aligned inside it. The width is
+measured with the shaper (`gx::text::TextWidth`), not estimated from character counts, so a
+font change cannot move the block off centre.
+
+| face | block x | centre (card centre 160) | rows | height fraction | width of 320 |
+| --- | --- | --- | --- | --- | --- |
+| «الباقي» with a limit | 102-215 | 158.5 | 22-176 | 155/190 = 82 % | 113 = 35 % |
+| «الباقي» with no limit | 96-222 | 159.0 | 45-145 | 100/190 = 53 % | 126 = 39 % |
+| «الباقي» with a limit, Arabic | 103-216 | 159.5 | 21-179 | 83 % | 113 = 35 % |
+
+Before this the two faces sat at one margin, x12, and the limit face left the right 60
+percent of the card empty: a block pinned to one edge reads as unfinished, and two faces
+aligned differently read as two programs.
+
+## The renewal line is a date, not a day number
+
+The limits table stores an anchor day and nothing else, so the card works out the next
+occurrence: this month when the day has not passed, otherwise next month, clamped to that
+month's length. It draws the date in the card's own language - "Renews on 3 Jan",
+«يتجدد في 3 يناير». "Renews on 3" was a fragment that made the reader work out what the 3
+was for.
+
+## A query that answers with no rows is an answer
+
+The card reads the monthly limit from `limits.list` and keeps the copy in the dashboard's
+published record as a fallback. That fallback used to apply whenever the table had no row,
+which is also what a deleted row looks like, so deleting the limit could not produce a
+limit-free card: the frames of 16 Dec still drew "120 GB Left" two seconds after the row
+was gone. A successful query with no rows now means no package, no renewal day and no
+remaining figure; the copy is a fallback only when the query itself fails.
+
+## The still-collecting face is decided by the clock
+
+Day one of an install: counting began two minutes ago, so half an hour on the chart is two
+bars at one edge of a wide empty box. That reads as a broken chart rather than a young one.
+The card says "Still collecting" / «ما زال يجمع» in the chart's place until counting has
+been running for a whole window (1800 seconds, from `counting_since` in the settings
+table), and draws the columns after that. The rule is the clock and not the number of bars:
+a quiet half hour is a full window with nothing in it, and it draws. The card's trace line
+carries `collecting=0|1`, so a frame can be tied to the rule that drew it.

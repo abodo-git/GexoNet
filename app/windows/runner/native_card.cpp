@@ -31,6 +31,9 @@ WNDPROC g_previous_proc = nullptr;
 /* The width handle either side, in pixels. The rectangle has no frame, so the
  * hit test is the frame. */
 constexpr int kWidthHandle = 6;
+/* The chart's window: half an hour of minutes, and the span counting has to have
+ * been running for before the chart has a shape to draw. */
+constexpr long long kChartWindowSeconds = 30 * 60;
 
 bool ClickThroughOn(HWND window) {
   return (::GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TRANSPARENT) != 0;
@@ -153,6 +156,10 @@ struct Figures {
   /* When the figures were published, from the snapshot's own clock: the card
    * draws a dash rather than a number it cannot vouch for. */
   long long published_at = 0;
+  /* Counting started less than one chart window ago, so the half hour has no
+   * shape yet. The rule is the clock and not the number of bars: a quiet half
+   * hour is a full window with nothing in it, and it draws. */
+  bool collecting = false;
 };
 
 /* Whether a banner that came up is still up: thirty seconds from the first paint
@@ -225,6 +232,17 @@ void ReadFigures(Core* core, Figures* figures) {
   figures->published_at = gx::NumberAfterKey(live, "ts");
   figures->month_bytes = gx::NumberAfterKey(live, "month_bytes");
   figures->renew_day = gx::NumberAfterKey(live, "renew_day");
+  /* When counting started, so the chart can tell a half hour with a shape from
+   * the first minutes of a new install: a bar at one edge of a wide empty box
+   * reads as a broken chart, not a young one. */
+  const std::string since_setting = core->Ask("settings.get", "{\"key\":\"counting_since\"}");
+  /* Read as text and parsed, not scanned for the first number: the value is a
+   * JSON string, and an EMPTY one would make a number scan walk past it and
+   * pick up whatever number came next in the reply. */
+  const std::wstring since_text = TextAfterKey(since_setting, "value");
+  const long long counting_since = since_text.empty() ? 0 : std::wcstoll(since_text.c_str(), nullptr, 10);
+  const long long now_seconds = static_cast<long long>(std::time(nullptr));
+  figures->collecting = counting_since > 0 && now_seconds - counting_since < kChartWindowSeconds;
   const std::string locale = core->Ask("settings.get", "{\"key\":\"locale\"}");
   figures->rtl = locale.find("\"ar\"") != std::string::npos ||
                  locale.find("\\\"ar\\\"") != std::string::npos;
@@ -294,9 +312,12 @@ void ReadFigures(Core* core, Figures* figures) {
     static int traced_setting = -99;
     static int traced_drawn = -99;
     static long long traced_remaining = -99;
+    static int traced_collecting = -1;
     if (static_cast<int>(stored_mode) != traced_setting ||
         figures->mode != traced_drawn ||
-        figures->remaining_bytes != traced_remaining) {
+        figures->remaining_bytes != traced_remaining ||
+        (figures->collecting ? 1 : 0) != traced_collecting) {
+      traced_collecting = figures->collecting ? 1 : 0;
       traced_setting = static_cast<int>(stored_mode);
       traced_drawn = figures->mode;
       traced_remaining = figures->remaining_bytes;
@@ -304,9 +325,11 @@ void ReadFigures(Core* core, Figures* figures) {
       const long long age =
           static_cast<long long>(std::time(nullptr)) - figures->published_at;
       std::snprintf(line, sizeof(line),
-                    "card mode setting=%d drawn=%d live=%lld age=%lld remaining=%lld",
+                    "card mode setting=%d drawn=%d live=%lld age=%lld remaining=%lld "
+                    "collecting=%d",
                     static_cast<int>(stored_mode), figures->mode,
-                    gx::NumberAfterKey(live, "mode"), age, figures->remaining_bytes);
+                    gx::NumberAfterKey(live, "mode"), age, figures->remaining_bytes,
+                    figures->collecting ? 1 : 0);
       Trace(line);
     }
   }
@@ -927,7 +950,18 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
    * busiest minute in the window, so the shape of the half hour is readable at
    * a glance. A window where nothing moved draws the floor and no columns. */
   RECT chart = {margin, 92, width - margin, height - 22};
-  DrawBars(dc, chart, buckets.down, buckets.up);
+  if (figures.collecting) {
+    /* The columns are not drawn at all: a bar at one edge of an empty box is
+     * what a new install showed, and it read as a broken chart rather than a
+     * young one. The sentence takes the chart's place, in the chart's own
+     * colour and size, so nothing else on the card moves. */
+    const std::wstring collecting_word =
+        rtl ? L"\u0645\u0627 \u0632\u0627\u0644 \u064A\u062C\u0645\u0639"
+            : L"Still collecting";
+    DrawTextIn(dc, collecting_word, chart, 10, kMuted, gx::text::Align::Start, rtl);
+  } else {
+    DrawBars(dc, chart, buckets.down, buckets.up);
+  }
 
   /* The program and its speed, in the order the reference frame shows them:
    * the name first in English, and in Arabic the same pair read right to left,
