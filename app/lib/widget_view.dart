@@ -85,6 +85,10 @@ class _WidgetCardState extends State<WidgetCard> {
   /// decided once, in the dashboard, which publishes modeWhenUnset.
   int _mode = -1;
 
+  /// Counting started less than a chart window ago, so the chart has no shape
+  /// to show yet and says so instead of drawing a bar at one edge.
+  bool _collecting = false;
+
   /// The program the newest limit event was about, as the core wrote it down at
   /// the time. Empty for a limit on the whole line, which is about no program.
   String _alertProgram = '';
@@ -144,6 +148,17 @@ class _WidgetCardState extends State<WidgetCard> {
         'settings.get',
         <String, Object?>{'key': 'mode'},
       );
+      /* When counting started, so the chart can tell a half hour with a shape
+       * from the first two minutes of a new install. */
+      final Map<String, dynamic> sinceReply = await widget.core.query(
+        'settings.get',
+        <String, Object?>{'key': 'counting_since'},
+      );
+      final int countingSince = int.tryParse((sinceReply['value'] as String?) ?? '') ?? 0;
+      final int nowForWindow =
+          (widget.clock ?? DateTime.now)().millisecondsSinceEpoch ~/ 1000;
+      final bool collecting =
+          countingSince > 0 && nowForWindow - countingSince < cardSpec.window.inSeconds;
       final int? storedMode =
           int.tryParse((storedModeReply['value'] as String?) ?? '');
       final int modeSetting =
@@ -185,6 +200,7 @@ class _WidgetCardState extends State<WidgetCard> {
          * dashboard has published: with no dashboard at all the strip still
          * knows which mode it is in. */
         if (modeSetting >= 0) _mode = modeSetting;
+        _collecting = collecting;
         if (raw is String && raw.isNotEmpty) {
           final Map<String, dynamic> values =
               jsonDecode(raw) as Map<String, dynamic>;
@@ -370,7 +386,16 @@ class _WidgetCardState extends State<WidgetCard> {
                                * package instead), and it stays in «حساب الشهر»,
                                * where the chart is. Unknown mode keeps it, as it
                                * always was. */
-                              peakVisible: _mode == 2 || _mode == -1,
+                              /* Not on the card face at any size. The peak was
+                               * measured against the 64 px block it would need
+                               * in both languages and did not fit (the figure
+                               * alone wants 108 px), so the card keeps nothing
+                               * and the peak lives in the detail view. That was
+                               * applied to the wide row only, and the narrow
+                               * row went on drawing the note as small type -
+                               * a decision applied where it was measured and
+                               * nowhere else. */
+                              peakVisible: false,
                               stoppedLabel: l10n?.stripStopped ?? '',
                               chartBeforeStopLabel: l10n?.chartBeforeStop ?? '',
                               peakWindowLabel: l10n?.peakWindow ?? '',
@@ -379,6 +404,8 @@ class _WidgetCardState extends State<WidgetCard> {
                               recordBehind: _recordBehind,
                               appearance: _appearance,
                               nothingYetLabel: l10n?.stripNothingYet ?? '',
+                              chartCollecting: _collecting,
+                              collectingLabel: l10n?.stripCollecting ?? '',
           todayDownBytes: _todayDownBytes,
                               todayUpBytes: _todayUpBytes,
                               snapshot: _snapshot,

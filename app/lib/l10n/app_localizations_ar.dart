@@ -541,6 +541,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get stripNothingYet => 'لا شيء بعد';
 
   @override
+  String get stripCollecting => 'ما زال يجمع';
+
+  @override
   String get stripScreenBody =>
       'هذه النافذة الصغيرة على سطح المكتب. كل ما هنا يخصّها وحدها، والقياس يعمل في كل الحالات.';
 

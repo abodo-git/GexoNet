@@ -388,6 +388,108 @@ void main() {
     expect(find.text('10.8 Kbps'), findsNothing);
   });
 
+  testWidgets('the peak is not on the card face at the smallest size either',
+      (WidgetTester tester) async {
+    /* The peak was taken off the card at the width where it was measured and
+     * stayed on the narrow layout, which drew it as small type instead. The
+     * decision was that the card face keeps nothing. */
+    for (final String locale in <String>['en', 'ar']) {
+      final FakeCore core = FakeCore();
+      core.settings['locale'] = locale;
+      core.mode = 2;
+      core.settings['live'] = jsonEncode(<String, dynamic>{
+        'down_bps': 42500000,
+        'up_bps': 3100000,
+        'top_app_bps': 18400000,
+        'events': 1200,
+        'bytes': 3000000000,
+        'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        'top_name': 'chrome.exe',
+        'last_app_name': 'chrome.exe',
+        'last_app_bps': 500000,
+        'mode': 2,
+        'month_bytes': 49374182400,
+      });
+      tester.view.physicalSize = const Size(180, 100);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await pumpWidgetCard(tester, core);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.textContaining('Kbps'), findsWidgets,
+          reason: 'the figures are still there');
+      expect(find.textContaining('Fastest'), findsNothing,
+          reason: 'no peak note in $locale at the smallest size');
+      expect(find.textContaining('أعلى'), findsNothing,
+          reason: 'no peak note in $locale at the smallest size');
+      expect(tester.takeException(), isNull,
+          reason: 'the smallest window must not overflow in $locale');
+    }
+  });
+
+  testWidgets('a window that is not full yet says it is still collecting',
+      (WidgetTester tester) async {
+    /* The first day of an install: counting began two minutes ago, so the half
+     * hour on the chart holds two bars at one edge of a wide empty box. That is
+     * what a new user saw, and it reads as a broken chart. */
+    final FakeCore core = FakeCore();
+    core.mode = 2;
+    core.settings['counting_since'] =
+        '${DateTime.now().millisecondsSinceEpoch ~/ 1000 - 120}';
+    core.settings['appearance'] = jsonEncode(<String, dynamic>{'view': 2});
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 120000,
+      'up_bps': 40000,
+      'top_app_bps': 120000,
+      'events': 40,
+      'bytes': 3000000,
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      'top_name': 'chrome.exe',
+      'last_app_name': 'chrome.exe',
+      'last_app_bps': 120000,
+      'mode': 2,
+      'month_bytes': 3000000,
+    });
+    await pumpWidgetCard(tester, core);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Still collecting'), findsOneWidget);
+    expect(
+        find.byWidgetPredicate((Widget w) =>
+            w is CustomPaint && w.painter is TrafficColumnPainter),
+        findsNothing,
+        reason: 'two bars in a half-hour box is not a picture of a half hour');
+  });
+
+  testWidgets('a full window draws the columns, not the collecting line',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    core.mode = 2;
+    core.settings['counting_since'] =
+        '${DateTime.now().millisecondsSinceEpoch ~/ 1000 - 7200}';
+    core.settings['appearance'] = jsonEncode(<String, dynamic>{'view': 2});
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 120000,
+      'up_bps': 40000,
+      'top_app_bps': 120000,
+      'events': 40,
+      'bytes': 3000000,
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      'top_name': 'chrome.exe',
+      'last_app_name': 'chrome.exe',
+      'last_app_bps': 120000,
+      'mode': 2,
+      'month_bytes': 3000000,
+    });
+    await pumpWidgetCard(tester, core);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Still collecting'), findsNothing);
+    expect(
+        find.byWidgetPredicate((Widget w) =>
+            w is CustomPaint && w.painter is TrafficColumnPainter),
+        findsWidgets);
+  });
+
   testWidgets('the mode comes from the setting, not from a dashboard that has published',
       (WidgetTester tester) async {
     /* The mode is a setting he wrote. The strip used to learn it only from the

@@ -40,6 +40,8 @@ class TrafficCard extends StatelessWidget {
     this.peakWindowLabel = '',
     this.appearance = Appearance.defaults,
     this.nothingYetLabel = '',
+    this.chartCollecting = false,
+    this.collectingLabel = '',
     this.chartAllowed = true,
     this.peakVisible = true,
     this.headlineValue = '',
@@ -103,6 +105,15 @@ class TrafficCard extends StatelessWidget {
 
   /// The words in the space a chart would take when nothing has been measured.
   final String nothingYetLabel;
+
+  /// The half hour on the chart is not over yet: counting started less than a
+  /// window ago, so the columns would be a few bars at one edge of a wide empty
+  /// box. That is what a new install looked like on its first day, and it reads
+  /// as a broken chart rather than a young one.
+  final bool chartCollecting;
+
+  /// What the chart says instead of those few bars.
+  final String collectingLabel;
 
   /// Tapping the program line opens the window. He asked for one program in the
   /// rectangle and a way from it into the app, so the line is the way in.
@@ -190,6 +201,10 @@ class TrafficCard extends StatelessWidget {
               snapshot.lastAppName.isEmpty &&
               snapshot.downBps == 0 &&
               snapshot.upBps == 0;
+          /* A window with two minutes in it is not a picture of a half hour.
+           * Nothing measured at all keeps its own sentence; anything else is
+           * "still collecting" until the window is full. */
+          final bool collecting = chartCollecting && !measuredNothing;
           final bool roomForChart = showChart &&
               (!bounded || constraints.maxHeight - rowsHeight >= chartFloor);
           return Column(
@@ -227,8 +242,17 @@ class TrafficCard extends StatelessWidget {
                    * headline shrink when the sentence under it got longer: the
                    * same label came out three pixels narrower and five pixels
                    * higher, so the two states of one card did not share a
-                   * baseline. The note wraps to a second line instead. */
-                  Flexible(child: _headline(compact, downColour))
+                   * baseline. The note wraps to a second line instead.
+                   *
+                   * The headline gets more of the row than each figure does. At
+                   * the smallest window, three equal thirds left the month's
+                   * figure "49 GB" about fifty pixels in a row of a hundred and
+                   * fifty-six, and the row overflowed by forty-two: the one
+                   * number the mode exists for was the one clipped. It is also
+                   * the rule the mode carries - in «الباقي» the remaining
+                   * figure never gives way - so it is given the room rather
+                   * than the same share as the two speeds. */
+                  Flexible(flex: compact ? 4 : 1, child: _headline(compact, downColour))
                 else ...<Widget>[
                   Flexible(
                     flex: byNeed ? 4 : 1,
@@ -325,10 +349,10 @@ class TrafficCard extends StatelessWidget {
             /* A flat row of zero columns is a picture of a chart, not of a
              * measurement: with nothing recorded the space carries words
              * instead, so the strip never draws a figure nobody can read. */
-            if (roomForChart && measuredNothing) ...<Widget>[
+            if (roomForChart && (measuredNothing || collecting)) ...<Widget>[
               Expanded(
                 child: Center(
-                  child: Text(nothingYetLabel,
+                  child: Text(measuredNothing ? nothingYetLabel : collectingLabel,
                       style: TextStyle(
                         color: GexoColors.secondaryText,
                         fontSize: compact ? 10 : 12,

@@ -971,6 +971,12 @@ abstract class AppLocalizations {
   /// **'Nothing yet'**
   String get stripNothingYet;
 
+  /// No description provided for @stripCollecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Still collecting'**
+  String get stripCollecting;
+
   /// No description provided for @stripScreenBody.
   ///
   /// In en, this message translates to:

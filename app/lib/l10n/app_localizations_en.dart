@@ -536,6 +536,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stripNothingYet => 'Nothing yet';
 
   @override
+  String get stripCollecting => 'Still collecting';
+
+  @override
   String get stripScreenBody =>
       'This is the small window on your desktop. Everything here is about it, and measuring runs in every case.';
 

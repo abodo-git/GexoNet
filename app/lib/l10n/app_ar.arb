@@ -170,6 +170,7 @@
     }
   },
   "stripNothingYet": "لا شيء بعد",
+  "stripCollecting": "ما زال يجمع",
   "stripScreenBody": "هذه النافذة الصغيرة على سطح المكتب. كل ما هنا يخصّها وحدها، والقياس يعمل في كل الحالات.",
   "groupWhereItIs": "أين تكون",
   "groupOutOfWay": "لا تعترض طريقك",

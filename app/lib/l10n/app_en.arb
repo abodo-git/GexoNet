@@ -275,6 +275,7 @@
     }
   },
   "stripNothingYet": "Nothing yet",
+  "stripCollecting": "Still collecting",
   "stripScreenBody": "This is the small window on your desktop. Everything here is about it, and measuring runs in every case.",
   "groupWhereItIs": "Where it is",
   "groupOutOfWay": "Out of your way",
