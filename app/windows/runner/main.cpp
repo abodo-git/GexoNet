@@ -164,6 +164,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   if (!window.Create(widget_mode ? L"gexonet-rectangle" : L"gexonet", origin, size)) {
     return EXIT_FAILURE;
   }
+  gxcard::Trace("the dashboard window is created");
   /* The rectangle is the product, so closing the dashboard hides it rather than
    * ending the app: measurement carries on and the rectangle stays on screen.
    * Quit is a button in the window, which ends the process and the rectangle
@@ -375,6 +376,16 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
        * core knows about timers, and a flag nothing reads is worse than no
        * flag. Written only when it changes, so the registry is not touched
        * every second. */
+      /* Whether the dashboard is on screen, written down when it changes: with
+       * the rectangle in this process, a dashboard that disappeared is either
+       * hidden or destroyed and the two read the same from outside. */
+      static bool dashboard_was_visible = true;
+      const bool dashboard_visible = ::IsWindowVisible(window.GetHandle()) != 0;
+      if (dashboard_visible != dashboard_was_visible) {
+        dashboard_was_visible = dashboard_visible;
+        gxcard::Trace(dashboard_visible ? "the dashboard is visible"
+                                        : "the dashboard is not visible");
+      }
       const bool any_visible =
           ::IsWindowVisible(window.GetHandle()) != 0 ||
           ::IsWindowVisible(::FindWindowW(nullptr, L"gexonet-rectangle")) != 0;

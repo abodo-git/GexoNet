@@ -451,6 +451,9 @@ int main(int argc, char** argv) {
   int windows = 0;
   int widget = 0;
   int processes = 0;
+  int windows_all = 0;
+  int captioned = 0;
+  std::vector<std::string> window_detail;
   /* Give the app time to open its windows and start the rectangle. */
   for (int attempt = 0; attempt < 40; ++attempt) {
     Sleep(500);
@@ -466,18 +469,46 @@ int main(int argc, char** argv) {
       const std::vector<std::pair<DWORD, DWORD>>* parents;
       int windows;
       int widget;
-    } counter{root, &parents, 0, 0};
+      /* Every window the process owns, visible or not, and the ones with a
+       * caption: a window that was hidden and a window that was destroyed both
+       * stop counting as visible, and the two need different fixes. */
+      int all;
+      int captioned;
+      std::vector<std::string>* detail;
+    } counter{root, &parents, 0, 0, 0, 0, &window_detail};
 
     EnumWindows(
         [](HWND window, LPARAM param) -> BOOL {
           Counter* state = reinterpret_cast<Counter*>(param);
-          if (!IsWindowVisible(window)) return TRUE;
           DWORD owner = 0;
           GetWindowThreadProcessId(window, &owner);
           if (!IsDescendant(owner, state->root, *state->parents)) return TRUE;
-          ++state->windows;
           const LONG style = GetWindowLongW(window, GWL_STYLE);
           const LONG ex_style = GetWindowLongW(window, GWL_EXSTYLE);
+          ++state->all;
+          /* Every window this process owns, named: when a window that should
+           * be there is not counted, the next question is what is there
+           * instead, and a list of class names and titles answers it without
+           * another guess. */
+          {
+            wchar_t class_name[128] = {0};
+            wchar_t title[128] = {0};
+            ::GetClassNameW(window, class_name, 128);
+            ::GetWindowTextW(window, title, 128);
+            char narrow_class[256] = {0};
+            char narrow_title[256] = {0};
+            ::WideCharToMultiByte(CP_UTF8, 0, class_name, -1, narrow_class, 256, nullptr,
+                                  nullptr);
+            ::WideCharToMultiByte(CP_UTF8, 0, title, -1, narrow_title, 256, nullptr,
+                                  nullptr);
+            char line[600];
+            std::snprintf(line, sizeof(line), "%s|%s|%s", narrow_class, narrow_title,
+                          ::IsWindowVisible(window) ? "visible" : "hidden");
+            state->detail->push_back(line);
+          }
+          if (!IsWindowVisible(window)) return TRUE;
+          ++state->windows;
+          if ((style & WS_CAPTION) == WS_CAPTION) ++state->captioned;
           const bool frameless = (style & WS_CAPTION) != WS_CAPTION;
           const bool topmost = (ex_style & WS_EX_TOPMOST) != 0;
           if (frameless && topmost) ++state->widget;
@@ -486,6 +517,8 @@ int main(int argc, char** argv) {
         reinterpret_cast<LPARAM>(&counter));
     windows = counter.windows;
     widget = counter.widget;
+    windows_all = counter.all;
+    captioned = counter.captioned;
     if (widget > 0) break;
   }
 
@@ -654,7 +687,15 @@ int main(int argc, char** argv) {
     return 0;
   }
 
-  std::printf("{\"processes\":%d,\"windows\":%d,\"widget\":%d}\n", processes, windows, widget);
+  std::string detail_json = "[";
+  for (size_t i = 0; i < window_detail.size(); ++i) {
+    if (i > 0) detail_json += ",";
+    detail_json += "\"" + window_detail[i] + "\"";
+  }
+  detail_json += "]";
+  std::printf("{\"processes\":%d,\"windows\":%d,\"widget\":%d,\"windows_all\":%d,"
+              "\"dashboard_visible\":%d,\"windows_detail\":%s}\n",
+              processes, windows, widget, windows_all, captioned, detail_json.c_str());
   return widget > 0 ? 0 : 1;
 }
 
