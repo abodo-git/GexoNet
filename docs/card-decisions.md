@@ -1,0 +1,77 @@
+# The rectangle's card: the decisions and the numbers behind them
+
+These are measurements, not preferences. They were taken while the card lived in
+Flutter; the card is drawn natively now (`app/windows/runner/native_card.cpp`), and
+the numbers are kept here so that whoever draws it next - on this platform or another
+- inherits the evidence rather than rediscovering it. Nothing here is a layout
+instruction: each entry says what was measured and what followed from it.
+
+## The card face carries no peak figure
+
+The row at the top of the card holds the two speeds. A peak note beside them was
+measured at the width where the row gives each figure its own size, against the space
+the note would be given: **64 px**.
+
+| what the note would say | width it wants |
+| --- | --- |
+| the figure alone (`10.3 Kbps`) | 108 px |
+| figure plus a word (`10.3 Kbps peak`, `10.3 Kbps أعلى`) | 168 px |
+| figure plus the window (`أعلى 30 دقيقة`) | 276 px |
+
+The figure alone is already 108 px against 64 px of room, so no wording fits. The
+figure would be squeezed to a smudge or stand bare, and a bare number is a figure
+nobody can name. **The card face keeps nothing; the peak lives in the detail view.**
+Nothing else on the card was shrunk to make room for it.
+
+The rule behind the number: measure at the cap in both languages before a block lands,
+and if it does not fit, the card face keeps nothing.
+
+## There is no line at the peak's height on the chart
+
+The chart's scale is the busiest minute of the window. A line drawn at the peak's
+height therefore coincides with the top edge of the tallest column - measured twice, as
+the axis maximum and as the peak total, the same number. It is invisible by
+construction. Headroom would shorten every column to make room for a line that says
+nothing. The marker is not drawn, in either language, at any size.
+
+## The two figures share the row by need, not equally
+
+Measured with an equal third each: the download figure was drawn at **76 percent** of
+its own type size while a corner note kept its share. With the figure block taking
+four shares of five and the note capped at 64 px, the three blocks measure
+**138.0 / 103.5 / 34.5 px** and each is drawn at its own size.
+
+The condition is on what the card has to work with - the available width and the text
+scale (`width >= 300` and text scale `<= 1.01`) - and not on a named layout, so the
+next size does not need a third branch.
+
+## At the smallest window the leading figure gets the room
+
+At 180 px, three equal shares left the month's figure `49 GB` about **50 px** and the
+row **overflowed by 42 px**: the one number the mode exists for was the thing clipped.
+The leading figure now takes four shares of five at the compact size. That is also the
+rule the modes carry: in «الباقي» the remaining figure never gives way.
+
+## A window that is not full yet says so
+
+On the first day of an install the chart's window holds two minutes, so it drew two
+bars at one edge of a wide empty box. That reads as a broken chart, not a young one.
+
+The chart says **"Still collecting" / «ما زال يجمع»** until counting has been running
+for a whole window, then draws the columns. The test is the clock - how long counting
+has run - and not a count of bars: a quiet half hour is a full window with nothing in
+it, and it draws its columns like any other.
+
+## The chart is dropped rather than smeared
+
+Below **24 px** of height the chart is not drawn at all, and the figures keep the
+space. A chart squeezed under that floor is a smear that says nothing and takes the
+room the figures need.
+
+## The card face shows no chart in two of the three modes
+
+«سبب البطء» shows the speed now and the program using it, and never totals or history.
+«الباقي» shows what is left, the package, today and the renewal day, and never the
+speed. «حساب الشهر» is the one mode with a chart. A stored preference for "with chart"
+is not read: the mode decides, at the point of drawing, and there is no second copy of
+that answer anywhere.
