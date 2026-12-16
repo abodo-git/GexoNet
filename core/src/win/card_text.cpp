@@ -116,6 +116,12 @@ std::wstring AlertLine(const std::wstring& name, const std::wstring& kind, bool 
   return right_to_left ? label + L" " + subject : subject + L" " + label;
 }
 
+bool FigureIsCurrent(long long published_at, long long now) {
+  if (published_at <= 0) return false;
+  const long long age = now - published_at;
+  return age >= 0 && age <= 5;
+}
+
 bool AlertIsNews(long long fired_at, long long now) {
   if (fired_at <= 0) return false;
   const long long age = now - fired_at;

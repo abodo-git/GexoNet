@@ -40,6 +40,12 @@ std::wstring ProgramLine(const std::wstring& name, double bits_per_second,
  * program, and the banner says "this PC" rather than naming nothing. */
 std::wstring AlertLine(const std::wstring& name, const std::wstring& kind, bool right_to_left);
 
+/* Whether a published figure is current. The strip is republished every second,
+ * so five seconds without a publication means the numbers on it are the last
+ * ones seen rather than the ones happening now, and a card that draws them
+ * anyway is telling the person something it cannot know. */
+bool FigureIsCurrent(long long published_at, long long now);
+
 /* Whether an event is news. Two minutes: long enough that a card repainting on
  * the second after an event shows it, short enough that a card opened an hour
  * later does not announce something the person has long since dealt with. */

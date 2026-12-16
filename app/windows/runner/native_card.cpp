@@ -150,6 +150,9 @@ struct Figures {
   long long remaining_bytes = -1;
   long long month_bytes = 0;
   long long renew_day = 0;
+  /* When the figures were published, from the snapshot's own clock: the card
+   * draws a dash rather than a number it cannot vouch for. */
+  long long published_at = 0;
 };
 
 /* Whether a banner that came up is still up: thirty seconds from the first paint
@@ -210,6 +213,7 @@ void ReadFigures(Core* core, Figures* figures) {
   figures->mode = static_cast<int>(gx::NumberAfterKey(live, "mode"));
   figures->package_bytes = gx::NumberAfterKey(live, "package_bytes");
   figures->remaining_bytes = gx::NumberAfterKey(live, "remaining_bytes");
+  figures->published_at = gx::NumberAfterKey(live, "ts");
   figures->month_bytes = gx::NumberAfterKey(live, "month_bytes");
   figures->renew_day = gx::NumberAfterKey(live, "renew_day");
   const std::string locale = core->Ask("settings.get", "{\"key\":\"locale\"}");
@@ -483,8 +487,10 @@ void PaintWhatsLeft(HDC dc, const Figures& figures, bool rtl, int width, int mar
   const std::wstring renew_word = rtl ? L"\u064A\u062A\u062C\u062F\u062F \u0641\u064A" : L"Renews on";
   const std::wstring today = rtl ? L"\u0627\u0644\u064A\u0648\u0645" : L"Today";
   const std::wstring dash = L"\u2014";
+  const bool current = gx::text::FigureIsCurrent(
+      figures.published_at, static_cast<long long>(std::time(nullptr)));
   const std::wstring remaining =
-      figures.remaining_bytes >= 0
+      current && figures.remaining_bytes >= 0
           ? gx::text::IsolateFigure(gx::text::FormatBytes(figures.remaining_bytes), rtl)
           : dash;
   RECT big = {margin, 6 + shift, width - margin, 46 + shift};
@@ -493,13 +499,13 @@ void PaintWhatsLeft(HDC dc, const Figures& figures, bool rtl, int width, int mar
   DrawTextIn(dc, label, label_box, 10, kMuted, gx::text::Align::Start, rtl);
 
   const std::wstring package_line =
-      figures.package_bytes > 0
+      current && figures.package_bytes > 0
           ? package_word + L"  " + gx::text::IsolateFigure(gx::text::FormatBytes(figures.package_bytes), rtl)
           : package_word + L"  " + dash;
   const std::wstring today_line = gx::text::TodayLine(
       today, figures.today_down + figures.today_up, rtl);
   const std::wstring renew_line =
-      figures.renew_day > 0
+      current && figures.renew_day > 0
           ? renew_word + L"  " + gx::text::IsolateFigure(std::to_wstring(figures.renew_day), rtl)
           : renew_word + L"  " + dash;
   RECT package_box = {margin, 66 + shift, width - margin, 80 + shift};
@@ -517,8 +523,11 @@ void PaintMonthsAccount(HDC dc, const Figures& figures, bool rtl, int width, int
                         int margin, int shift) {
   const std::wstring label = rtl ? L"\u0647\u0630\u0627 \u0627\u0644\u0634\u0647\u0631" : L"This month";
   const std::wstring top_word = rtl ? L"\u0623\u0643\u062B\u0631 \u0628\u0631\u0646\u0627\u0645\u062C" : L"Most used";
+  const bool current = gx::text::FigureIsCurrent(
+      figures.published_at, static_cast<long long>(std::time(nullptr)));
   const std::wstring month =
-      gx::text::IsolateFigure(gx::text::FormatBytes(figures.month_bytes), rtl);
+      current ? gx::text::IsolateFigure(gx::text::FormatBytes(figures.month_bytes), rtl)
+              : std::wstring(L"\u2014");
   RECT big = {margin, 6 + shift, width - margin, 46 + shift};
   DrawTextIn(dc, month, big, 26, kText, gx::text::Align::Start, rtl);
   RECT label_box = {margin, 46 + shift, width - margin, 60 + shift};

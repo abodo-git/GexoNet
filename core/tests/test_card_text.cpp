@@ -8,6 +8,7 @@
 
 using gx::text::AlertIsNews;
 using gx::text::FormatRate;
+using gx::text::FigureIsCurrent;
 using gx::text::AlertLine;
 
 namespace {
@@ -72,4 +73,14 @@ TEST(card_program_line_always_separates_the_name_from_the_figure) {
       CHECK(line.find(figure) != std::wstring::npos);
     }
   }
+}
+
+TEST(card_figure_is_current_for_five_seconds) {
+  CHECK(FigureIsCurrent(kNoon, kNoon));
+  CHECK(FigureIsCurrent(kNoon, kNoon + 5));
+  CHECK(!FigureIsCurrent(kNoon, kNoon + 6));
+  /* No publication time at all, and a clock that went backwards, are both "not
+   * current": a figure nobody published is not a figure. */
+  CHECK(!FigureIsCurrent(0, kNoon));
+  CHECK(!FigureIsCurrent(kNoon + 30, kNoon));
 }
