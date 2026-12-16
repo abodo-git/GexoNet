@@ -231,11 +231,16 @@ void ReadFigures(Core* core, Figures* figures) {
         figures->mode != traced_drawn) {
       traced_setting = static_cast<int>(stored_mode);
       traced_drawn = figures->mode;
-      char line[160];
+      char line[200];
+      /* The age of the record travels with it. A figure is only drawn when the
+       * record is current, so a photograph taken before the dashboard's first
+       * publish shows a dash - and the frame then says nothing about the figure
+       * that was meant to be in it. The age is what tells those apart. */
+      const long long age = static_cast<long long>(std::time(nullptr)) - figures->published_at;
       std::snprintf(line, sizeof(line),
-                    "card mode setting=%d drawn=%d live=%lld",
+                    "card mode setting=%d drawn=%d live=%lld age=%lld",
                     static_cast<int>(stored_mode), figures->mode,
-                    gx::NumberAfterKey(live, "mode"));
+                    gx::NumberAfterKey(live, "mode"), age);
       Trace(line);
     }
   }

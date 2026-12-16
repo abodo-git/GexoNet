@@ -572,8 +572,15 @@ int main(int argc, char** argv) {
         },
         reinterpret_cast<LPARAM>(&finder));
     /* The window has just appeared and the first frame is not on screen yet;
-     * photographing it immediately would photograph the empty background. */
-    if (finder.widget != nullptr) ::Sleep(1500);
+     * photographing it immediately would photograph the empty background.
+     *
+     * Three and a half seconds, not one and a half: the card reads the figures
+     * the dashboard publishes, the dashboard publishes once at start and then
+     * every five seconds, and the card only draws a figure whose record is five
+     * seconds old or newer. At a second and a half the photograph regularly
+     * caught the record from the previous launch and drew a dash - four mode
+     * frames with no number in them were photographed that way. */
+    if (finder.widget != nullptr) ::Sleep(3500);
     if (finder.widget == nullptr) {
       capture_json = "{\"capture\":\"failed\",\"reason\":\"no rectangle window to photograph\"}";
       capture_code = 1;

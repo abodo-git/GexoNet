@@ -859,6 +859,16 @@ jobs:
               if ($cardLines.Count -gt 0) {
                 Write-Host "card trace after mode $mode ($lang):"
                 $cardLines | Select-Object -Last 4 | ForEach-Object { Write-Host "  $_" }
+                # A figure is drawn only when the record is five seconds old or
+                # newer. A photograph of a stale record shows a dash and proves
+                # nothing about the figure, so the frame is not judged on it.
+                $newest = $cardLines | Select-Object -Last 1
+                if ($newest -match 'age=(-?\d+)') {
+                  if ([int]$matches[1] -gt 5 -or [int]$matches[1] -lt 0) {
+                    Write-Host "::error::The record the card drew was $($matches[1]) seconds old for mode $mode ($lang), so the frame shows a dash rather than a figure and cannot be judged."
+                    exit 1
+                  }
+                }
               } else {
                 Write-Host "::error::The card wrote no mode trace for mode $mode ($lang), so the frame cannot be tied to what the card was told. The card is drawn by app/windows/runner/native_card.cpp; its Trace writes to %TEMP%\gexonet-runner.log."
                 exit 1
