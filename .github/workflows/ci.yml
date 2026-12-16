@@ -199,6 +199,19 @@ jobs:
         run: |
           Copy-Item -Path "core\build\Release\gx_core.dll" -Destination "app\build\windows\x64\runner\Release\gexonet_core.dll" -Force
           Get-ChildItem "app\build\windows\x64\runner\Release" | Select-Object Name, Length
+      - name: Every source file the compiler reads is UTF-8
+        shell: pwsh
+        # The card drew Arabic as boxes because the words were wide literals in a
+        # UTF-8 file without a byte order mark, and the compiler assumed the
+        # system code page. That is a fact about files, so it is checked as one.
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          python tools/check_sources_utf8.py --root . --cmake app/windows/runner/CMakeLists.txt --cmake core/CMakeLists.txt
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::A source file could be read as the system code page; every non-ASCII literal in it is at risk."
+            exit 1
+          }
+
       - name: Build the window probe
         run: |
           cmake -S core -B corebuild -A x64
@@ -210,7 +223,11 @@ jobs:
           # The bundled face, where the app keeps it: the probe loads the same
           # file the card does, so a face that stops shipping fails here.
           $font = (Resolve-Path ".\app\build\windows\x64\runner\Release\data\flutter_assets\assets\fonts\IBMPlexSansArabic-Regular.ttf").Path
-          & ".\corebuild\Release\gx_text_probe.exe" --arabic $font
+          # The words come from a file, not from a literal in the check: a literal
+          # is mangled the same way the card's were, so a check built on one
+          # shares the blind spot of the thing it measures.
+          $words = (Resolve-Path ".\core\tests\data\card_words_ar.txt").Path
+          & ".\corebuild\Release\gx_text_probe.exe" --arabic $font --words $words
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::error::The card's text is not shaped: the JSON line above says whether the glyph count or the direction failed."
             exit 1

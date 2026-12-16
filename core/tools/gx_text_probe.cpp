@@ -34,6 +34,50 @@
 
 namespace {
 
+/* Reads a file's bytes and turns them into the words it holds, one per line,
+ * refusing anything that is not valid UTF-8. The words the card draws come from
+ * a file on disk rather than from a literal here: a literal is mangled by the
+ * compiler exactly the way the card's were, so a check built on one shares the
+ * blind spot of the thing it measures. */
+bool ReadWords(const char* path, std::vector<std::wstring>* words, std::string* error) {
+  FILE* file = nullptr;
+  if (fopen_s(&file, path, "rb") != 0 || file == nullptr) {
+    *error = "the words file could not be opened";
+    return false;
+  }
+  std::string bytes;
+  char buffer[512];
+  size_t got = 0;
+  while ((got = std::fread(buffer, 1, sizeof(buffer), file)) > 0) bytes.append(buffer, got);
+  std::fclose(file);
+
+  /* Valid UTF-8, checked as a fact about the bytes rather than assumed. */
+  const int wide_length = ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(),
+                                                static_cast<int>(bytes.size()), nullptr, 0);
+  if (wide_length <= 0) {
+    *error = "the words file is not valid UTF-8";
+    return false;
+  }
+  std::wstring wide(static_cast<size_t>(wide_length), L'\0');
+  ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(),
+                        static_cast<int>(bytes.size()), &wide[0], wide_length);
+  size_t start = 0;
+  while (start <= wide.size()) {
+    const size_t end = wide.find(L'\n', start);
+    std::wstring line = wide.substr(start, end == std::wstring::npos ? std::wstring::npos
+                                                                    : end - start);
+    while (!line.empty() && (line.back() == L'\r' || line.back() == L' ')) line.pop_back();
+    if (!line.empty()) words->push_back(line);
+    if (end == std::wstring::npos) break;
+    start = end + 1;
+  }
+  if (words->empty()) {
+    *error = "the words file holds no words";
+    return false;
+  }
+  return true;
+}
+
 /* What drawing without shaping answers for the same string: one glyph index per
  * character. */
 UINT32 UnshapedGlyphs(const wchar_t* font_path, const wchar_t* text) {
@@ -57,15 +101,18 @@ UINT32 UnshapedGlyphs(const wchar_t* font_path, const wchar_t* text) {
 
 int main(int argc, char** argv) {
   std::wstring arabic_font;
+  std::string words_path;
   for (int i = 1; i < argc; ++i) {
     const std::string arg(argv[i]);
     if (arg == "--arabic" && i + 1 < argc) {
       const std::string value(argv[++i]);
       arabic_font.assign(value.begin(), value.end());
+    } else if (arg == "--words" && i + 1 < argc) {
+      words_path = argv[++i];
     }
   }
   if (arabic_font.empty()) {
-    std::printf("{\"error\":\"usage: gx_text_probe --arabic font.ttf\"}\n");
+    std::printf("{\"error\":\"usage: gx_text_probe --arabic font.ttf [--words words.txt]\"}\n");
     return 2;
   }
   if (::GetFileAttributesW(arabic_font.c_str()) == INVALID_FILE_ATTRIBUTES) {
@@ -112,6 +159,37 @@ int main(int argc, char** argv) {
   if (!ligature_ok || !mixed_ok) {
     std::printf("::error::the layout could not be measured: %s\n",
                 ligature_ok ? mixed_layout.error.c_str() : ligature_layout.error.c_str());
+    return 1;
+  }
+  /* The words the card draws, read from a file: each one must be Arabic, and must
+   * lay out to a glyph count the shaping explains. A mangled string - the fault
+   * this exists for - fails the first of those before any font is asked. */
+  bool words_ok = true;
+  if (!words_path.empty()) {
+    std::vector<std::wstring> words;
+    std::string words_error;
+    if (!ReadWords(words_path.c_str(), &words, &words_error)) {
+      std::printf("::error::%s\n", words_error.c_str());
+      return 1;
+    }
+    for (const std::wstring& word : words) {
+      bool is_arabic = true;
+      for (const wchar_t letter : word) {
+        if (letter < 0x0600 || letter > 0x06FF) is_arabic = false;
+      }
+      const gx::text::Measurement measured = gx::text::Measure(word, 0, 0, true);
+      const bool laid_out = measured.ok && measured.shaped_glyphs > 0 &&
+                            measured.shaped_glyphs <= word.size();
+      std::printf("word: %zu characters, %u glyphs, %s, %s\n", word.size(),
+                  measured.shaped_glyphs, is_arabic ? "arabic" : "NOT ARABIC",
+                  laid_out ? "laid out" : "NOT LAID OUT");
+      if (!is_arabic || !laid_out) words_ok = false;
+    }
+  }
+
+  if (!words_ok) {
+    std::printf("::error::a word from the file is not Arabic or did not lay out; a mangled "
+                "string draws boxes that no font check can see\n");
     return 1;
   }
   if (!shaped) {
