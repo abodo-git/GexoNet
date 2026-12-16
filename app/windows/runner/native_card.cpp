@@ -256,13 +256,15 @@ void EnsureFonts() {
   Trace(line);
 }
 
-void DrawTextIn(HDC dc, const std::wstring& text, RECT box, int points,
+/* The height is in pixels, not points: the window is measured in pixels, the
+ * reference frames are pixels, and a font sized in points moves with the
+ * monitor's scaling while the layout around it does not. */
+void DrawTextIn(HDC dc, const std::wstring& text, RECT box, int pixels,
                 COLORREF colour, UINT format, bool arabic) {
   const wchar_t* face = arabic ? L"IBM Plex Sans Arabic" : L"IBM Plex Sans";
-  HFONT font = ::CreateFontW(-::MulDiv(points, ::GetDeviceCaps(dc, LOGPIXELSY), 72), 0, 0,
-                             0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                             OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                             DEFAULT_PITCH, face);
+  HFONT font = ::CreateFontW(-pixels, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                             DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                             CLEARTYPE_QUALITY, DEFAULT_PITCH, face);
   HGDIOBJ previous = ::SelectObject(dc, font);
   ::SetTextColor(dc, colour);
   ::SetBkMode(dc, TRANSPARENT);
@@ -363,29 +365,29 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
     return;
   }
 
-  /* The reference card's sizes, converted: its headline figure is 24 logical
-   * pixels and its labels 9 to 10, and a GDI point is four thirds of a pixel. */
+  /* The reference card's sizes, in its own units: a 24-pixel headline figure
+   * and 9 to 10 pixels for the names, the day's totals and the program line. */
   RECT down_rate = {down_left, 4, down_left + column, 38};
-  DrawTextIn(dc, FormatRate(figures.down_bps), down_rate, 18, kDown, down_edge, rtl);
+  DrawTextIn(dc, FormatRate(figures.down_bps), down_rate, 24, kDown, down_edge, rtl);
   RECT up_rate = {up_left, 4, up_left + column, 38};
-  DrawTextIn(dc, FormatRate(figures.up_bps), up_rate, 18, kUp, up_edge, rtl);
+  DrawTextIn(dc, FormatRate(figures.up_bps), up_rate, 24, kUp, up_edge, rtl);
 
   const std::wstring down_label = rtl ? L"تنزيل" : L"Down";
   const std::wstring up_label = rtl ? L"رفع" : L"Up";
   RECT down_name = {down_left, 40, down_left + column, 54};
-  DrawTextIn(dc, down_label, down_name, 7, kMuted, down_edge, rtl);
+  DrawTextIn(dc, down_label, down_name, 9, kMuted, down_edge, rtl);
   RECT up_name = {up_left, 40, up_left + column, 54};
-  DrawTextIn(dc, up_label, up_name, 7, kMuted, up_edge, rtl);
+  DrawTextIn(dc, up_label, up_name, 9, kMuted, up_edge, rtl);
 
   const std::wstring today = rtl ? L"اليوم" : L"Today";
   RECT down_today = {down_left, 56, down_left + column, 72};
-  DrawTextIn(dc, FormatBytes(figures.today_down), down_today, 7, kText, down_edge, rtl);
+  DrawTextIn(dc, FormatBytes(figures.today_down), down_today, 10, kText, down_edge, rtl);
   RECT up_today = {up_left, 56, up_left + column, 72};
-  DrawTextIn(dc, FormatBytes(figures.today_up), up_today, 7, kText, up_edge, rtl);
+  DrawTextIn(dc, FormatBytes(figures.today_up), up_today, 10, kText, up_edge, rtl);
   RECT down_today_label = {down_left, 70, down_left + column, 84};
-  DrawTextIn(dc, today, down_today_label, 7, kMuted, down_edge, rtl);
+  DrawTextIn(dc, today, down_today_label, 9, kMuted, down_edge, rtl);
   RECT up_today_label = {up_left, 70, up_left + column, 84};
-  DrawTextIn(dc, today, up_today_label, 7, kMuted, up_edge, rtl);
+  DrawTextIn(dc, today, up_today_label, 9, kMuted, up_edge, rtl);
 
   /* The columns. Each one is the minute's download at the bottom in the down
    * colour with its upload stacked on top in the up colour, scaled to the
