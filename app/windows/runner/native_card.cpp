@@ -363,33 +363,35 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
     return;
   }
 
-  RECT down_rate = {down_left, 6, down_left + column, 40};
-  DrawTextIn(dc, FormatRate(figures.down_bps), down_rate, 19, kDown, down_edge, rtl);
-  RECT up_rate = {up_left, 6, up_left + column, 40};
-  DrawTextIn(dc, FormatRate(figures.up_bps), up_rate, 19, kUp, up_edge, rtl);
+  /* The reference card's sizes, converted: its headline figure is 24 logical
+   * pixels and its labels 9 to 10, and a GDI point is four thirds of a pixel. */
+  RECT down_rate = {down_left, 4, down_left + column, 38};
+  DrawTextIn(dc, FormatRate(figures.down_bps), down_rate, 18, kDown, down_edge, rtl);
+  RECT up_rate = {up_left, 4, up_left + column, 38};
+  DrawTextIn(dc, FormatRate(figures.up_bps), up_rate, 18, kUp, up_edge, rtl);
 
   const std::wstring down_label = rtl ? L"تنزيل" : L"Down";
   const std::wstring up_label = rtl ? L"رفع" : L"Up";
-  RECT down_name = {down_left, 46, down_left + column, 62};
-  DrawTextIn(dc, down_label, down_name, 11, kMuted, down_edge, rtl);
-  RECT up_name = {up_left, 46, up_left + column, 62};
-  DrawTextIn(dc, up_label, up_name, 11, kMuted, up_edge, rtl);
+  RECT down_name = {down_left, 40, down_left + column, 54};
+  DrawTextIn(dc, down_label, down_name, 7, kMuted, down_edge, rtl);
+  RECT up_name = {up_left, 40, up_left + column, 54};
+  DrawTextIn(dc, up_label, up_name, 7, kMuted, up_edge, rtl);
 
   const std::wstring today = rtl ? L"اليوم" : L"Today";
-  RECT down_today = {down_left, 64, down_left + column, 80};
-  DrawTextIn(dc, FormatBytes(figures.today_down), down_today, 11, kText, down_edge, rtl);
-  RECT up_today = {up_left, 64, up_left + column, 80};
-  DrawTextIn(dc, FormatBytes(figures.today_up), up_today, 11, kText, up_edge, rtl);
-  RECT down_today_label = {down_left, 82, down_left + column, 96};
-  DrawTextIn(dc, today, down_today_label, 10, kMuted, down_edge, rtl);
-  RECT up_today_label = {up_left, 82, up_left + column, 96};
-  DrawTextIn(dc, today, up_today_label, 10, kMuted, up_edge, rtl);
+  RECT down_today = {down_left, 56, down_left + column, 72};
+  DrawTextIn(dc, FormatBytes(figures.today_down), down_today, 7, kText, down_edge, rtl);
+  RECT up_today = {up_left, 56, up_left + column, 72};
+  DrawTextIn(dc, FormatBytes(figures.today_up), up_today, 7, kText, up_edge, rtl);
+  RECT down_today_label = {down_left, 70, down_left + column, 84};
+  DrawTextIn(dc, today, down_today_label, 7, kMuted, down_edge, rtl);
+  RECT up_today_label = {up_left, 70, up_left + column, 84};
+  DrawTextIn(dc, today, up_today_label, 7, kMuted, up_edge, rtl);
 
   /* The columns. Each one is the minute's download at the bottom in the down
    * colour with its upload stacked on top in the up colour, scaled to the
    * busiest minute in the window, so the shape of the half hour is readable at
    * a glance. A window where nothing moved draws the floor and no columns. */
-  RECT chart = {margin, 100, width - margin, height - 26};
+  RECT chart = {margin, 92, width - margin, height - 22};
   if (chart.bottom > chart.top && chart.right > chart.left) {
     HBRUSH floor_brush = ::CreateSolidBrush(RGB(0x2A, 0x2D, 0x32));
     ::FillRect(dc, &chart, floor_brush);
