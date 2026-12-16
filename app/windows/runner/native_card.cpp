@@ -367,14 +367,19 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
   RECT up_rate = {up_left, 4, up_left + column, 38};
   DrawTextIn(dc, FormatRate(figures.up_bps), up_rate, 24, kUp, gx::text::Align::End, rtl);
 
-  const std::wstring down_label = rtl ? L"تنزيل" : L"Down";
-  const std::wstring up_label = rtl ? L"رفع" : L"Up";
+  /* Written as escapes on purpose: a wide literal in a source file is decoded
+   * with whatever encoding the compiler assumes, and a file without a byte order
+   * mark is assumed to be the system's. That turned every Arabic word into a
+   * sequence of code points no font has, which drew as empty boxes while the
+   * face itself was correct and covered Arabic. */
+  const std::wstring down_label = rtl ? L"\u062A\u0646\u0632\u064A\u0644" : L"Down";
+  const std::wstring up_label = rtl ? L"\u0631\u0641\u0639" : L"Up";
   RECT down_name = {down_left, 40, down_left + column, 54};
   DrawTextIn(dc, down_label, down_name, 9, kMuted, gx::text::Align::Start, rtl);
   RECT up_name = {up_left, 40, up_left + column, 54};
   DrawTextIn(dc, up_label, up_name, 9, kMuted, gx::text::Align::End, rtl);
 
-  const std::wstring today = rtl ? L"اليوم" : L"Today";
+  const std::wstring today = rtl ? L"\u0627\u0644\u064A\u0648\u0645" : L"Today";
   /* The day's total and the word for it on one line, in the order each language
    * reads: "2.6 GB Today" and "اليوم 2.6 GB". They were two boxes, one under the
    * other, which put a line on the card the reference frame does not have. */

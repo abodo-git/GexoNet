@@ -31,6 +31,11 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_BUILD=${FLUTT
 # Disable Windows macros that collide with C++ standard library functions.
 target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 
+# Source files are UTF-8. Without this, MSVC reads them as the system code page
+# and every non-ASCII literal in the runner - the Arabic words on the card - is
+# compiled into code points no font has.
+target_compile_options(${BINARY_NAME} PRIVATE "/utf-8")
+
 # Add dependency libraries and include directories. Add any application-specific
 # dependencies here.
 # runner.exe.manifest is deliberately not part of the build: linking failed with
