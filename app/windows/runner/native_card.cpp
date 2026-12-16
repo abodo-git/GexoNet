@@ -228,6 +228,45 @@ void ReadFigures(Core* core, Figures* figures) {
   const std::string locale = core->Ask("settings.get", "{\"key\":\"locale\"}");
   figures->rtl = locale.find("\"ar\"") != std::string::npos ||
                  locale.find("\\\"ar\\\"") != std::string::npos;
+  /* The package and the day it renews are rows in the limits table, and they do
+   * not depend on anything the dashboard measures. Reading them here means a
+   * paused dashboard costs the card the month's figure - which only the dashboard
+   * can measure - and not the package and the renewal date as well. Same rule as
+   * the mode: read the source, and let the published copy be the fallback. */
+  {
+    const std::string limits = core->Ask("limits.list", "{}");
+    long long package_bytes = -1;
+    long long anchor_day = 0;
+    size_t at = 0;
+    while ((at = limits.find('{', at)) != std::string::npos) {
+      const size_t end = limits.find('}', at);
+      if (end == std::string::npos) break;
+      const std::string row = limits.substr(at, end - at + 1);
+      at = end + 1;
+      const long long scope = gx::NumberAfterKey(row, "scope");
+      const long long period = gx::NumberAfterKey(row, "period");
+      const long long bytes = gx::NumberAfterKey(row, "bytes");
+      /* scope 0 is the whole line, period 1 is a month, and a disabled limit is
+       * not a package: a row that is switched off must not become one here. */
+      if (scope != 0 || period != 1 || bytes <= 0) continue;
+      if (row.find("\"enabled\":true") == std::string::npos) continue;
+      package_bytes = bytes;
+      anchor_day = gx::NumberAfterKey(row, "anchor_day");
+      break;
+    }
+    if (package_bytes > 0) {
+      figures->package_bytes = package_bytes;
+      figures->renew_day = anchor_day > 0 ? anchor_day : 0;
+      /* The remaining figure still needs the month's measured total, so it stays
+       * the dashboard's number when there is one and is worked out from the last
+       * record when the dashboard has stopped publishing. */
+      if (figures->published_at > 0 && figures->month_bytes >= 0) {
+        const long long left = package_bytes - figures->month_bytes;
+        figures->remaining_bytes = left < 0 ? 0 : (left > package_bytes ? package_bytes : left);
+      }
+    }
+  }
+
   /* One line when the answer changes, so a photograph can be tied to what the
    * card was told: the mode it read, the mode it drew, what the published copy
    * says, how old the record is, and the two numbers the limit decides. It is
