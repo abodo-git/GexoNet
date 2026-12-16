@@ -13,17 +13,11 @@ import 'screens/rectangle_screen.dart';
 import 'screens/limits_screen.dart';
 import 'screens/rules_screen.dart';
 import 'theme/gexo_colors.dart';
-import 'widget_view.dart';
 import 'widgets/language_button.dart';
 
 void main(List<String> arguments) {
   WidgetsFlutterBinding.ensureInitialized();
   final NetworkCore core = WindowsFfiCore();
-  if (arguments.contains('--widget')) {
-    // The rectangle: its own process, drawing what the dashboard publishes.
-    runApp(WidgetApp(core: core));
-    return;
-  }
   final AppState state = AppState(core);
   // Starting is asynchronous; the shell shows what it has while it fills in.
   state.start();

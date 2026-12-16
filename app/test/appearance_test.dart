@@ -1,12 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/app_state.dart';
-import 'package:gexonet/chart/minute_buckets.dart';
-import 'package:gexonet/core/network_core.dart';
 import 'package:gexonet/main.dart';
 import 'package:gexonet/theme/appearance.dart';
-import 'package:gexonet/widgets/traffic_card.dart';
-import 'package:gexonet/widgets/traffic_columns.dart';
 
 import 'support/fake_core.dart';
 
@@ -15,24 +11,6 @@ import 'support/fake_core.dart';
 /// a switch that does nothing, and a refusal that is swallowed is a colour the
 /// window shows and the strip does not.
 void main() {
-  const LiveSnapshot snapshot = LiveSnapshot(
-    downBps: 42500000,
-    upBps: 3100000,
-    topAppId: 7,
-    topAppBps: 18400000,
-    events: 10,
-    bytes: 1000,
-    lostEvents: 0,
-    decodeFailures: 0,
-    lateEvents: 0,
-    lateBytes: 0,
-  );
-
-  List<TrafficBucket> buckets() => List<TrafficBucket>.generate(
-        6,
-        (int i) => TrafficBucket(startSecond: i * 5, down: 1000000 + i, up: 200000),
-      );
-
   test('a chosen appearance is saved and then used by the window', () async {
     final FakeCore core = FakeCore();
     final AppState state = AppState(core);
@@ -201,43 +179,5 @@ void main() {
     // The same screen at the golden size is one scrolling list.
     expect(find.byType(ListView), findsOneWidget);
     expect(find.byType(SingleChildScrollView), findsNothing);
-  });
-
-  testWidgets('the strip paints the bars and colours it was given',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: SizedBox(
-          width: 420,
-          height: 180,
-          child: TrafficCard(
-            buckets: buckets(),
-            snapshot: snapshot,
-            rtl: false,
-            compact: false,
-            downLabel: 'Down',
-            upLabel: 'Up',
-            totalLabel: 'Today',
-            peakLabel: 'Fastest',
-            todayLabel: 'Today',
-            appearance: const Appearance(
-              bars: BarStyle.dots,
-              down: '#112233',
-              up: '#445566',
-              text: '#AABBCC',
-            ),
-          ),
-        ),
-      ),
-    ));
-    await tester.pumpAndSettle();
-
-    final CustomPaint paint = tester
-        .widgetList<CustomPaint>(find.byType(CustomPaint))
-        .firstWhere((CustomPaint c) => c.painter is TrafficColumnPainter);
-    final TrafficColumnPainter painter = paint.painter! as TrafficColumnPainter;
-    expect(painter.bars, BarStyle.dots);
-    expect(painter.downColour, const Color(0xFF112233));
-    expect(painter.upColour, const Color(0xFF445566));
   });
 }

@@ -119,7 +119,8 @@ the runner got there is measuring the runner.
 `rectangle-window.bmp` was described for weeks as "the card", and four commits were
 made against `app/lib/widget_view.dart` on the strength of it. The window in that frame
 is drawn by `app/windows/runner/native_card.cpp`, a native window in the dashboard's
-process; `widget_view.dart` is a `--widget` path nothing launches. The frames were
+process; `widget_view.dart` was a `--widget` path nothing launched, and it has since been
+deleted along with the flag. The frames were
 therefore pictures of a surface none of those commits touched, and they could not have
 shown otherwise - a picture says what was drawn and never by which code.
 

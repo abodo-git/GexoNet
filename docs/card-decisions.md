@@ -99,3 +99,16 @@ figure, so it never pushes the number.
 The five-second threshold is the same one the publishing side uses: the dashboard
 publishes every five seconds, so a record five seconds old is one publish behind and a
 record older than that is a pause.
+
+## The Flutter card is gone; these numbers are not
+
+The rectangle is drawn by `app/windows/runner/native_card.cpp`. `app/lib/widget_view.dart`
+and `app/lib/widgets/traffic_card.dart` drew a second card on the `--widget` path, which
+nothing launched: the app's runner starts the native window and the Dart entrypoint never
+built that view. Both files, their tests and their goldens were deleted on 16 Dec 2026,
+along with the `--widget` flag in `app/windows/runner/main.cpp` (`--no-widget` stays: the
+build check uses it to prove the rectangle appears).
+
+The measurements below were made against that Flutter card and are kept because they are
+decisions about the card, not about the toolkit that drew it. Where the native card now
+implements them, this file is the record of the figure that was decided.

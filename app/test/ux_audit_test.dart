@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,12 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/app_state.dart';
 import 'package:gexonet/core/models.dart';
 import 'package:gexonet/format/units.dart';
-import 'package:gexonet/l10n/app_localizations.dart';
 import 'package:gexonet/l10n/app_localizations_en.dart';
 import 'package:gexonet/main.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:gexonet/theme/gexo_colors.dart';
-import 'package:gexonet/widget_view.dart';
 
 import 'support/fake_core.dart';
 
@@ -56,61 +52,11 @@ void main() {
     expect(up, greaterThan(3.0));
   });
 
-  testWidgets('a very long program name does not overflow the card',
-      (WidgetTester tester) async {
-    final FakeCore core = FakeCore();
-    core.settings['live'] = jsonEncode(<String, dynamic>{
-      'down_bps': 42500000000,
-      'up_bps': 3100000000,
-      'top_app_bps': 18400000000,
-      'events': 1200,
-      'bytes': 3000000000000,
-      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
-      'top_name': 'a-very-long-program-name-that-keeps-going-and-going.exe',
-    });
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: WidgetCard(core: core),
-    ));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(tester.takeException(), isNull,
-        reason: 'the rectangle must not throw a layout overflow');
-  });
-
   /* The strip used to carry a close button and a Show all link. He asked for a
    * strip that displays and nothing else, so the thing to measure is now the
    * absence: no target smaller than 24x24 because there is no target at all,
    * and nothing focusable to land on. */
-  testWidgets('the strip has no target to hit', (WidgetTester tester) async {
-    final FakeCore core = FakeCore();
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: WidgetCard(core: core),
-    ));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.byType(InkWell), findsNothing);
-    expect(find.byType(IconButton), findsNothing);
-    expect(find.byType(TextButton), findsNothing);
-  });
 
-  testWidgets('the strip says what it is without a control to explain it',
-      (WidgetTester tester) async {
-    final FakeCore core = FakeCore();
-    final SemanticsHandle handle = tester.ensureSemantics();
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: WidgetCard(core: core),
-    ));
-    await tester.pump(const Duration(milliseconds: 200));
-    /* The label that used to sit on the close button is gone with the button.
-     * What remains must not announce a control: a screen reader on the strip
-     * should find numbers and one program, not buttons. */
-    expect(find.bySemanticsLabel(RegExp('Hide live usage')), findsNothing);
-    handle.dispose();
-  });
 
   testWidgets('every screen survives the text sizes Windows offers',
       (WidgetTester tester) async {
@@ -257,44 +203,5 @@ void main() {
     expect(tester.takeException(), isNull,
         reason: 'a long program list must not throw or overflow');
     state.dispose();
-  });
-
-  testWidgets('the Arabic build shows Latin numerals and reads right to left',
-      (WidgetTester tester) async {
-    final FakeCore core = FakeCore();
-    core.settings['locale'] = 'ar';
-    core.settings['live'] = jsonEncode(<String, dynamic>{
-      'down_bps': 42500000,
-      'up_bps': 3100000,
-      'top_app_bps': 18400000,
-      'events': 1200,
-      'bytes': 3000000000,
-      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
-      'top_name': 'chrome.exe',
-    });
-    await tester.pumpWidget(MaterialApp(
-      locale: const Locale('ar'),
-      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-        ...AppLocalizations.localizationsDelegates,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: WidgetCard(core: core),
-    ));
-    await tester.pump(const Duration(milliseconds: 200));
-
-    final Iterable<String> texts = tester
-        .widgetList<Text>(find.byType(Text))
-        .map((Text t) => t.data ?? '')
-        .where((String s) => s.isNotEmpty);
-    for (final String s in texts) {
-      expect(RegExp(r'[٠-٩۰-۹]').hasMatch(s), isFalse,
-          reason: 'Arabic build printed Arabic-Indic digits in "$s"');
-    }
-    expect(
-        Directionality.of(tester.element(find.byType(WidgetCard))), TextDirection.rtl,
-        reason: 'an Arabic build has to lay out right to left');
   });
 }
