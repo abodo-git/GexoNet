@@ -387,16 +387,17 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
         const double down = buckets.down[static_cast<size_t>(i)];
         const double up = buckets.up[static_cast<size_t>(i)];
         if (down + up <= 0) continue;
-        const int left = chart.left + static_cast<int>(i * column_width);
-        const int column = std::max(1, static_cast<int>(column_width) - 1);
+        const int column_left = chart.left + static_cast<int>(i * column_width);
+        const int column_span = std::max(1, static_cast<int>(column_width) - 1);
         const int span = chart.bottom - chart.top;
         const int total_height =
             std::max(1, static_cast<int>((down + up) / peak * span));
         const int down_height = static_cast<int>(down / (down + up) * total_height);
-        RECT down_rect = {left, chart.bottom - down_height, left + column, chart.bottom};
+        RECT down_rect = {column_left, chart.bottom - down_height, column_left + column_span,
+                          chart.bottom};
         ::FillRect(dc, &down_rect, down_brush);
         if (up > 0) {
-          RECT up_rect = {left, chart.bottom - total_height, left + column,
+          RECT up_rect = {column_left, chart.bottom - total_height, column_left + column_span,
                           chart.bottom - down_height};
           ::FillRect(dc, &up_rect, up_brush);
         }
