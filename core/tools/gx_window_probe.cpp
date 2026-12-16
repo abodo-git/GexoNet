@@ -190,7 +190,8 @@ bool WriteBmp(const std::string& path, const unsigned char* rgba, int width, int
 /* Returns true when a picture was written. The JSON in |detail| says where,
  * how big, which route painted it and how many distinct colours it holds, so a
  * blank window is reported as blank rather than as a success. */
-bool CaptureWindow(HWND window, const std::string& path, std::string* detail) {
+bool CaptureWindow(HWND window, const std::string& path, std::string* detail,
+                   bool prefer_screen = false) {
   RECT rect = {};
   if (!::GetWindowRect(window, &rect)) {
     *detail = "{\"capture\":\"failed\",\"reason\":\"the window has no rectangle\"}";
@@ -223,9 +224,17 @@ bool CaptureWindow(HWND window, const std::string& path, std::string* detail) {
     return false;
   }
   HGDIOBJ previous = ::SelectObject(memory, bitmap);
-  const bool painted = ::PrintWindow(window, memory, PW_RENDERFULLCONTENT) != FALSE;
+  /* PrintWindow runs the TARGET window's paint handler in THIS process and
+   * thread. The card's paint path is the app's own code, built for its own
+   * process, and on 16 Dec it took the probe down with an access violation
+   * (0xC0000005) while photographing the banner - a crash inside a call that was
+   * only supposed to read pixels. The attach route therefore takes the picture
+   * off the screen, where the window is topmost and unobstructed by definition,
+   * and never runs another process's drawing code. */
+  const bool painted =
+      !prefer_screen && ::PrintWindow(window, memory, PW_RENDERFULLCONTENT) != FALSE;
   int colours = DistinctColours(static_cast<const unsigned char*>(bits), width, height);
-  const char* route = "printwindow";
+  const char* route = painted ? "printwindow" : "screen";
   if (!painted || colours < 2) {
     ::BitBlt(memory, 0, 0, width, height, screen, rect.left, rect.top, SRCCOPY);
     colours = DistinctColours(static_cast<const unsigned char*>(bits), width, height);
@@ -460,7 +469,7 @@ int main(int argc, char** argv) {
      * the settings changed. */
     ::Sleep(1200);
     std::string detail;
-    if (!CaptureWindow(widget, attach_path, &detail)) {
+    if (!CaptureWindow(widget, attach_path, &detail, /*prefer_screen=*/true)) {
       std::printf("%s\n", detail.c_str());
       return 1;
     }

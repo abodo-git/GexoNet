@@ -792,6 +792,17 @@ jobs:
           $shot = Join-Path $PWD "rectangle-window.bmp"
           $shotAr = Join-Path $PWD "rectangle-window-ar.bmp"
           Remove-Item (Join-Path $env:TEMP 'gexonet-runner.log') -ErrorAction SilentlyContinue
+          # «الباقي» has to be photographed with a number in it. Every mode frame
+          # so far drew a dash where the figure goes, because the build machine
+          # has no monthly limit, and a dash has no height or weight to compare
+          # the three facts under it against - so the picture could not show
+          # whether the block's hierarchy works, only that it is laid out.
+          $setLimit = 'import sqlite3,sys;db=sys.argv[1];c=sqlite3.connect(db,timeout=30);c.execute("DELETE FROM limits");c.execute("INSERT INTO limits(scope,app_id,period,bytes,warn_percent,on_reach,anchor_day,enabled) VALUES(0,0,1,?,80,1,3,1)",(120*1000*1000*1000,));c.commit();print("monthly limit set to 120 GB")'
+          python -c $setLimit $db
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::The monthly limit could not be written, so «الباقي» would be photographed with a dash instead of a figure."; exit 1 }
+          # Written BEFORE the app starts, so the first frame already has it: the
+          # card reads the limits table itself, so nothing waits on the dashboard's
+          # five-second refresh any more, and there is no sleep to tune.
           python -c $setLocale $db locale "en"
           Photograph $shot "the card in English"
           # What the card asked the core and what came back, every run: an empty
@@ -851,20 +862,6 @@ jobs:
           python -c $clearAlerts $db
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::The limit events could not be cleared, so a mode frame would photograph the banner instead of the card."; exit 1 }
           $readSetting = 'import sqlite3,sys;db,key=sys.argv[1:3];c=sqlite3.connect(db,timeout=30);r=c.execute("SELECT value FROM settings WHERE key=?",(key,)).fetchone();print(key,"=",r[0] if r else "<absent>")'
-          # «الباقي» has to be photographed with a number in it. Every mode frame
-          # so far drew a dash where the figure goes, because the build machine
-          # has no monthly limit, and a dash has no height or weight to compare
-          # the three facts under it against - so the picture could not show
-          # whether the block's hierarchy works, only that it is laid out.
-          $setLimit = 'import sqlite3,sys;db=sys.argv[1];c=sqlite3.connect(db,timeout=30);c.execute("DELETE FROM limits");c.execute("INSERT INTO limits(scope,app_id,period,bytes,warn_percent,on_reach,anchor_day,enabled) VALUES(0,0,1,?,80,1,3,1)",(120*1000*1000*1000,));c.commit();print("monthly limit set to 120 GB")'
-          python -c $setLimit $db
-          if ($LASTEXITCODE -ne 0) { Write-Host "::error::The monthly limit could not be written, so «الباقي» would be photographed with a dash instead of a figure."; exit 1 }
-          # The card reads the mode from the settings table every second, but the
-          # remaining figure travels in the record the DASHBOARD publishes, and the
-          # dashboard reads the limits table on its own five-second refresh. The
-          # trace from the last run said so: setting=1 drawn=1 age=2 remaining=-1,
-          # a fresh record with no limit in it. One refresh cycle, then photograph.
-          Start-Sleep -Seconds 2
           foreach ($mode in @("1","2")) {
             foreach ($lang in @("ar","en")) {
               python -c $setLocale $db locale $lang
@@ -928,13 +925,27 @@ jobs:
           # install is in: the figure has nothing to subtract from, and the card
           # says so in a sentence instead of leaving a dash standing alone.
           python -c 'import sqlite3,sys;db=sys.argv[1];c=sqlite3.connect(db,timeout=30);c.execute("DELETE FROM limits");c.commit();print("limits cleared for the no-limit frames")' $db
-          Start-Sleep -Seconds 2
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::The limits could not be cleared, so the no-limit frames would show a limit that is set."; exit 1 }
+          # The card reads the limits table itself once a second, so one cycle is
+          # all it takes to stop drawing a limit - there is no dashboard in this
+          # path and nothing to wait on beyond the card's own poll.
+          Start-Sleep -Seconds 2
           foreach ($lang in @("ar","en")) {
             python -c $setLocale $db locale $lang
             python -c $setMode $db mode "1"
             $shotNone = Join-Path $PWD "rectangle-window-nolimit-$lang.bmp"
             Photograph $shotNone "mode 1 with no limit ($lang)"
+          }
+          # A cleared limit has to reach the card, or the no-limit frames are two
+          # more pictures of the limit face. Same mode, same language, one fact
+          # different: the two frames must not match.
+          foreach ($lang in @("ar","en")) {
+            $withLimit = (Get-FileHash (Join-Path $PWD "rectangle-window-mode1-$lang.bmp")).Hash
+            $without = (Get-FileHash (Join-Path $PWD "rectangle-window-nolimit-$lang.bmp")).Hash
+            if ($withLimit -eq $without) {
+              Write-Host "::error::The no-limit frame ($lang) is the same picture as the limit frame, so clearing the limits row never reached the card and the no-limit face was not photographed."
+              exit 1
+            }
           }
           # And a mode frame must not be a photograph of the banner: that is how
           # four mode frames came back identical to the two banner frames, with
