@@ -14,7 +14,13 @@ A band with no words in it is the fault. This is not an image diff and needs no
 reference: it asks whether the band carries the text colour at all.
 
 Usage: check_banner_frame.py <frame.bmp> [--rows 20]
-Exits 0 when both counts clear their floor, 1 otherwise, printing the counts.
+
+Three exits, because "I could not look" and "I looked and it is wrong" are
+different facts and a caller that reports the first as the second is reporting a
+measurement it never took:
+  0  measured, both counts clear their floor
+  1  measured, and the band or its words are missing
+  2  could not measure at all: no file, not a BMP, nothing to read
 """
 
 import struct
@@ -32,9 +38,18 @@ BANNER_FLOOR = 200  # the band is most of a row across, so this is a low bar
 TEXT_FLOOR = 25
 
 
+class CannotMeasure(Exception):
+    """The frame could not be read, so nothing was measured."""
+
+
 def read_rows(path):
     """The frame's pixels, top row first, as (r, g, b) tuples."""
-    data = open(path, "rb").read()
+    try:
+        data = open(path, "rb").read()
+    except OSError as error:
+        raise CannotMeasure("the frame could not be opened: %s" % error)
+    if len(data) < 54 or data[:2] != b"BM":
+        raise CannotMeasure("the file is not a BMP, so there are no pixels to read")
     offset = struct.unpack("<I", data[10:14])[0]
     width, height = struct.unpack("<ii", data[18:26])
     stride = ((width * 3 + 3) // 4) * 4
@@ -53,13 +68,18 @@ def near(pixel, colour):
 
 def main(argv):
     if len(argv) < 2:
-        print("usage: check_banner_frame.py <frame.bmp> [--rows N]")
+        print("::error::the banner frame check could not run: usage: "
+              "check_banner_frame.py <frame.bmp> [--rows N]")
         return 2
     path = argv[1]
     rows = 20
     if "--rows" in argv:
         rows = int(argv[argv.index("--rows") + 1])
-    frame = read_rows(path)
+    try:
+        frame = read_rows(path)
+    except CannotMeasure as error:
+        print("::error::the banner frame check could not run: %s" % error)
+        return 2
     band = frame[:rows]
     banner = sum(1 for row in band for pixel in row if near(pixel, BANNER))
     text = sum(1 for row in band for pixel in row if near(pixel, TEXT))
