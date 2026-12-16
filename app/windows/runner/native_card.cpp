@@ -142,6 +142,20 @@ struct Figures {
   std::wstring alert_text;
 };
 
+/* Whether a banner that came up is still up: thirty seconds from the first paint
+ * that showed it, per event id. A repaint does not restart the clock, and a new
+ * event starts it again. */
+bool AlertStillShowing(long long event_id) {
+  static long long shown_id = 0;
+  static long long shown_at = 0;
+  const long long now = static_cast<long long>(std::time(nullptr));
+  if (event_id != shown_id || shown_at == 0) {
+    shown_id = event_id;
+    shown_at = now;
+  }
+  return now - shown_at <= 30;
+}
+
 /* The newest limit event, if it is news.
  *
  * The store keeps every event; the card shows only one that has just happened,
@@ -355,33 +369,20 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
   auto figure = [](const std::wstring& value, bool rtl_card) {
     return gx::text::IsolateFigure(value, rtl_card);
   };
-  /* The banner, over the top of the card rather than above the figures: the
-   * reference frame has no banner, so this is a state the card enters and
-   * leaves, not a line the card always has. Thirty seconds is how long it stays
-   * once it is up, so a person looking at the card when an event fires sees it
-   * and one who looks ten seconds later still does. */
-  if (figures.alert) {
-    static long long shown_id = 0;
-    static long long shown_at = 0;
-    const long long now = static_cast<long long>(std::time(nullptr));
-    if (figures.alert_id != shown_id || shown_at == 0) {
-      shown_id = figures.alert_id;
-      shown_at = now;
-    }
-    if (now - shown_at <= 30) {
-      RECT strip = {0, 0, width, 20};
-      HBRUSH banner = ::CreateSolidBrush(kAlert);
-      ::FillRect(dc, &strip, banner);
-      ::DeleteObject(banner);
-      RECT text = {margin, 1, width - margin, 19};
-      DrawTextIn(dc, figures.alert_text, text, 10, kText, gx::text::Align::Start, rtl);
-    }
-  }
+  /* The banner takes the top of the card for thirty seconds when a limit event
+   * is news. The figures move down by exactly its height rather than being drawn
+   * over: a banner painted last covers the speeds, and one painted first is
+   * erased by them - the frame showed an amber edge and no words at all, which
+   * is what a layer order looks like in a photograph. The chart keeps its place
+   * and loses nothing, because the shift is taken out of the space above it. */
+  const bool banner_up = figures.alert && AlertStillShowing(figures.alert_id);
+  const int banner_height = banner_up ? 20 : 0;
+  const int shift = banner_height;
 
-  RECT down_rate = {down_left, 4, down_left + column, 38};
+  RECT down_rate = {down_left, 4 + shift, down_left + column, 38 + shift};
   DrawTextIn(dc, figure(gx::text::FormatRate(figures.down_bps), rtl), down_rate, 24, kDown,
              gx::text::Align::Start, rtl);
-  RECT up_rate = {up_left, 4, up_left + column, 38};
+  RECT up_rate = {up_left, 4 + shift, up_left + column, 38 + shift};
   DrawTextIn(dc, figure(gx::text::FormatRate(figures.up_bps), rtl), up_rate, 24, kUp,
              gx::text::Align::End, rtl);
 
@@ -392,9 +393,9 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
    * face itself was correct and covered Arabic. */
   const std::wstring down_label = rtl ? L"\u062A\u0646\u0632\u064A\u0644" : L"Down";
   const std::wstring up_label = rtl ? L"\u0631\u0641\u0639" : L"Up";
-  RECT down_name = {down_left, 40, down_left + column, 54};
+  RECT down_name = {down_left, 40 + shift, down_left + column, 54 + shift};
   DrawTextIn(dc, down_label, down_name, 9, kMuted, gx::text::Align::Start, rtl);
-  RECT up_name = {up_left, 40, up_left + column, 54};
+  RECT up_name = {up_left, 40 + shift, up_left + column, 54 + shift};
   DrawTextIn(dc, up_label, up_name, 9, kMuted, gx::text::Align::End, rtl);
 
   const std::wstring today = rtl ? L"\u0627\u0644\u064A\u0648\u0645" : L"Today";
@@ -405,9 +406,9 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
       gx::text::TodayLine(today, figures.today_down, rtl);
   const std::wstring up_today_text =
       gx::text::TodayLine(today, figures.today_up, rtl);
-  RECT down_today = {down_left, 55, down_left + column, 71};
+  RECT down_today = {down_left, 55 + shift, down_left + column, 71 + shift};
   DrawTextIn(dc, down_today_text, down_today, 10, kText, gx::text::Align::Start, rtl);
-  RECT up_today = {up_left, 55, up_left + column, 71};
+  RECT up_today = {up_left, 55 + shift, up_left + column, 71 + shift};
   DrawTextIn(dc, up_today_text, up_today, 10, kText, gx::text::Align::End, rtl);
 
   /* The columns. Each one is the minute's download at the bottom in the down
@@ -464,6 +465,17 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
   /* The program line sits at the far end in English and the near end in
    * Arabic, which is the same corner of the card in both. */
   DrawTextIn(dc, peak, peak_box, 10, kText, gx::text::Align::Start, rtl);
+
+  /* Last, and in the band the shift above left empty, so nothing paints over it
+   * and it paints over nothing. */
+  if (banner_up) {
+    RECT strip = {0, 0, width, banner_height};
+    HBRUSH banner = ::CreateSolidBrush(kAlert);
+    ::FillRect(dc, &strip, banner);
+    ::DeleteObject(banner);
+    RECT text = {margin, 0, width - margin, banner_height};
+    DrawTextIn(dc, figures.alert_text, text, 10, kText, gx::text::Align::Start, rtl);
+  }
 }
 
 }  // namespace
