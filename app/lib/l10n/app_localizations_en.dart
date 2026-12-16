@@ -365,16 +365,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appearanceSection => 'Appearance';
 
   @override
-  String get stripShows => 'What the strip shows';
-
-  @override
   String get stripShowsFigures => 'The figures';
-
-  @override
-  String get stripShowsFiguresProgram => 'The figures and the program';
-
-  @override
-  String get stripShowsAll => 'The figures, the program and the chart';
 
   @override
   String get stripBars => 'The bars';

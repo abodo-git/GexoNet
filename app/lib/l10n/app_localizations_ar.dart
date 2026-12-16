@@ -372,16 +372,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get appearanceSection => 'المظهر';
 
   @override
-  String get stripShows => 'ما يعرضه الشريط';
-
-  @override
   String get stripShowsFigures => 'الأرقام';
-
-  @override
-  String get stripShowsFiguresProgram => 'الأرقام والبرنامج';
-
-  @override
-  String get stripShowsAll => 'الأرقام والبرنامج والرسم';
 
   @override
   String get stripBars => 'الأعمدة';

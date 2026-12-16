@@ -33,14 +33,14 @@ double ContrastRatio(const Rgb& a, const Rgb& b);
  * in what is drawn rather than in one style's thickness. */
 enum class BarStyle : int { Columns = 0, SlimColumns = 1, Dots = 2 };
 
-/* What the strip shows. Every mode keeps the rule that the program line never
- * loses to the chart.
- *
- * This is not the person's control any more. The question «الوضع» asks is which
- * of the three questions the strip is answering, and StripView is what that
- * answer produces: two three-valued enums for one question would meet the person
- * twice with different meanings. */
-enum class StripView : int { FiguresOnly = 0, FiguresAndProgram = 1, All = 2 };
+/* There is no "what the strip shows" beside the mode. «الوضع» asks which of the
+ * three questions the strip is answering, and what it draws - the chart, the
+ * day's totals, the figure that leads - is decided by that answer at the point
+ * of drawing. A stored StripView was a second copy of the same fact, kept in
+ * step by a writer that ran on first-run completion and by a radio on the
+ * settings screen, and the two copies could disagree: a mode that wants a chart
+ * with a stored view that refuses one drew no chart and said nothing.
+ */
 
 /* The three questions the strip can answer, in the order the audiences put them:
  * why the internet is slow, how much of the package is left, and what this
@@ -51,7 +51,6 @@ enum class StripMode : int { WhySlow = 0, WhatsLeft = 1, MonthsAccount = 2 };
 
 struct Appearance {
   StripMode mode = StripMode::WhySlow;
-  StripView view = StripView::All;
   BarStyle bars = BarStyle::Columns;
   std::string background = "#1B1D21";
   std::string text = "#F2F3F5";
@@ -62,7 +61,7 @@ struct Appearance {
 /* Empty when the appearance is allowed, or a code naming what was refused and
  * the number behind it:
  *   contrast:<field>_on_background:<ratio>:<floor>   e.g. contrast:down_on_background:2.1:3.0
- *   view:range, mode:range, bars:range, colour:<field>
+ *   mode:range, bars:range, colour:<field>
  * A code rather than a sentence, because the window is Arabic half the time and
  * the core's English must never reach a screen. Nothing is clamped: a colour
  * that is quietly changed is a colour he believes he chose. */

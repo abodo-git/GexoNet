@@ -237,7 +237,6 @@ void main() {
   testWidgets('«سبب البطء» draws no chart and no day totals, whatever the appearance says',
       (WidgetTester tester) async {
     final FakeCore core = FakeCore();
-    core.settings['appearance'] = jsonEncode(<String, dynamic>{'view': 2});
     core.settings['live'] = jsonEncode(<String, dynamic>{
       'down_bps': 42500000,
       'up_bps': 3100000,
@@ -272,7 +271,6 @@ void main() {
   testWidgets('«الباقي» leads with what is left and never with the speed',
       (WidgetTester tester) async {
     final FakeCore core = FakeCore();
-    core.settings['appearance'] = jsonEncode(<String, dynamic>{'view': 2});
     core.settings['live'] = jsonEncode(<String, dynamic>{
       'down_bps': 42500000,
       'up_bps': 3100000,
@@ -331,7 +329,6 @@ void main() {
 
   testWidgets('at the smallest window «الباقي» keeps its figure', (WidgetTester tester) async {
     final FakeCore core = FakeCore();
-    core.settings['appearance'] = jsonEncode(<String, dynamic>{'view': 2});
     core.settings['live'] = jsonEncode(<String, dynamic>{
       'down_bps': 42500000,
       'up_bps': 3100000,
@@ -364,7 +361,6 @@ void main() {
   testWidgets('«حساب الشهر» draws the chart the appearance asks for',
       (WidgetTester tester) async {
     final FakeCore core = FakeCore();
-    core.settings['appearance'] = jsonEncode(<String, dynamic>{'view': 2});
     core.settings['live'] = jsonEncode(<String, dynamic>{
       'down_bps': 42500000,
       'up_bps': 3100000,
@@ -435,7 +431,6 @@ void main() {
     core.mode = 2;
     core.settings['counting_since'] =
         '${DateTime.now().millisecondsSinceEpoch ~/ 1000 - 120}';
-    core.settings['appearance'] = jsonEncode(<String, dynamic>{'view': 2});
     core.settings['live'] = jsonEncode(<String, dynamic>{
       'down_bps': 120000,
       'up_bps': 40000,
@@ -466,7 +461,6 @@ void main() {
     core.mode = 2;
     core.settings['counting_since'] =
         '${DateTime.now().millisecondsSinceEpoch ~/ 1000 - 7200}';
-    core.settings['appearance'] = jsonEncode(<String, dynamic>{'view': 2});
     core.settings['live'] = jsonEncode(<String, dynamic>{
       'down_bps': 120000,
       'up_bps': 40000,

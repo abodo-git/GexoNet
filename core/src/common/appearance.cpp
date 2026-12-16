@@ -60,8 +60,6 @@ double ContrastRatio(const Rgb& a, const Rgb& b) {
 }
 
 std::string CheckAppearance(const Appearance& appearance) {
-  const int view = static_cast<int>(appearance.view);
-  if (view < 0 || view > 2) return "view:range";
   const int bars = static_cast<int>(appearance.bars);
   if (bars < 0 || bars > 2) return "bars:range";
 

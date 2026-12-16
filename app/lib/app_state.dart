@@ -611,12 +611,6 @@ class AppState extends ChangeNotifier {
   /// until it is known.
   int countingSinceSecond = 0;
 
-  /// The mode a person picks in the first run, as the strip is drawn: «سبب
-  /// البطء» and «الباقي» are the figures and the program; «حساب الشهر» adds the
-  /// chart, which is what the month's account is for.
-  static StripView viewForMode(int mode) =>
-      mode == 2 ? StripView.all : StripView.figuresAndProgram;
-
   /// Read the two settings the first run writes.
   Future<void> _readFirstRun() async {
     final Map<String, dynamic> welcomedReply =
@@ -662,7 +656,9 @@ class AppState extends ChangeNotifier {
     await core.request('settings.update', <String, Object?>{'key': 'welcomed', 'value': '1'});
     mode = chosen;
     welcomed = true;
-    await saveAppearance(appearance.copyWith(view: viewForMode(chosen)));
+    /* Nothing is written to the appearance here any more. What the strip draws
+     * is derived from the mode where it is drawn; a stored copy of that answer
+     * was a second thing to keep in step, and it could disagree. */
     notifyListeners();
   }
 

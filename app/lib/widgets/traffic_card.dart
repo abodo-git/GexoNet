@@ -153,7 +153,10 @@ class TrafficCard extends StatelessWidget {
     final Color downColour = Color(hexToArgb(appearance.down));
     final Color upColour = Color(hexToArgb(appearance.up));
     final Color textColour = Color(hexToArgb(appearance.text));
-    final bool showChart = appearance.view == StripView.all && chartAllowed;
+    /* The mode decides, and it is the only thing that decides. A stored view
+     * used to be ANDed in here, so a card in a mode that wants a chart could
+     * draw none because a copy of the answer said otherwise. */
+    final bool showChart = chartAllowed;
     final bool hasHeadline = headlineValue.isNotEmpty;
     const bool showProgram = true;
     final Formatted down =

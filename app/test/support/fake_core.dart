@@ -46,7 +46,6 @@ class FakeCore implements NetworkCore {
   /// The strip's appearance as the core would return it, and the sentence it
   /// refuses a change with when a test wants one.
   Map<String, dynamic> appearance = <String, dynamic>{
-    'view': 2,
     'bars': 0,
     'background': '#1B1D21',
     'text': '#F2F3F5',
