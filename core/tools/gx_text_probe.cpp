@@ -254,6 +254,26 @@ int main(int argc, char** argv) {
   const bool leading_ok = leading.ok && leading.line_left + leading.line_width >= 294.0f;
   const bool trailing_ok = trailing.ok && trailing.line_left <= 2.0f;
 
+  /* What sits at the left end of each program line, asked of the line rather
+   * than of a cluster. The reference reads the figure first in Arabic and the
+   * name first in English, and a line of Latin text keeps the order it was
+   * written in, so this compares the composition and nothing else. */
+  const std::wstring program_en = gx::text::ProgramLine(L"chrome.exe", 18400000.0, false);
+  const gx::text::EndCharacter ar_left =
+      gx::text::CharacterAtLeftEnd(program, true, gx::text::Align::Start, 296, 19, 10);
+  const gx::text::EndCharacter en_left =
+      gx::text::CharacterAtLeftEnd(program_en, false, gx::text::Align::Start, 296, 19, 10);
+  auto is_digit = [](const std::wstring& text, unsigned index) {
+    return index < text.size() && text[index] >= L'0' && text[index] <= L'9';
+  };
+  const bool ar_figure_first = ar_left.ok && is_digit(program, ar_left.index);
+  const bool en_name_first = en_left.ok && en_left.index == 0;
+  std::printf("program ends: arabic left char %u '%lc', english left char %u '%lc', %s\n",
+              ar_left.index, ar_left.ok ? program[ar_left.index] : L'?', en_left.index,
+              en_left.ok ? program_en[en_left.index] : L'?',
+              ar_figure_first && en_name_first ? "figure first in arabic, name first in english"
+                                               : "NOT THE REFERENCE ORDER");
+
   std::printf("totals: digits %.1f, unit %.1f, word %.1f, %s\n", totals_figure.first_x,
               totals_figure.second_x, totals_word.second_x,
               totals_reads ? "reads digits then unit" : "WRONG ORDER");
@@ -273,6 +293,14 @@ int main(int argc, char** argv) {
     std::printf("::error::the program line does not read figure then name in the Arabic card: "
                 "the digits sit at %.1f and the unit at %.1f, the name at %.1f\n",
                 program_figure.first_x, program_figure.second_x, program_name.second_x);
+    return 1;
+  }
+  if (!ar_figure_first || !en_name_first) {
+    std::printf("::error::a program line is composed in the wrong order for its language: the "
+                "arabic line starts at the left with character %u of %zu, the english one with "
+                "character %u, and the reference reads the figure first in arabic and the name "
+                "first in english\n",
+                ar_left.index, program.size(), en_left.index);
     return 1;
   }
   if (!leading_ok || !trailing_ok) {

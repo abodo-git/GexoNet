@@ -342,5 +342,42 @@ Measurement MeasureIn(const std::wstring& text, unsigned first_index, unsigned s
   return out;
 }
 
+EndCharacter CharacterAtLeftEnd(const std::wstring& text, bool right_to_left, Align align,
+                                int width, int height, int pixels) {
+  EndCharacter out;
+  if (!Ready()) {
+    out.error = "the bundled faces are not loaded";
+    return out;
+  }
+  IDWriteTextLayout* layout =
+      BuildLayout(text, width, height, pixels, true, right_to_left, align);
+  if (layout == nullptr) {
+    out.error = "the layout could not be built";
+    return out;
+  }
+  DWRITE_TEXT_METRICS line = {};
+  if (FAILED(layout->GetMetrics(&line)) || line.width <= 0) {
+    layout->Release();
+    out.error = "the line has no width to hit test";
+    return out;
+  }
+  out.line_left = line.left;
+  out.line_width = line.width;
+  BOOL trailing = FALSE;
+  BOOL inside = FALSE;
+  DWRITE_HIT_TEST_METRICS metrics = {};
+  const float x = line.left + 1.0f;
+  const float y = static_cast<float>(height) / 2.0f;
+  if (FAILED(layout->HitTestPoint(x, y, &trailing, &inside, &metrics))) {
+    layout->Release();
+    out.error = "the line could not be hit tested";
+    return out;
+  }
+  out.index = metrics.textPosition;
+  layout->Release();
+  out.ok = true;
+  return out;
+}
+
 }  // namespace text
 }  // namespace gx

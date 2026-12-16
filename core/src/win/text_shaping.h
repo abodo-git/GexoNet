@@ -72,6 +72,25 @@ Measurement Measure(const std::wstring& text, unsigned first_index, unsigned sec
 Measurement MeasureIn(const std::wstring& text, unsigned first_index, unsigned second_index,
                       bool right_to_left, Align align, int width, int height, int pixels);
 
+/* Which character sits at the left end of the line as it is drawn.
+ *
+ * This is a hit test on the line rather than on a cluster: asking where one
+ * character is answers with the edge of its cluster, which is why comparing two
+ * of those said the day's word and its digits were at the same x. Asking which
+ * character is at a point inside the line answers the question the frame asks -
+ * what is at that end - and it can disagree with the string, which is the whole
+ * point of measuring it. */
+struct EndCharacter {
+  bool ok = false;
+  unsigned index = 0;      /* logical index of the character at that end */
+  float line_left = 0;
+  float line_width = 0;
+  std::string error;
+};
+
+EndCharacter CharacterAtLeftEnd(const std::wstring& text, bool right_to_left, Align align,
+                                int width, int height, int pixels);
+
 }  // namespace text
 }  // namespace gx
 
