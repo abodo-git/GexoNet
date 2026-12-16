@@ -388,6 +388,59 @@ void main() {
     expect(find.text('10.8 Kbps'), findsNothing);
   });
 
+  testWidgets('the mode comes from the setting, not from a dashboard that has published',
+      (WidgetTester tester) async {
+    /* The mode is a setting he wrote. The strip used to learn it only from the
+     * figures the dashboard publishes, so a strip running on its own - or
+     * photographed before the dashboard's first publish - drew mode -1, the
+     * month account, whatever mode was stored. That is how two different modes
+     * came to be photographed as four copies of one picture. */
+    final FakeCore core = FakeCore();
+    core.mode = 1;
+    // No live record at all: nothing has published yet.
+    await pumpWidgetCard(tester, core);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Left'), findsOneWidget,
+        reason: 'the stored mode is what the strip draws');
+    expect(
+        find.byWidgetPredicate((Widget w) =>
+            w is CustomPaint && w.painter is TrafficColumnPainter),
+        findsNothing,
+        reason: 'the month chart belongs to the month account');
+  });
+
+  testWidgets('the stored mode wins over a published copy of another mode',
+      (WidgetTester tester) async {
+    final FakeCore core = FakeCore();
+    core.mode = 1;
+    core.settings['live'] = jsonEncode(<String, dynamic>{
+      'down_bps': 42500000,
+      'up_bps': 3100000,
+      'top_app_bps': 18400000,
+      'events': 1200,
+      'bytes': 3000000000,
+      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      'top_name': 'chrome.exe',
+      'last_app_name': 'chrome.exe',
+      'last_app_bps': 500000,
+      // A dashboard still publishing the mode it read before the change.
+      'mode': 2,
+      'remaining_bytes': 58000000000,
+      'package_bytes': 107374182400,
+      'month_bytes': 49374182400,
+      'renew_day': 3,
+    });
+    await pumpWidgetCard(tester, core);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Left'), findsOneWidget);
+    expect(
+        find.byWidgetPredicate((Widget w) =>
+            w is CustomPaint && w.painter is TrafficColumnPainter),
+        findsNothing);
+  });
+
   testWidgets('with nothing published it draws zeroes and does not crash',
       (WidgetTester tester) async {
     await pumpWidgetCard(tester, FakeCore());

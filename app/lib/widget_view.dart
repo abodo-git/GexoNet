@@ -133,6 +133,21 @@ class _WidgetCardState extends State<WidgetCard> {
         <String, Object?>{'key': 'locale'},
       );
       final Map<String, dynamic> appearance = await widget.core.query('appearance.get');
+      /* The mode is a setting he wrote, so the strip reads it from the settings
+       * table itself. It used to arrive only inside the figures the dashboard
+       * publishes, which made the strip's mode depend on another process
+       * running and having published: a strip started on its own, or
+       * photographed before the dashboard's first publish, drew mode -1 - the
+       * month account - whatever mode was stored. That is why four photographs
+       * of two different modes came out as four copies of one picture. */
+      final Map<String, dynamic> storedModeReply = await widget.core.query(
+        'settings.get',
+        <String, Object?>{'key': 'mode'},
+      );
+      final int? storedMode =
+          int.tryParse((storedModeReply['value'] as String?) ?? '');
+      final int modeSetting =
+          (storedMode != null && storedMode >= 0 && storedMode <= 2) ? storedMode : -1;
       final List<TrafficBucket> buckets = await _readBuckets();
       final Map<String, dynamic> events = await widget.core.query(
         'limits.events',
@@ -166,6 +181,10 @@ class _WidgetCardState extends State<WidgetCard> {
         _buckets = buckets;
         _locale = locale['value'] == 'ar' ? 'ar' : 'en';
         _appearance = Appearance.fromJson(appearance);
+        /* Before the figures, because the figures block only runs when the
+         * dashboard has published: with no dashboard at all the strip still
+         * knows which mode it is in. */
+        if (modeSetting >= 0) _mode = modeSetting;
         if (raw is String && raw.isNotEmpty) {
           final Map<String, dynamic> values =
               jsonDecode(raw) as Map<String, dynamic>;
@@ -202,7 +221,11 @@ class _WidgetCardState extends State<WidgetCard> {
           _meterStopped = (values['etw_ended'] as num?)?.toInt() == 1;
           _recordBehind = ((values['unsaved_bytes'] as num?)?.toInt() ?? 0) > 0 ||
               ((values['lost_events'] as num?)?.toInt() ?? 0) > 0;
-          _mode = (values['mode'] as num?)?.toInt() ?? -1;
+          /* The stored setting wins over the published copy: it is what he
+           * chose, and the copy only exists to save the strip a read. */
+          _mode = modeSetting >= 0
+              ? modeSetting
+              : ((values['mode'] as num?)?.toInt() ?? -1);
           _remainingBytes = (values['remaining_bytes'] as num?)?.toInt() ?? -1;
           _packageBytes = (values['package_bytes'] as num?)?.toInt() ?? -1;
           _monthBytes = (values['month_bytes'] as num?)?.toInt() ?? 0;
