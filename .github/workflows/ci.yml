@@ -812,6 +812,19 @@ jobs:
               }
             }
           }
+          # Two modes cannot draw the same picture. Comparing the frames catches
+          # the whole class of "the mode never arrived", including causes not
+          # thought of yet - a write that silently failed, an app that ignores
+          # the setting, a card that reads the wrong field.
+          python tools/check_mode_frames.py `
+            (Join-Path $PWD "rectangle-window-mode1-en.bmp") `
+            (Join-Path $PWD "rectangle-window-mode2-en.bmp") `
+            (Join-Path $PWD "rectangle-window-mode1-ar.bmp") `
+            (Join-Path $PWD "rectangle-window-mode2-ar.bmp")
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::The mode frames did not differ (exit $LASTEXITCODE). The line above says which pair matched, or that the check could not run."
+            exit 1
+          }
           python -c $setMode $db mode "0"
           python -c $setLocale $db locale "en"
       - name: Keep the photograph
