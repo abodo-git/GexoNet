@@ -243,32 +243,33 @@ int main(int argc, char** argv) {
                             totals_figure.first_x < totals_figure.second_x;
   const bool program_reads = program_figure.ok &&
                              program_figure.first_x < program_figure.second_x;
-  /* The word leads its line: in a right-to-left paragraph the first thing read
-   * is the one furthest right, so the day's word and the program's name both sit
-   * to the right of the figure. */
-  const bool totals_leads = totals_word.ok && totals_word.first_x > totals_word.second_x;
-  const bool program_leads = program_name.ok && program_name.first_x > program_name.second_x;
-  /* And the edge: Align::Start in a right-to-left line is the right edge of the
-   * box, Align::End the left one. The card asks for Start on the program line. */
+  /* Which of the two runs - the day's word and the figure - comes first is the
+   * paragraph direction's business, and the direction is already asserted above
+   * on "abc العربية": a caret placed in the middle of a cluster reports the edge
+   * of the cluster, not the run, so a comparison of those two x values measures
+   * the hit test rather than the line. What this measures instead is the part
+   * that was actually broken: the order inside the figure, and the edge the line
+   * sits on: Align::Start in a right-to-left line is the right edge of the box,
+   * Align::End the left one, and the card asks for Start on the program line. */
   const bool leading_ok = leading.ok && leading.line_left + leading.line_width >= 294.0f;
   const bool trailing_ok = trailing.ok && trailing.line_left <= 2.0f;
 
   std::printf("totals: digits %.1f, unit %.1f, word %.1f, %s\n", totals_figure.first_x,
               totals_figure.second_x, totals_word.second_x,
-              totals_reads && totals_leads ? "reads figure then word" : "WRONG ORDER");
+              totals_reads ? "reads digits then unit" : "WRONG ORDER");
   std::printf("program: digits %.1f, unit %.1f, name %.1f, %s\n", program_figure.first_x,
               program_figure.second_x, program_name.second_x,
-              program_reads && program_leads ? "reads figure then name" : "WRONG ORDER");
+              program_reads ? "reads digits then unit" : "WRONG ORDER");
   std::printf("edges: start line left %.1f width %.1f, end line left %.1f width %.1f, %s\n",
               leading.line_left, leading.line_width, trailing.line_left, trailing.line_width,
               leading_ok && trailing_ok ? "both edges as asked" : "EDGE NOT AS ASKED");
-  if (!totals_reads || !totals_leads) {
+  if (!totals_reads) {
     std::printf("::error::the day's total does not read figure then word in the Arabic card: "
                 "the digits sit at %.1f and the unit at %.1f, the word at %.1f\n",
                 totals_figure.first_x, totals_figure.second_x, totals_word.second_x);
     return 1;
   }
-  if (!program_reads || !program_leads) {
+  if (!program_reads) {
     std::printf("::error::the program line does not read figure then name in the Arabic card: "
                 "the digits sit at %.1f and the unit at %.1f, the name at %.1f\n",
                 program_figure.first_x, program_figure.second_x, program_name.second_x);

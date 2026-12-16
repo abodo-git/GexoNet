@@ -172,10 +172,12 @@ IDWriteTextLayout* BuildLayout(const std::wstring& text, int width, int height, 
   }
   format->SetReadingDirection(right_to_left ? DWRITE_READING_DIRECTION_RIGHT_TO_LEFT
                                             : DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
-  const bool start = align == Align::Start;
-  const bool at_right = right_to_left ? start : !start;
-  format->SetTextAlignment(at_right ? DWRITE_TEXT_ALIGNMENT_TRAILING
-                                    : DWRITE_TEXT_ALIGNMENT_LEADING);
+  /* Leading and trailing follow the reading direction on their own: in a
+   * right-to-left paragraph the leading edge is the right one. Flipping them
+   * here as well flipped them twice, which is why the Arabic card's program line
+   * sat at the left where the reference has it at the right. */
+  format->SetTextAlignment(align == Align::Start ? DWRITE_TEXT_ALIGNMENT_LEADING
+                                                 : DWRITE_TEXT_ALIGNMENT_TRAILING);
   format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
   format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
 

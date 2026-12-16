@@ -57,7 +57,11 @@ std::wstring FormatBytes(long long bytes) {
 }
 
 std::wstring TodayLine(const std::wstring& today, long long bytes, bool right_to_left) {
-  const std::wstring figure = FormatBytes(bytes);
+  /* The figure is isolated here, in the one place both lines are built, because
+   * the fault this replaces was a fix applied to two call sites out of four:
+   * the headline rates were made one run and the totals and program line were
+   * left as two, which read "KB 781" on the Arabic card. */
+  const std::wstring figure = IsolateFigure(FormatBytes(bytes), right_to_left);
   return right_to_left ? today + L" " + figure : figure + L" " + today;
 }
 
@@ -65,10 +69,7 @@ std::wstring ProgramLine(const std::wstring& name, double bits_per_second,
                          bool right_to_left) {
   std::wstring line = name;
   if (!line.empty()) line += L"  ";
-  line += FormatRate(bits_per_second);
-  /* The figure is not isolated yet: the check this commit adds measures exactly
-   * that, and it fails until the next commit makes the line one run. */
-  (void)right_to_left;
+  line += IsolateFigure(FormatRate(bits_per_second), right_to_left);
   return line;
 }
 
