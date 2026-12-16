@@ -445,10 +445,10 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
   std::wstring peak = figures.peak_name;
   if (!peak.empty()) peak += L"  ";
   peak += FormatRate(figures.peak_bps);
-  RECT peak_box = {margin, height - 24, width - margin, height - 4};
+  RECT peak_box = {margin, height - 22, width - margin, height - 3};
   /* The program line sits at the far end in English and the near end in
    * Arabic, which is the same corner of the card in both. */
-  DrawTextIn(dc, peak, peak_box, 12, kText, rtl ? near_edge : far_edge, rtl);
+  DrawTextIn(dc, peak, peak_box, 10, kText, near_edge, rtl);
 }
 
 }  // namespace
