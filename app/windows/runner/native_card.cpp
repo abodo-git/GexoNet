@@ -542,117 +542,118 @@ void PaintWhatsLeft(HDC dc, const Figures& figures, bool rtl, int width, int hei
   const std::wstring renew_word = rtl ? L"\u064A\u062A\u062C\u062F\u062F \u0641\u064A" : L"Renews on";
   const std::wstring today = rtl ? L"\u0627\u0644\u064A\u0648\u0645" : L"Today";
   const std::wstring dash = L"\u2014";
-  const std::wstring remaining =
-      figures.remaining_bytes >= 0
-          ? gx::text::IsolateFigure(gx::text::FormatBytes(figures.remaining_bytes), rtl)
-          : dash;
-  /* The figure is the reason this mode exists, so it takes the room: 26 pixels
-   * in the small window, 34 once the card is tall enough to hold the block. The
-   * first attempt at filling this card spread the three facts to the top and the
-   * bottom and left the figure at 26, and the frame read as four unrelated lines
-   * scattered down a dark card - the empty space was gone and the shape was
-   * worse. The block stays a block; it is the figure that grows. */
-  const bool tall = height >= 150;
-  int figure_pixels = tall ? 34 : 26;
-  int figure_box = figure_pixels + 14;
-  const int line_height = 14;
-  /* Loose where there is room, tight where there is not: at the smallest window
-   * the four lines and the figure do not fit at all with the roomy spacing, and
-   * the old fixed offsets ran past the bottom edge there. The figure gives way
-   * last, and only down to where it is still a figure. */
-  int gap_between_facts = tall ? 22 : 4;
-  const int fixed = 4 * line_height + 3 * gap_between_facts;
-  if (figure_box + fixed > height - 12) {
-    gap_between_facts = 2;
-    const int room = height - 12 - (4 * line_height + 3 * gap_between_facts);
-    /* Never larger than the roomy size: a tighter gap must not turn into a
-     * bigger figure, which is what the first version of this did at 150 px. */
-    figure_box = std::max(24, std::min(figure_box, room));
-    figure_pixels = std::max(14, figure_box - 14);
-  }
-  /* Figure, its label, then three facts with a gap between each: the block ends
-   * where the last fact ends, so the centring below is on the real height. */
-  const int block_height =
-      figure_box + 4 * line_height + 3 * gap_between_facts;
-  const int block_top =
-      (height - block_height > 12 + shift) ? (height - block_height) / 2 : 6 + shift;
+
   /* Three states, and the card says which one it is in rather than showing a dash
    * for all of them:
    *   a figure, when there is a limit to subtract from - dimmed with its age
    *     beside it when the record is older than five seconds, because a figure
    *     that is merely old is still the last thing known and a dash for a record
    *     thirty seconds old reads as a failure when the truth is a pause;
-   *   "No monthly limit yet" when there is a record and no limit - the two lines
-   *     it replaces were both dashes, and a dash standing alone says nothing;
-   *   "No data yet" when the card has never had a record at all.
-   * Measured at the smallest window: the figure box is 156 px wide, "120 GB" at
-   * 34 px is about 90 and the age "30 s" at 10 px about 30, so the two fit side by
-   * side; the sentences measure about 100 px at 14 px type. */
+   *   "No monthly limit yet" when there is a record and no limit;
+   *   "No data yet" when the card has never had a record at all. */
   const bool has_limit = figures.remaining_bytes >= 0;
   const bool has_record = figures.published_at > 0;
   const std::wstring stale = StaleMark(figures, rtl);
+  const std::wstring remaining =
+      has_limit ? gx::text::IsolateFigure(gx::text::FormatBytes(figures.remaining_bytes), rtl)
+                : dash;
   const std::wstring no_limit_sentence =
       rtl ? L"\u0644\u0627 \u062D\u062F\u0651 \u0634\u0647\u0631\u064A \u0628\u0639\u062F"
           : L"No monthly limit yet";
   const std::wstring no_data_sentence =
       rtl ? L"\u0644\u0627 \u0628\u064A\u0627\u0646\u0627\u062A \u0628\u0639\u062F"
           : L"No data yet";
-  RECT big = {margin, block_top, width - margin, block_top + figure_box};
-  if (has_limit) {
-    DrawTextIn(dc, remaining, big, figure_pixels,
-               stale.empty() ? kText : kMuted, gx::text::Align::Start, rtl);
-    if (!stale.empty()) {
-      RECT age_box = {margin, block_top + figure_box, width - margin,
-                      block_top + figure_box + line_height};
-      DrawTextIn(dc, stale, age_box, 10, kMuted, gx::text::Align::End, rtl);
-    }
-  } else {
-    RECT sentence = {margin, block_top + figure_box / 2 - line_height,
-                     width - margin, block_top + figure_box / 2 + line_height};
-    DrawTextIn(dc, has_record ? no_limit_sentence : no_data_sentence, sentence, 14,
-               has_record ? kText : kMuted, gx::text::Align::Start, rtl);
-    if (!stale.empty()) {
-      RECT age_box = {margin, block_top + figure_box, width - margin,
-                      block_top + figure_box + line_height};
-      DrawTextIn(dc, stale, age_box, 10, kMuted, gx::text::Align::End, rtl);
-    }
-  }
-  RECT label_box = {margin, block_top + figure_box, width - margin,
-                    block_top + figure_box + line_height};
-  DrawTextIn(dc, label, label_box, 10, kMuted, gx::text::Align::Start, rtl);
 
-  const std::wstring package_line =
-      figures.package_bytes > 0
-          ? package_word + L"  " + gx::text::IsolateFigure(gx::text::FormatBytes(figures.package_bytes), rtl)
-          : package_word + L"  " + dash;
-  const std::wstring today_line = gx::text::TodayLine(
-      today, figures.today_down + figures.today_up, rtl);
-  const std::wstring renew_line =
-      figures.renew_day > 0
-          ? renew_word + L"  " + gx::text::IsolateFigure(std::to_wstring(figures.renew_day), rtl)
-          : renew_word + L"  " + dash;
-  /* The three facts under the figure, spaced evenly within the block.
-   *
-   * Measured on the frame that came before any of this, at the size the card
-   * opens at, 320 by 190: mode 1's content ended at row 108 of 190, so 43 percent
-   * of the card was empty below it and the face read as something that had failed
-   * to load. The card does not shrink to its content - the window is his to
-   * resize and the mode is a choice inside it, so it would change size every time
-   * he switched modes - so the block takes the height: a larger figure, the facts
-   * spaced within it, and the block centred where the height allows. */
-  const int first_top = block_top + figure_box + line_height + gap_between_facts;
-  const int step = line_height + gap_between_facts;
-  int tops[3] = {first_top, first_top + step, first_top + 2 * step};
+  /* The figure is the reason this mode exists, so it takes the room: 26 pixels in
+   * the small window, 34 once the card is tall enough to hold the block. The first
+   * attempt at filling this card spread the three facts to the top and the bottom
+   * and left the figure at 26, and the frame read as four unrelated lines
+   * scattered down a dark card - the empty space was gone and the shape was worse.
+   * The block stays a block; it is the figure that grows. */
+  const bool tall = height >= 150;
+  int figure_pixels = tall ? 34 : 26;
+  int figure_box = figure_pixels + 14;
+  const int line_height = 14;
+  int gap_between_facts = tall ? 22 : 4;
+
+  /* The block's own height, and therefore where it sits. The two states have
+   * different heights - a figure and three facts against a sentence and one fact -
+   * so each is centred on its own height. Measured before this: the no-limit face
+   * put everything in the top half, rows 27 to 106 of 190, 42 percent, with the
+   * rest empty below; the same fraction now sits with the space split above and
+   * below, which is the difference between a block that sits in the card and
+   * content that stopped early. */
+  int block_height = 0;
   if (has_limit) {
-    RECT package_box = {margin, tops[0], width - margin, tops[0] + line_height};
-    DrawTextIn(dc, package_line, package_box, 10, kText, gx::text::Align::Start, rtl);
-    RECT today_box = {margin, tops[1], width - margin, tops[1] + line_height};
-    DrawTextIn(dc, today_line, today_box, 10, kText, gx::text::Align::Start, rtl);
-    RECT renew_box = {margin, tops[2], width - margin, tops[2] + line_height};
-    DrawTextIn(dc, renew_line, renew_box, 10, kText, gx::text::Align::Start, rtl);
+    const int fixed = 4 * line_height + 3 * gap_between_facts;
+    if (figure_box + fixed > height - 12) {
+      gap_between_facts = 2;
+      const int room = height - 12 - (4 * line_height + 3 * gap_between_facts);
+      /* Never larger than the roomy size: a tighter gap must not turn into a
+       * bigger figure, which is what the first version of this did at 150 px. */
+      figure_box = std::max(24, std::min(figure_box, room));
+      figure_pixels = std::max(14, figure_box - 14);
+    }
+    block_height = figure_box + 4 * line_height + 3 * gap_between_facts;
   } else {
-    RECT today_box = {margin, tops[0], width - margin, tops[0] + line_height};
-    DrawTextIn(dc, today_line, today_box, 10, kText, gx::text::Align::Start, rtl);
+    /* The label answers the sentence, so it goes above it: «الباقي» on its own
+     * over «لا حدّ شهري بعد» reads as a question and its answer, where the
+     * sentence under the label's old place argued with it. */
+    block_height = line_height + 6 + figure_box + gap_between_facts + line_height;
+  }
+  const int block_top =
+      (height - block_height > 12 + shift) ? (height - block_height) / 2 : 6 + shift;
+
+  if (has_limit) {
+    RECT big = {margin, block_top, width - margin, block_top + figure_box};
+    DrawTextIn(dc, remaining, big, figure_pixels, stale.empty() ? kText : kMuted,
+               gx::text::Align::Start, rtl);
+    if (!stale.empty()) {
+      RECT age_box = {margin, block_top + figure_box, width - margin,
+                      block_top + figure_box + line_height};
+      DrawTextIn(dc, stale, age_box, 10, kMuted, gx::text::Align::End, rtl);
+    }
+    RECT label_box = {margin, block_top + figure_box, width - margin,
+                      block_top + figure_box + line_height};
+    DrawTextIn(dc, label, label_box, 10, kMuted, gx::text::Align::Start, rtl);
+    const std::wstring package_line =
+        figures.package_bytes > 0
+            ? package_word + L"  " +
+                  gx::text::IsolateFigure(gx::text::FormatBytes(figures.package_bytes), rtl)
+            : package_word + L"  " + dash;
+    const std::wstring today_line = gx::text::TodayLine(
+        today, figures.today_down + figures.today_up, rtl);
+    const std::wstring renew_line =
+        figures.renew_day > 0
+            ? renew_word + L"  " +
+                  gx::text::IsolateFigure(std::to_wstring(figures.renew_day), rtl)
+            : renew_word + L"  " + dash;
+    const int first_top = block_top + figure_box + line_height + gap_between_facts;
+    const int step = line_height + gap_between_facts;
+    const int tops[3] = {first_top, first_top + step, first_top + 2 * step};
+    const std::wstring lines[3] = {package_line, today_line, renew_line};
+    for (int i = 0; i < 3; ++i) {
+      RECT box = {margin, tops[i], width - margin, tops[i] + line_height};
+      DrawTextIn(dc, lines[i], box, 10, kText, gx::text::Align::Start, rtl);
+    }
+    return;
+  }
+
+  /* No limit, or no record: the label first, then the sentence in the figure's
+   * own box, then today's use. */
+  RECT label_box = {margin, block_top, width - margin, block_top + line_height};
+  DrawTextIn(dc, label, label_box, 10, kMuted, gx::text::Align::Start, rtl);
+  RECT sentence = {margin, block_top + line_height + 6, width - margin,
+                   block_top + line_height + 6 + figure_box};
+  DrawTextIn(dc, has_record ? no_limit_sentence : no_data_sentence, sentence, 14,
+             has_record ? kText : kMuted, gx::text::Align::Start, rtl);
+  const int facts_top = block_top + line_height + 6 + figure_box + gap_between_facts;
+  RECT today_box = {margin, facts_top, width - margin, facts_top + line_height};
+  DrawTextIn(dc, gx::text::TodayLine(today, figures.today_down + figures.today_up, rtl),
+             today_box, 10, kText, gx::text::Align::Start, rtl);
+  if (!stale.empty()) {
+    RECT age_box = {margin, facts_top, width - margin, facts_top + line_height};
+    DrawTextIn(dc, stale, age_box, 10, kMuted, gx::text::Align::End, rtl);
   }
 }
 
