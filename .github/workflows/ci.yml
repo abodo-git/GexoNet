@@ -816,6 +816,7 @@ jobs:
           # banner frames: the mode was never the thing in the picture. The
           # events are cleared first so a mode frame is a picture of the card.
           Remove-Item (Join-Path $env:TEMP 'gexonet-widget.log') -ErrorAction SilentlyContinue
+          Remove-Item (Join-Path $env:TEMP 'gexonet-runner.log') -ErrorAction SilentlyContinue
           $clearAlerts = 'import sqlite3,sys;db=sys.argv[1];c=sqlite3.connect(db,timeout=30);n=c.execute("DELETE FROM limit_events").rowcount;c.commit();print("limit events cleared:",n)'
           python -c $clearAlerts $db
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::The limit events could not be cleared, so a mode frame would photograph the banner instead of the card."; exit 1 }
@@ -835,15 +836,23 @@ jobs:
               python -c $readSetting $db locale
               $shotMode = Join-Path $PWD "rectangle-window-mode$mode-$lang.bmp"
               Photograph $shotMode "mode $mode ($lang)"
-              # What the strip says it decided, beside the picture of what it
+              # What the card says it decided, beside the picture of what it
               # drew. A frame can only show the face; it cannot say whether the
               # card was handed the wrong mode or drew the right one wrongly.
-              $stripLog = Join-Path $env:TEMP 'gexonet-widget.log'
-              if (Test-Path $stripLog) {
-                Write-Host "strip log after mode $mode ($lang):"
-                Get-Content $stripLog | Select-Object -Last 4 | ForEach-Object { Write-Host "  $_" }
+              # The card is native (native_card.cpp), so the line is in the
+              # runner's own log, not in the Dart strip's - and a missing line is
+              # a failure, because a picture with no line behind it is how four
+              # commits came to describe a card nobody sees.
+              $cardLog = Join-Path $env:TEMP 'gexonet-runner.log'
+              $cardLines = @()
+              if (Test-Path $cardLog) {
+                $cardLines = @(Get-Content $cardLog | Where-Object { $_ -match 'card mode ' })
+              }
+              if ($cardLines.Count -gt 0) {
+                Write-Host "card trace after mode $mode ($lang):"
+                $cardLines | Select-Object -Last 4 | ForEach-Object { Write-Host "  $_" }
               } else {
-                Write-Host "::error::The strip wrote no mode trace for mode $mode ($lang), so the frame cannot be tied to what the card was told."
+                Write-Host "::error::The card wrote no mode trace for mode $mode ($lang), so the frame cannot be tied to what the card was told. The card is drawn by app/windows/runner/native_card.cpp; its Trace writes to %TEMP%\gexonet-runner.log."
                 exit 1
               }
             }

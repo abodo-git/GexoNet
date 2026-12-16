@@ -220,6 +220,25 @@ void ReadFigures(Core* core, Figures* figures) {
   figures->mode = (stored_mode >= 0 && stored_mode <= 2)
                       ? static_cast<int>(stored_mode)
                       : static_cast<int>(gx::NumberAfterKey(live, "mode"));
+  /* One line when the answer changes, so a photograph can be tied to what the
+   * card was told: the setting it read and the mode it drew. A picture says
+   * what was drawn and never by which code, and that gap is what let four
+   * commits land on a card nobody sees. */
+  {
+    static int traced_setting = -99;
+    static int traced_drawn = -99;
+    if (static_cast<int>(stored_mode) != traced_setting ||
+        figures->mode != traced_drawn) {
+      traced_setting = static_cast<int>(stored_mode);
+      traced_drawn = figures->mode;
+      char line[160];
+      std::snprintf(line, sizeof(line),
+                    "card mode setting=%d drawn=%d live=%lld",
+                    static_cast<int>(stored_mode), figures->mode,
+                    gx::NumberAfterKey(live, "mode"));
+      Trace(line);
+    }
+  }
   figures->package_bytes = gx::NumberAfterKey(live, "package_bytes");
   figures->remaining_bytes = gx::NumberAfterKey(live, "remaining_bytes");
   figures->published_at = gx::NumberAfterKey(live, "ts");
