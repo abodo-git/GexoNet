@@ -115,3 +115,18 @@ a build whose second read was perfectly healthy. The probe now waits for the rec
 appear and prints how long it waited, and the app publishes once before its timer starts so
 the rectangle has figures from the first frame. A check whose result depends on how quickly
 the runner got there is measuring the runner.
+**A frame check names the process and the source file that draws what it captures.**
+`rectangle-window.bmp` was described for weeks as "the card", and four commits were
+made against `app/lib/widget_view.dart` on the strength of it. The window in that frame
+is drawn by `app/windows/runner/native_card.cpp`, a native window in the dashboard's
+process; `widget_view.dart` is a `--widget` path nothing launches. The frames were
+therefore pictures of a surface none of those commits touched, and they could not have
+shown otherwise - a picture says what was drawn and never by which code.
+
+So a check that photographs a window states in its output which process and which
+source file draw it, and the window itself carries a trace the step reads back: the
+strip writes what it read and what it drew to `%TEMP%\gexonet-widget.log`, the step
+prints those lines beside each photograph, and the step FAILS when the file is missing.
+A missing trace is the strongest signal in the set - it is what said the Dart card was
+not running at all - so it is a failure, never a warning. A picture with no line behind
+it is how a set of goldens came to describe a card nobody sees.
