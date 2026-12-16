@@ -521,9 +521,40 @@ void PaintWhatsLeft(HDC dc, const Figures& figures, bool rtl, int width, int hei
       current && figures.remaining_bytes >= 0
           ? gx::text::IsolateFigure(gx::text::FormatBytes(figures.remaining_bytes), rtl)
           : dash;
-  RECT big = {margin, 6 + shift, width - margin, 46 + shift};
-  DrawTextIn(dc, remaining, big, 26, kText, gx::text::Align::Start, rtl);
-  RECT label_box = {margin, 46 + shift, width - margin, 60 + shift};
+  /* The figure is the reason this mode exists, so it takes the room: 26 pixels
+   * in the small window, 34 once the card is tall enough to hold the block. The
+   * first attempt at filling this card spread the three facts to the top and the
+   * bottom and left the figure at 26, and the frame read as four unrelated lines
+   * scattered down a dark card - the empty space was gone and the shape was
+   * worse. The block stays a block; it is the figure that grows. */
+  const bool tall = height >= 150;
+  int figure_pixels = tall ? 34 : 26;
+  int figure_box = figure_pixels + 14;
+  const int line_height = 14;
+  /* Loose where there is room, tight where there is not: at the smallest window
+   * the four lines and the figure do not fit at all with the roomy spacing, and
+   * the old fixed offsets ran past the bottom edge there. The figure gives way
+   * last, and only down to where it is still a figure. */
+  int gap_between_facts = tall ? 22 : 4;
+  const int fixed = 4 * line_height + 3 * gap_between_facts;
+  if (figure_box + fixed > height - 12) {
+    gap_between_facts = 2;
+    const int room = height - 12 - (4 * line_height + 3 * gap_between_facts);
+    /* Never larger than the roomy size: a tighter gap must not turn into a
+     * bigger figure, which is what the first version of this did at 150 px. */
+    figure_box = std::max(24, std::min(figure_box, room));
+    figure_pixels = std::max(14, figure_box - 14);
+  }
+  /* Figure, its label, then three facts with a gap between each: the block ends
+   * where the last fact ends, so the centring below is on the real height. */
+  const int block_height =
+      figure_box + 4 * line_height + 3 * gap_between_facts;
+  const int block_top =
+      (height - block_height > 12 + shift) ? (height - block_height) / 2 : 6 + shift;
+  RECT big = {margin, block_top, width - margin, block_top + figure_box};
+  DrawTextIn(dc, remaining, big, figure_pixels, kText, gx::text::Align::Start, rtl);
+  RECT label_box = {margin, block_top + figure_box, width - margin,
+                    block_top + figure_box + line_height};
   DrawTextIn(dc, label, label_box, 10, kMuted, gx::text::Align::Start, rtl);
 
   const std::wstring package_line =
@@ -536,25 +567,18 @@ void PaintWhatsLeft(HDC dc, const Figures& figures, bool rtl, int width, int hei
       current && figures.renew_day > 0
           ? renew_word + L"  " + gx::text::IsolateFigure(std::to_wstring(figures.renew_day), rtl)
           : renew_word + L"  " + dash;
-  /* The three facts spread down the card instead of stacking under the figure.
+  /* The three facts under the figure, spaced evenly within the block.
    *
-   * Measured at the size the card opens at, 320 by 190: mode 1's content ended at
-   * row 108 of 190, so 43 percent of the card was empty below it and the face
-   * read as something that had failed to load. The window is his to resize and
-   * the mode is a choice inside it, so the card does not shrink to its content -
-   * it would change size every time he switched modes - and the content takes the
-   * height it is given instead. Where the height cannot separate three lines, they
-   * stack as they did before. */
-  const int line_height = 14;
-  const int first_top = 66 + shift;
-  const int last_top = height - 12 - line_height;
-  int tops[3] = {first_top, first_top + 16, first_top + 32};
-  if (last_top - first_top >= 2 * line_height) {
-    const int gap = (last_top - first_top) / 2;
-    tops[0] = first_top;
-    tops[1] = first_top + gap;
-    tops[2] = last_top;
-  }
+   * Measured on the frame that came before any of this, at the size the card
+   * opens at, 320 by 190: mode 1's content ended at row 108 of 190, so 43 percent
+   * of the card was empty below it and the face read as something that had failed
+   * to load. The card does not shrink to its content - the window is his to
+   * resize and the mode is a choice inside it, so it would change size every time
+   * he switched modes - so the block takes the height: a larger figure, the facts
+   * spaced within it, and the block centred where the height allows. */
+  const int first_top = block_top + figure_box + line_height + gap_between_facts;
+  const int step = line_height + gap_between_facts;
+  int tops[3] = {first_top, first_top + step, first_top + 2 * step};
   RECT package_box = {margin, tops[0], width - margin, tops[0] + line_height};
   DrawTextIn(dc, package_line, package_box, 10, kText, gx::text::Align::Start, rtl);
   RECT today_box = {margin, tops[1], width - margin, tops[1] + line_height};
