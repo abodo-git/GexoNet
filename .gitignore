@@ -7,3 +7,5 @@ out/
 .vscode/
 CMakeCache.txt
 CMakeFiles/
+__pycache__/
+*.pyc
