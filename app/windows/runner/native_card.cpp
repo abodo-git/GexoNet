@@ -509,6 +509,25 @@ void DrawBanner(HDC dc, const Figures& figures, bool rtl, int width, int margin,
   DrawTextOn(dc, figures.alert_text, text, 10, kText, kAlert, gx::text::Align::Start, rtl);
 }
 
+/* How old the published record is, as the card says it, or empty when it is
+ * current or when there is no record at all. The words are the same shape in both
+ * languages: a number and a unit, small, beside the figure it qualifies. */
+std::wstring StaleMark(const Figures& figures, bool rtl) {
+  const long long now = static_cast<long long>(std::time(nullptr));
+  if (figures.published_at <= 0) return std::wstring();
+  const long long age = now - figures.published_at;
+  if (age <= 5 || age < 0) return std::wstring();
+  if (age < 60) {
+    return rtl ? std::to_wstring(age) + L"\u062B" : std::to_wstring(age) + L" s";
+  }
+  if (age < 3600) {
+    const long long minutes = age / 60;
+    return rtl ? std::to_wstring(minutes) + L"\u062F" : std::to_wstring(minutes) + L" min";
+  }
+  const long long hours = age / 3600;
+  return rtl ? std::to_wstring(hours) + L"\u0633" : std::to_wstring(hours) + L" h";
+}
+
 /* «الباقي»: the one number this mode exists for, large, and it never gives way.
  * Under it the three facts that make it mean something - the package, what today
  * has used, and when it renews - and no speed anywhere, because a person reading
@@ -520,10 +539,8 @@ void PaintWhatsLeft(HDC dc, const Figures& figures, bool rtl, int width, int hei
   const std::wstring renew_word = rtl ? L"\u064A\u062A\u062C\u062F\u062F \u0641\u064A" : L"Renews on";
   const std::wstring today = rtl ? L"\u0627\u0644\u064A\u0648\u0645" : L"Today";
   const std::wstring dash = L"\u2014";
-  const bool current = gx::text::FigureIsCurrent(
-      figures.published_at, static_cast<long long>(std::time(nullptr)));
   const std::wstring remaining =
-      current && figures.remaining_bytes >= 0
+      figures.remaining_bytes >= 0
           ? gx::text::IsolateFigure(gx::text::FormatBytes(figures.remaining_bytes), rtl)
           : dash;
   /* The figure is the reason this mode exists, so it takes the room: 26 pixels
@@ -556,36 +573,59 @@ void PaintWhatsLeft(HDC dc, const Figures& figures, bool rtl, int width, int hei
       figure_box + 4 * line_height + 3 * gap_between_facts;
   const int block_top =
       (height - block_height > 12 + shift) ? (height - block_height) / 2 : 6 + shift;
-  /* With no limit there is nothing to subtract from, so the big figure would be a
-   * dash standing alone - the widest, darkest thing on the card saying "no
-   * number" without saying why. The card says why instead, in the same box and at
-   * a size the width holds: "No monthly limit yet" / «لا حد شهري بعد» measures
-   * about 100 px at 14 px type against the 156 px the smallest window gives, and
-   * the two lines it replaces were both dashes. */
-  const bool has_limit = current && figures.remaining_bytes >= 0;
+  /* Three states, and the card says which one it is in rather than showing a dash
+   * for all of them:
+   *   a figure, when there is a limit to subtract from - dimmed with its age
+   *     beside it when the record is older than five seconds, because a figure
+   *     that is merely old is still the last thing known and a dash for a record
+   *     thirty seconds old reads as a failure when the truth is a pause;
+   *   "No monthly limit yet" when there is a record and no limit - the two lines
+   *     it replaces were both dashes, and a dash standing alone says nothing;
+   *   "No data yet" when the card has never had a record at all.
+   * Measured at the smallest window: the figure box is 156 px wide, "120 GB" at
+   * 34 px is about 90 and the age "30 s" at 10 px about 30, so the two fit side by
+   * side; the sentences measure about 100 px at 14 px type. */
+  const bool has_limit = figures.remaining_bytes >= 0;
+  const bool has_record = figures.published_at > 0;
+  const std::wstring stale = StaleMark(figures, rtl);
   const std::wstring no_limit_sentence =
       rtl ? L"\u0644\u0627 \u062D\u062F\u0651 \u0634\u0647\u0631\u064A \u0628\u0639\u062F"
           : L"No monthly limit yet";
+  const std::wstring no_data_sentence =
+      rtl ? L"\u0644\u0627 \u0628\u064A\u0627\u0646\u0627\u062A \u0628\u0639\u062F"
+          : L"No data yet";
   RECT big = {margin, block_top, width - margin, block_top + figure_box};
   if (has_limit) {
-    DrawTextIn(dc, remaining, big, figure_pixels, kText, gx::text::Align::Start, rtl);
+    DrawTextIn(dc, remaining, big, figure_pixels,
+               stale.empty() ? kText : kMuted, gx::text::Align::Start, rtl);
+    if (!stale.empty()) {
+      RECT age_box = {margin, block_top + figure_box, width - margin,
+                      block_top + figure_box + line_height};
+      DrawTextIn(dc, stale, age_box, 10, kMuted, gx::text::Align::End, rtl);
+    }
   } else {
     RECT sentence = {margin, block_top + figure_box / 2 - line_height,
                      width - margin, block_top + figure_box / 2 + line_height};
-    DrawTextIn(dc, no_limit_sentence, sentence, 14, kText, gx::text::Align::Start, rtl);
+    DrawTextIn(dc, has_record ? no_limit_sentence : no_data_sentence, sentence, 14,
+               has_record ? kText : kMuted, gx::text::Align::Start, rtl);
+    if (!stale.empty()) {
+      RECT age_box = {margin, block_top + figure_box, width - margin,
+                      block_top + figure_box + line_height};
+      DrawTextIn(dc, stale, age_box, 10, kMuted, gx::text::Align::End, rtl);
+    }
   }
   RECT label_box = {margin, block_top + figure_box, width - margin,
                     block_top + figure_box + line_height};
   DrawTextIn(dc, label, label_box, 10, kMuted, gx::text::Align::Start, rtl);
 
   const std::wstring package_line =
-      current && figures.package_bytes > 0
+      figures.package_bytes > 0
           ? package_word + L"  " + gx::text::IsolateFigure(gx::text::FormatBytes(figures.package_bytes), rtl)
           : package_word + L"  " + dash;
   const std::wstring today_line = gx::text::TodayLine(
       today, figures.today_down + figures.today_up, rtl);
   const std::wstring renew_line =
-      current && figures.renew_day > 0
+      figures.renew_day > 0
           ? renew_word + L"  " + gx::text::IsolateFigure(std::to_wstring(figures.renew_day), rtl)
           : renew_word + L"  " + dash;
   /* The three facts under the figure, spaced evenly within the block.
@@ -620,13 +660,28 @@ void PaintMonthsAccount(HDC dc, const Figures& figures, bool rtl, int width, int
                         int margin, int shift) {
   const std::wstring label = rtl ? L"\u0647\u0630\u0627 \u0627\u0644\u0634\u0647\u0631" : L"This month";
   const std::wstring top_word = rtl ? L"\u0623\u0643\u062B\u0631 \u0628\u0631\u0646\u0627\u0645\u062C" : L"Most used";
-  const bool current = gx::text::FigureIsCurrent(
-      figures.published_at, static_cast<long long>(std::time(nullptr)));
+  /* The same rule as «الباقي»: the month so far is the last thing known, so it
+   * stays when the record is old, dimmed and with its age beside it. Only a card
+   * that has never had a record says it has none. */
+  const std::wstring stale = StaleMark(figures, rtl);
+  const bool has_record = figures.published_at > 0;
   const std::wstring month =
-      current ? gx::text::IsolateFigure(gx::text::FormatBytes(figures.month_bytes), rtl)
-              : std::wstring(L"\u2014");
+      has_record ? gx::text::IsolateFigure(gx::text::FormatBytes(figures.month_bytes), rtl)
+                 : std::wstring();
   RECT big = {margin, 6 + shift, width - margin, 46 + shift};
-  DrawTextIn(dc, month, big, 26, kText, gx::text::Align::Start, rtl);
+  if (has_record) {
+    DrawTextIn(dc, month, big, 26, stale.empty() ? kText : kMuted,
+               gx::text::Align::Start, rtl);
+    if (!stale.empty()) {
+      RECT age_box = {margin, 44 + shift, width - margin, 58 + shift};
+      DrawTextIn(dc, stale, age_box, 10, kMuted, gx::text::Align::End, rtl);
+    }
+  } else {
+    const std::wstring no_data =
+        rtl ? L"\u0644\u0627 \u0628\u064A\u0627\u0646\u0627\u062A \u0628\u0639\u062F"
+            : L"No data yet";
+    DrawTextIn(dc, no_data, big, 14, kMuted, gx::text::Align::Start, rtl);
+  }
   RECT label_box = {margin, 46 + shift, width - margin, 60 + shift};
   DrawTextIn(dc, label, label_box, 10, kMuted, gx::text::Align::Start, rtl);
   const std::wstring top_line =

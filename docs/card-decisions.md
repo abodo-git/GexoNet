@@ -75,3 +75,27 @@ room the figures need.
 speed. «حساب الشهر» is the one mode with a chart. A stored preference for "with chart"
 is not read: the mode decides, at the point of drawing, and there is no second copy of
 that answer anywhere.
+
+## An old figure stays, marked old; a missing one says so
+
+The card draws the figures the dashboard publishes. Three states, three different
+things on the face, because one of them used to stand for all three:
+
+| the record | what the card shows |
+| --- | --- |
+| published 5 seconds ago or less | the figure, at full contrast |
+| older than 5 seconds, still there | the same figure, dimmed, with its age beside it ("30 s", "4 min", "2 h" / «30ث», «4د», «2س») |
+| never published | "No data yet" / «لا بيانات بعد» in the figure's box |
+
+A dash for a record thirty seconds old reads as a failure when the truth is a pause,
+and the card went blank every time publishing hiccuped. The figure that was last known
+is still the last thing known, so it stays and carries its age.
+
+Widths at the smallest window, where the figure box is 156 px: "120 GB" at 34 px is
+about 90 px and the age at 10 px about 30 px, so they fit side by side; the sentences
+measure about 100 px at 14 px type. The age is set at the far end of the line from the
+figure, so it never pushes the number.
+
+The five-second threshold is the same one the publishing side uses: the dashboard
+publishes every five seconds, so a record five seconds old is one publish behind and a
+record older than that is a pause.
