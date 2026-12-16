@@ -1070,10 +1070,18 @@ jobs:
             rectangle-window-collecting-ar.bmp
             rectangle-window-collecting-en.bmp
 
+      # The installer is built from the bundle the build step already produced, and
+      # the frame checks only PHOTOGRAPH that bundle - they do not feed it. So the
+      # installer does not depend on them: with `if: always()` a probe crash costs
+      # the frames and nothing else, and the build that succeeded still produces a
+      # file someone can run. Before this, one crash in a screenshot step blocked a
+      # finished build from ever reaching an artifact.
       - name: Build the installer
+        if: always()
         run: |
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\gexonet.iss
       - name: Keep the installer
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: gexonet-installer
