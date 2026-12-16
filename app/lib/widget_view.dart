@@ -282,18 +282,28 @@ class _WidgetCardState extends State<WidgetCard> {
     }
   }
 
-  /// One line per change of mind, in the temp folder the runner prints after
-  /// each photograph. Absent on a platform without a temp folder, and never a
-  /// reason to fail a draw.
+  /// The mode this process read and the mode it drew, written where the runner
+  /// prints it beside each photograph: the first few reads, then a change, then
+  /// a heartbeat. Absent on a platform without a temp folder, and never a reason
+  /// to fail a draw.
   String _tracedMode = '';
+  int _traceSeq = 0;
   void _traceMode(int setting, int drawn) {
     if (!Platform.isWindows) return;
+    _traceSeq += 1;
     final String line = 'setting=$setting drawn=$drawn locale=$_locale';
-    if (line == _tracedMode) return;
+    /* The first few reads, then only a change of mind, then a heartbeat once a
+     * minute. A line without a time cannot say whether the read it records is
+     * the current one, and a file that grows a line a second on his machine for
+     * a week is not a log, it is a leak. */
+    final bool worthWriting =
+        _traceSeq <= 5 || line != _tracedMode || _traceSeq % 60 == 0;
     _tracedMode = line;
+    if (!worthWriting) return;
     try {
+      final String stamp = DateTime.now().toIso8601String();
       File('${Directory.systemTemp.path}\\gexonet-widget.log').writeAsStringSync(
-        'strip $line\n',
+        '$stamp #$_traceSeq $line\n',
         mode: FileMode.append,
       );
     } catch (_) {
