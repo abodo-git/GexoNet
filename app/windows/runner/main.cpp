@@ -251,6 +251,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     RecordSingleInstanceScope(used_global ? L"global" : L"local");
   }
   if (already_running) {
+    TraceLog("second launch: the guard is taken, raising the running window");
     if (HWND existing = ::FindWindowW(nullptr, L"gexonet")) {
       ::ShowWindow(existing, SW_SHOW);
       ::SetForegroundWindow(existing);
@@ -449,6 +450,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   ULONGLONG last_fullscreen_check = 0;
 
   ::MSG msg;
+  TraceLog("the message loop starts");
   while (::GetMessage(&msg, nullptr, 0, 0)) {
     /* Closing the dashboard hides it; the app keeps measuring and the rectangle
      * stays where it is. */
@@ -587,6 +589,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     overlay::SavePlacement(placement);
   }
 
+  TraceLog("the message loop ended");
   if (tray_added) {
     ::Shell_NotifyIconW(NIM_DELETE, &tray);
   }
