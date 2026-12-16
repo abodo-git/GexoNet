@@ -254,6 +254,12 @@ void EnsureFonts() {
   Trace(line);
 }
 
+const COLORREF kCard = RGB(0x1D, 0x1F, 0x23);
+const COLORREF kDown = RGB(0x2F, 0x9E, 0x8F);
+const COLORREF kUp = RGB(0xC0, 0x7A, 0x28);
+const COLORREF kText = RGB(0xE8, 0xE9, 0xEB);
+const COLORREF kMuted = RGB(0x9A, 0xA0, 0xA8);
+
 /* The height is in pixels, not points: the window is measured in pixels, the
  * reference frames are pixels, and a font sized in points moves with the
  * monitor's scaling while the layout around it does not.
@@ -309,12 +315,6 @@ std::wstring FormatBytes(long long bytes) {
   }
   return Trim(value, DecimalsFor(value)) + L" " + units[index];
 }
-
-const COLORREF kCard = RGB(0x1D, 0x1F, 0x23);
-const COLORREF kDown = RGB(0x2F, 0x9E, 0x8F);
-const COLORREF kUp = RGB(0xC0, 0x7A, 0x28);
-const COLORREF kText = RGB(0xE8, 0xE9, 0xEB);
-const COLORREF kMuted = RGB(0x9A, 0xA0, 0xA8);
 
 /* The card, laid out in the order the reference frame has it: the two speeds
  * with their names, the day's two directions under them, the column chart, and
