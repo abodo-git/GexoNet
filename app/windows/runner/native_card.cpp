@@ -140,6 +140,16 @@ struct Figures {
   bool alert = false;
   long long alert_id = 0;
   std::wstring alert_text;
+  /* Which of the three questions the strip is answering, and the figures the
+   * second and third need. All of them are published by the Dart side in the
+   * same live snapshot: the mode under "mode", the package under
+   * "package_bytes" and "remaining_bytes", the month under "month_bytes" and
+   * the renewal under "renew_day". Nothing here is computed twice. */
+  int mode = 0;
+  long long package_bytes = -1;
+  long long remaining_bytes = -1;
+  long long month_bytes = 0;
+  long long renew_day = 0;
 };
 
 /* Whether a banner that came up is still up: thirty seconds from the first paint
@@ -197,6 +207,11 @@ void ReadFigures(Core* core, Figures* figures) {
   figures->today_up = today_up > 0 ? today_up : 0;
   figures->peak_name = TextAfterKey(live, "last_app_name");
   if (figures->peak_name.empty()) figures->peak_name = TextAfterKey(live, "top_name");
+  figures->mode = static_cast<int>(gx::NumberAfterKey(live, "mode"));
+  figures->package_bytes = gx::NumberAfterKey(live, "package_bytes");
+  figures->remaining_bytes = gx::NumberAfterKey(live, "remaining_bytes");
+  figures->month_bytes = gx::NumberAfterKey(live, "month_bytes");
+  figures->renew_day = gx::NumberAfterKey(live, "renew_day");
   const std::string locale = core->Ask("settings.get", "{\"key\":\"locale\"}");
   figures->rtl = locale.find("\"ar\"") != std::string::npos ||
                  locale.find("\\\"ar\\\"") != std::string::npos;
@@ -259,6 +274,59 @@ void ReadBuckets(Core* core, Buckets* buckets) {
       }
     }
     position = end + 1;
+  }
+}
+
+/* The month, one point per local day, for «حساب الشهر»: the same series query
+ * the half hour uses, at a day of granularity, which the core folds into the
+ * local days the person actually has. */
+struct Days {
+  std::vector<double> down;
+  std::vector<double> up;
+};
+Days g_days;
+
+/* The month so far, one point per local day: from the first of the month to now,
+ * at a day of granularity. Only read in «حساب الشهر», because a mode that does not
+ * draw a chart should not pay for one. */
+void ReadDays(Core* core, Days* days) {
+  days->down.assign(31, 0.0);
+  days->up.assign(31, 0.0);
+  if (core->query == nullptr) return;
+  /* The first of the month in local time, from the clock the core folds with. */
+  const long long now = static_cast<long long>(std::time(nullptr));
+  std::tm local = {};
+#if defined(_WIN32)
+  localtime_s(&local, reinterpret_cast<const time_t*>(&now));
+#endif
+  std::tm first = local;
+  first.tm_mday = 1;
+  first.tm_hour = 0;
+  first.tm_min = 0;
+  first.tm_sec = 0;
+  const long long from = static_cast<long long>(std::mktime(&first));
+  char params[160];
+  std::snprintf(params, sizeof(params),
+                "{\"from\":%lld,\"to\":%lld,\"granularity\":86400}", from, now);
+  const std::string reply = core->Ask("history.series", params);
+  if (reply.empty()) return;
+  size_t position = 0;
+  int index = 0;
+  while ((position = reply.find('{', position)) != std::string::npos && index < 31) {
+    const size_t end = reply.find('}', position);
+    if (end == std::string::npos) break;
+    const std::string object = reply.substr(position, end - position + 1);
+    const long long dir = gx::NumberAfterKey(object, "dir");
+    const long long bytes = gx::NumberAfterKey(object, "bytes");
+    if (bytes > 0) {
+      if (dir == 1) {
+        days->up[static_cast<size_t>(index)] += static_cast<double>(bytes);
+      } else {
+        days->down[static_cast<size_t>(index)] += static_cast<double>(bytes);
+      }
+    }
+    position = end + 1;
+    ++index;
   }
 }
 
@@ -338,6 +406,118 @@ void DrawTextOn(HDC dc, const std::wstring& text, RECT box, int pixels, COLORREF
   gx::text::Draw(dc, text, box, pixels, arabic, arabic, colour, align, background);
 }
 
+/* The columns of a chart: download at the bottom, upload stacked on it, scaled to
+ * the busiest bar. One function for the half hour and for the month, so the two
+ * charts cannot drift into two drawings of the same idea. */
+void DrawBars(HDC dc, RECT chart, const std::vector<double>& down,
+              const std::vector<double>& up) {
+  if (chart.bottom <= chart.top || chart.right <= chart.left) return;
+  HBRUSH floor_brush = ::CreateSolidBrush(RGB(0x2A, 0x2D, 0x32));
+  ::FillRect(dc, &chart, floor_brush);
+  ::DeleteObject(floor_brush);
+  const size_t count = down.size() < up.size() ? down.size() : up.size();
+  if (count == 0) return;
+  double peak = 0;
+  for (size_t i = 0; i < count; ++i) {
+    const double total = down[i] + up[i];
+    if (total > peak) peak = total;
+  }
+  if (!(peak > 0)) return;
+  const double bar_width = static_cast<double>(chart.right - chart.left) /
+                           static_cast<double>(count);
+  const int span = chart.bottom - chart.top;
+  HBRUSH down_brush = ::CreateSolidBrush(kDown);
+  HBRUSH up_brush = ::CreateSolidBrush(kUp);
+  for (size_t i = 0; i < count; ++i) {
+    if (down[i] + up[i] <= 0) continue;
+    const int left = chart.left + static_cast<int>(static_cast<double>(i) * bar_width);
+    const int bar = std::max(1, static_cast<int>(bar_width) - 1);
+    const int total_height = std::max(1, static_cast<int>((down[i] + up[i]) / peak * span));
+    const int down_height = std::max(1, static_cast<int>(down[i] / peak * span));
+    RECT down_rect = {left, chart.bottom - down_height, left + bar, chart.bottom};
+    ::FillRect(dc, &down_rect, down_brush);
+    if (up[i] > 0) {
+      RECT up_rect = {left, chart.bottom - total_height, left + bar,
+                      chart.bottom - down_height};
+      ::FillRect(dc, &up_rect, up_brush);
+    }
+  }
+  ::DeleteObject(down_brush);
+  ::DeleteObject(up_brush);
+}
+
+/* The banner, last in every mode and in the band the shift leaves empty. */
+void DrawBanner(HDC dc, const Figures& figures, bool rtl, int width, int margin,
+                int banner_height) {
+  if (banner_height <= 0) return;
+  RECT strip = {0, 0, width, banner_height};
+  HBRUSH banner = ::CreateSolidBrush(kAlert);
+  ::FillRect(dc, &strip, banner);
+  ::DeleteObject(banner);
+  RECT text = {margin, 0, width - margin, banner_height};
+  DrawTextOn(dc, figures.alert_text, text, 10, kText, kAlert, gx::text::Align::Start, rtl);
+}
+
+/* «الباقي»: the one number this mode exists for, large, and it never gives way.
+ * Under it the three facts that make it mean something - the package, what today
+ * has used, and when it renews - and no speed anywhere, because a person reading
+ * this mode is asking a different question. */
+void PaintWhatsLeft(HDC dc, const Figures& figures, bool rtl, int width, int margin,
+                    int shift) {
+  const std::wstring label = rtl ? L"\u0627\u0644\u0628\u0627\u0642\u064A" : L"Left";
+  const std::wstring package_word = rtl ? L"\u0627\u0644\u0628\u0627\u0642\u0629" : L"Package";
+  const std::wstring renew_word = rtl ? L"\u064A\u062A\u062C\u062F\u062F \u0641\u064A" : L"Renews on";
+  const std::wstring today = rtl ? L"\u0627\u0644\u064A\u0648\u0645" : L"Today";
+  const std::wstring dash = L"\u2014";
+  const std::wstring remaining =
+      figures.remaining_bytes >= 0
+          ? gx::text::IsolateFigure(gx::text::FormatBytes(figures.remaining_bytes), rtl)
+          : dash;
+  RECT big = {margin, 6 + shift, width - margin, 46 + shift};
+  DrawTextIn(dc, remaining, big, 26, kText, gx::text::Align::Start, rtl);
+  RECT label_box = {margin, 46 + shift, width - margin, 60 + shift};
+  DrawTextIn(dc, label, label_box, 10, kMuted, gx::text::Align::Start, rtl);
+
+  const std::wstring package_line =
+      figures.package_bytes > 0
+          ? package_word + L"  " + gx::text::IsolateFigure(gx::text::FormatBytes(figures.package_bytes), rtl)
+          : package_word + L"  " + dash;
+  const std::wstring today_line = gx::text::TodayLine(
+      today, figures.today_down + figures.today_up, rtl);
+  const std::wstring renew_line =
+      figures.renew_day > 0
+          ? renew_word + L"  " + gx::text::IsolateFigure(std::to_wstring(figures.renew_day), rtl)
+          : renew_word + L"  " + dash;
+  RECT package_box = {margin, 66 + shift, width - margin, 80 + shift};
+  DrawTextIn(dc, package_line, package_box, 10, kText, gx::text::Align::Start, rtl);
+  RECT today_box = {margin, 82 + shift, width - margin, 96 + shift};
+  DrawTextIn(dc, today_line, today_box, 10, kText, gx::text::Align::Start, rtl);
+  RECT renew_box = {margin, 98 + shift, width - margin, 112 + shift};
+  DrawTextIn(dc, renew_line, renew_box, 10, kText, gx::text::Align::Start, rtl);
+}
+
+/* «حساب الشهر»: what the month came to, the biggest program of it, and the month
+ * itself day by day. No speed, and no other devices - the meter counts this PC
+ * and a line about other devices would be a line about a thing it cannot see. */
+void PaintMonthsAccount(HDC dc, const Figures& figures, bool rtl, int width, int height,
+                        int margin, int shift) {
+  const std::wstring label = rtl ? L"\u0647\u0630\u0627 \u0627\u0644\u0634\u0647\u0631" : L"This month";
+  const std::wstring top_word = rtl ? L"\u0623\u0643\u062B\u0631 \u0628\u0631\u0646\u0627\u0645\u062C" : L"Most used";
+  const std::wstring month =
+      gx::text::IsolateFigure(gx::text::FormatBytes(figures.month_bytes), rtl);
+  RECT big = {margin, 6 + shift, width - margin, 46 + shift};
+  DrawTextIn(dc, month, big, 26, kText, gx::text::Align::Start, rtl);
+  RECT label_box = {margin, 46 + shift, width - margin, 60 + shift};
+  DrawTextIn(dc, label, label_box, 10, kMuted, gx::text::Align::Start, rtl);
+  const std::wstring top_line = figures.peak_name.empty()
+                                    ? top_word
+                                    : top_word + L"  " + figures.peak_name;
+  RECT top_box = {margin, 62 + shift, width - margin, 76 + shift};
+  DrawTextIn(dc, top_line, top_box, 10, kText, gx::text::Align::Start, rtl);
+  RECT chart = {margin, 80 + shift, width - margin, height - 3};
+  DrawBars(dc, chart, g_days.down, g_days.up);
+}
+
 /* The card, laid out in the order the reference frame has it: the two speeds
  * with their names, the day's two directions under them, the column chart, and
  * the program that last moved bytes along the bottom. */
@@ -391,6 +571,20 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
   const int banner_height = banner_up ? 20 : 0;
   const int shift = banner_height;
 
+  /* Which question this strip is answering. Each mode draws its own body and
+   * nothing of the others': a mode that shows the speed must not show the
+   * totals, and a mode about the month must not show today's rate. */
+  if (figures.mode == 1) {
+    PaintWhatsLeft(dc, figures, rtl, width, margin, shift);
+    DrawBanner(dc, figures, rtl, width, margin, banner_height);
+    return;
+  }
+  if (figures.mode == 2) {
+    PaintMonthsAccount(dc, figures, rtl, width, height, margin, shift);
+    DrawBanner(dc, figures, rtl, width, margin, banner_height);
+    return;
+  }
+
   RECT down_rate = {down_left, 4 + shift, down_left + column, 38 + shift};
   DrawTextIn(dc, figure(gx::text::FormatRate(figures.down_bps), rtl), down_rate, 24, kDown,
              gx::text::Align::Start, rtl);
@@ -428,45 +622,7 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
    * busiest minute in the window, so the shape of the half hour is readable at
    * a glance. A window where nothing moved draws the floor and no columns. */
   RECT chart = {margin, 92, width - margin, height - 22};
-  if (chart.bottom > chart.top && chart.right > chart.left) {
-    HBRUSH floor_brush = ::CreateSolidBrush(RGB(0x2A, 0x2D, 0x32));
-    ::FillRect(dc, &chart, floor_brush);
-    ::DeleteObject(floor_brush);
-
-    double peak = 0;
-    for (int i = 0; i < kBucketCount; ++i) {
-      const double total = buckets.down[static_cast<size_t>(i)] +
-                           buckets.up[static_cast<size_t>(i)];
-      if (total > peak) peak = total;
-    }
-    if (peak > 0) {
-      const double column_width =
-          static_cast<double>(chart.right - chart.left) / kBucketCount;
-      HBRUSH down_brush = ::CreateSolidBrush(kDown);
-      HBRUSH up_brush = ::CreateSolidBrush(kUp);
-      for (int i = 0; i < kBucketCount; ++i) {
-        const double down = buckets.down[static_cast<size_t>(i)];
-        const double up = buckets.up[static_cast<size_t>(i)];
-        if (down + up <= 0) continue;
-        const int column_left = chart.left + static_cast<int>(i * column_width);
-        const int column_span = std::max(1, static_cast<int>(column_width) - 1);
-        const int span = chart.bottom - chart.top;
-        const int total_height =
-            std::max(1, static_cast<int>((down + up) / peak * span));
-        const int down_height = static_cast<int>(down / (down + up) * total_height);
-        RECT down_rect = {column_left, chart.bottom - down_height, column_left + column_span,
-                          chart.bottom};
-        ::FillRect(dc, &down_rect, down_brush);
-        if (up > 0) {
-          RECT up_rect = {column_left, chart.bottom - total_height, column_left + column_span,
-                          chart.bottom - down_height};
-          ::FillRect(dc, &up_rect, up_brush);
-        }
-      }
-      ::DeleteObject(down_brush);
-      ::DeleteObject(up_brush);
-    }
-  }
+  DrawBars(dc, chart, buckets.down, buckets.up);
 
   /* The program and its speed, in the order the reference frame shows them:
    * the name first in English, and in Arabic the same pair read right to left,
@@ -480,14 +636,7 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
 
   /* Last, and in the band the shift above left empty, so nothing paints over it
    * and it paints over nothing. */
-  if (banner_up) {
-    RECT strip = {0, 0, width, banner_height};
-    HBRUSH banner = ::CreateSolidBrush(kAlert);
-    ::FillRect(dc, &strip, banner);
-    ::DeleteObject(banner);
-    RECT text = {margin, 0, width - margin, banner_height};
-    DrawTextOn(dc, figures.alert_text, text, 10, kText, kAlert, gx::text::Align::Start, rtl);
-  }
+  DrawBanner(dc, figures, rtl, width, margin, banner_height);
 }
 
 }  // namespace
@@ -556,6 +705,7 @@ LRESULT CALLBACK BehaviourProc(HWND window, UINT message, WPARAM wparam, LPARAM 
       ReadFigures(&g_core, &g_figures);
       ReadAlert(&g_core, &g_figures, g_figures.rtl);
       ReadBuckets(&g_core, &g_buckets);
+      if (g_figures.mode == 2) ReadDays(&g_core, &g_days);
       g_hidden_for_fullscreen = overlay::UpdateFullscreenVisibility(
           window, overlay::LoadHideOnFullscreen(), g_hidden_for_fullscreen);
       ::InvalidateRect(window, nullptr, FALSE);
@@ -573,6 +723,7 @@ LRESULT CALLBACK BehaviourProc(HWND window, UINT message, WPARAM wparam, LPARAM 
         ReadFigures(&g_core, &g_figures);
         ReadAlert(&g_core, &g_figures, g_figures.rtl);
         ReadBuckets(&g_core, &g_buckets);
+        if (g_figures.mode == 2) ReadDays(&g_core, &g_days);
       }
       Paint(dc, bounds, g_figures, g_buckets);
       ::EndPaint(window, &paint);
