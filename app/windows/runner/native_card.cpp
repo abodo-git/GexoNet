@@ -283,6 +283,12 @@ void ReadBuckets(Core* core, Buckets* buckets) {
 struct Days {
   std::vector<double> down;
   std::vector<double> up;
+  /* The biggest program of the month, read from the same range as the chart: a
+   * label that says "most used this month" over today's program is a small lie
+   * the person would act on, and the two come from one query so they cannot
+   * disagree. */
+  std::wstring top_name;
+  long long top_bytes = 0;
 };
 Days g_days;
 
@@ -308,6 +314,14 @@ void ReadDays(Core* core, Days* days) {
   char params[160];
   std::snprintf(params, sizeof(params),
                 "{\"from\":%lld,\"to\":%lld,\"granularity\":86400}", from, now);
+  char top_params[160];
+  std::snprintf(top_params, sizeof(top_params),
+                "{\"from\":%lld,\"to\":%lld,\"limit\":1}", from, now);
+  const std::string top_reply = core->Ask("history.top_apps", top_params);
+  if (!top_reply.empty()) {
+    days->top_bytes = gx::NumberAfterKey(top_reply, "bytes");
+    days->top_name = TextAfterKey(top_reply, "name");
+  }
   const std::string reply = core->Ask("history.series", params);
   if (reply.empty()) return;
   size_t position = 0;
@@ -509,9 +523,11 @@ void PaintMonthsAccount(HDC dc, const Figures& figures, bool rtl, int width, int
   DrawTextIn(dc, month, big, 26, kText, gx::text::Align::Start, rtl);
   RECT label_box = {margin, 46 + shift, width - margin, 60 + shift};
   DrawTextIn(dc, label, label_box, 10, kMuted, gx::text::Align::Start, rtl);
-  const std::wstring top_line = figures.peak_name.empty()
-                                    ? top_word
-                                    : top_word + L"  " + figures.peak_name;
+  const std::wstring top_line =
+      g_days.top_name.empty()
+          ? top_word
+          : top_word + L"  " + g_days.top_name + L"  " +
+                gx::text::IsolateFigure(gx::text::FormatBytes(g_days.top_bytes), rtl);
   RECT top_box = {margin, 62 + shift, width - margin, 76 + shift};
   DrawTextIn(dc, top_line, top_box, 10, kText, gx::text::Align::Start, rtl);
   RECT chart = {margin, 80 + shift, width - margin, height - 3};
