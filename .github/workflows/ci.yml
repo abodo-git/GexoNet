@@ -689,8 +689,17 @@ jobs:
           # probe reports which route painted the image and how many distinct
           # colours came back, so a blank window fails here as blank instead of
           # passing as a window.
+          # The card is drawn in the language the settings hold, and the two
+          # reference frames are the same picture in two languages. The setting
+          # is written straight into the core's own table, because the app has no
+          # command for it and a card that can only be photographed in English
+          # is half checked.
+          $db = Join-Path $env:LOCALAPPDATA "GexoNet\gexonet.db"
+          $setLocale = 'import sqlite3,sys;db,lang=sys.argv[1:3];c=sqlite3.connect(db);c.execute("INSERT INTO settings(key,value) VALUES('locale',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(lang,));c.commit()'
           $shot = Join-Path $PWD "rectangle-window.bmp"
+          $shotAr = Join-Path $PWD "rectangle-window-ar.bmp"
           Remove-Item (Join-Path $env:TEMP 'gexonet-runner.log') -ErrorAction SilentlyContinue
+          python -c $setLocale $db "en"
           & $probe $app --capture $shot
           # What the card asked the core and what came back, every run: an empty
           # chart and a failed query look the same in a photograph.
@@ -700,12 +709,21 @@ jobs:
             Write-Host "::error::The rectangle was not photographed: the JSON line above says whether the window was missing, blank or unwritable."
             exit 1
           }
+          python -c $setLocale $db "ar"
+          & $probe $app --capture $shotAr
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::The rectangle was not photographed in Arabic: the JSON line above says whether the window was missing, blank or unwritable."
+            exit 1
+          }
+          python -c $setLocale $db "en"
       - name: Keep the photograph
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: gx-rectangle-window
-          path: rectangle-window.bmp
+          path: |
+            rectangle-window.bmp
+            rectangle-window-ar.bmp
 
       - name: Build the installer
         run: |
