@@ -17,6 +17,10 @@ class FakeCore implements NetworkCore {
     this.eventAgeSeconds = 0,
     this.failHistory = false,
     this.emptyHistory = false,
+    /* A series with a shape. Without it every minute carries the same traffic and
+     * the chart is a flat wall, which cannot show a peak - and a golden of a flat
+     * chart cannot test anything about the chart's shape. */
+    this.minutePattern,
     this.quietYesterday = false,
     this.refuseRules = false,
     this.refuseLimits = false,
@@ -42,7 +46,6 @@ class FakeCore implements NetworkCore {
   /// The strip's appearance as the core would return it, and the sentence it
   /// refuses a change with when a test wants one.
   Map<String, dynamic> appearance = <String, dynamic>{
-    'view': 2,
     'bars': 0,
     'background': '#1B1D21',
     'text': '#F2F3F5',
@@ -278,7 +281,11 @@ class FakeCore implements NetworkCore {
           } else {
             bucket = (ts ~/ granularity) * granularity;
           }
-          final int bytes = step == 3600 ? _hourBytes(ts) : _hourBytes(ts) ~/ 60;
+          final List<int>? pattern = minutePattern;
+          final int index = buckets.length;
+          final int bytes = (step != 3600 && pattern != null && index < pattern.length)
+              ? pattern[index]
+              : (step == 3600 ? _hourBytes(ts) : _hourBytes(ts) ~/ 60);
           buckets[bucket] = (buckets[bucket] ?? 0) + bytes;
         }
         return <String, dynamic>{
@@ -383,6 +390,10 @@ class FakeCore implements NetworkCore {
   /// hours, the week, yesterday's headline, the per-program rows. Windows differ
   /// in what they cover, never in what happened, so two numbers on one screen can
   /// only disagree by as much as their windows do.
+  /// When set, the minute buckets carry these bytes in order instead of the
+  /// smooth hourly curve: a fixture with a peak in it.
+  final List<int>? minutePattern;
+
   static int _hourBytes(int hourStartSecond) {
     final DateTime t = DateTime.fromMillisecondsSinceEpoch(hourStartSecond * 1000);
     final int slot = t.hour % 6;

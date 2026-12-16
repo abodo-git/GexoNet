@@ -1,12 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/app_state.dart';
-import 'package:gexonet/chart/minute_buckets.dart';
-import 'package:gexonet/core/network_core.dart';
 import 'package:gexonet/main.dart';
 import 'package:gexonet/theme/appearance.dart';
-import 'package:gexonet/widgets/traffic_card.dart';
-import 'package:gexonet/widgets/traffic_columns.dart';
 
 import 'support/fake_core.dart';
 
@@ -15,24 +11,6 @@ import 'support/fake_core.dart';
 /// a switch that does nothing, and a refusal that is swallowed is a colour the
 /// window shows and the strip does not.
 void main() {
-  const LiveSnapshot snapshot = LiveSnapshot(
-    downBps: 42500000,
-    upBps: 3100000,
-    topAppId: 7,
-    topAppBps: 18400000,
-    events: 10,
-    bytes: 1000,
-    lostEvents: 0,
-    decodeFailures: 0,
-    lateEvents: 0,
-    lateBytes: 0,
-  );
-
-  List<TrafficBucket> buckets() => List<TrafficBucket>.generate(
-        6,
-        (int i) => TrafficBucket(startSecond: i * 5, down: 1000000 + i, up: 200000),
-      );
-
   test('a chosen appearance is saved and then used by the window', () async {
     final FakeCore core = FakeCore();
     final AppState state = AppState(core);
@@ -144,8 +122,13 @@ void main() {
     expect(find.text('Dots'), findsNothing);
   });
 
-  testWidgets('a mode without a chart does not offer a view that includes one',
+  testWidgets('the screen offers no second control for what the strip shows',
       (WidgetTester tester) async {
+    /* The mode decides what the strip draws. A radio list here offered the same
+     * question a second time, and had to hide its own "with chart" option in
+     * the modes that draw no chart - the screen admitting the two controls were
+     * one. With the copy gone there is nothing to press and nothing to keep in
+     * step. */
     tester.view.physicalSize = const Size(900, 1600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -154,22 +137,14 @@ void main() {
     final AppState state = AppState(core);
     await state.loadStatus();
     await state.refresh();
-    /* A refresh can adopt a stored mode as its own when the install has
-     * history, so the mode is set here, after it: what this test is about is the
-     * settings screen in a chartless mode, not how the mode was chosen. */
     state.mode = 0;
-    // The stored preference still says "with chart", from a month-mode visit.
-    state.appearance = state.appearance.copyWith(view: StripView.all);
     await tester.pumpWidget(GexoNetApp(state: state));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Live usage').first);
     await tester.pumpAndSettle();
 
     expect(find.text('Numbers, program and chart'), findsNothing);
-    final RadioListTile<StripView> selected = tester
-        .widgetList<RadioListTile<StripView>>(find.byType(RadioListTile<StripView>))
-        .firstWhere((RadioListTile<StripView> t) => t.value == StripView.figuresAndProgram);
-    expect(selected.groupValue, StripView.figuresAndProgram);
+    expect(find.text('The figures and the program'), findsNothing);
   });
 
   testWidgets('at a wide window the groups are two columns, at a narrow one a single list',
@@ -204,43 +179,5 @@ void main() {
     // The same screen at the golden size is one scrolling list.
     expect(find.byType(ListView), findsOneWidget);
     expect(find.byType(SingleChildScrollView), findsNothing);
-  });
-
-  testWidgets('the strip paints the bars and colours it was given',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: SizedBox(
-          width: 420,
-          height: 180,
-          child: TrafficCard(
-            buckets: buckets(),
-            snapshot: snapshot,
-            rtl: false,
-            compact: false,
-            downLabel: 'Down',
-            upLabel: 'Up',
-            totalLabel: 'Today',
-            peakLabel: 'Fastest',
-            todayLabel: 'Today',
-            appearance: const Appearance(
-              bars: BarStyle.dots,
-              down: '#112233',
-              up: '#445566',
-              text: '#AABBCC',
-            ),
-          ),
-        ),
-      ),
-    ));
-    await tester.pumpAndSettle();
-
-    final CustomPaint paint = tester
-        .widgetList<CustomPaint>(find.byType(CustomPaint))
-        .firstWhere((CustomPaint c) => c.painter is TrafficColumnPainter);
-    final TrafficColumnPainter painter = paint.painter! as TrafficColumnPainter;
-    expect(painter.bars, BarStyle.dots);
-    expect(painter.downColour, const Color(0xFF112233));
-    expect(painter.upColour, const Color(0xFF445566));
   });
 }

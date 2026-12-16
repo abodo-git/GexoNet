@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/app_state.dart';
 import 'package:gexonet/l10n/app_localizations.dart';
@@ -13,7 +12,6 @@ import 'package:gexonet/l10n/app_localizations_en.dart';
 import 'package:gexonet/layout/window_floor.dart';
 import 'package:gexonet/main.dart';
 import 'package:gexonet/theme/gexo_colors.dart';
-import 'package:gexonet/widget_view.dart';
 
 import 'support/fake_core.dart';
 
@@ -672,46 +670,6 @@ void main() {
     }
     // ignore: avoid_print
     print('first-run matrix: $checked screen builds, ${failures.length} with a layout error');
-    for (final String failure in failures) {
-      // ignore: avoid_print
-      print('  $failure');
-    }
-    expect(failures, isEmpty);
-  });
-
-  testWidgets('the rectangle holds at every text size, in both languages',
-      (WidgetTester tester) async {
-    final List<String> failures = <String>[];
-    int checked = 0;
-    for (final String locale in <String>['en', 'ar']) {
-      for (final double scale in kScales) {
-        for (final double width in <double>[180, 360]) {
-          tester.view.physicalSize = Size(width, 120);
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(tester.view.reset);
-          tester.platformDispatcher.textScaleFactorTestValue = scale;
-          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-          await tester.pumpWidget(MaterialApp(
-            locale: Locale(locale),
-            localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-              ...AppLocalizations.localizationsDelegates,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: WidgetCard(core: populatedCore()),
-          ));
-          await tester.pump(const Duration(milliseconds: 200));
-          checked++;
-          for (final String error in drainErrors(tester)) {
-            failures.add('rectangle $locale ${width.toInt()}px ${scale}x: $error');
-          }
-        }
-      }
-    }
-    // ignore: avoid_print
-    print('rectangle matrix: $checked builds, ${failures.length} with a layout error');
     for (final String failure in failures) {
       // ignore: avoid_print
       print('  $failure');

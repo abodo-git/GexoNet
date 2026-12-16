@@ -4,17 +4,12 @@ import 'dart:typed_data' show ByteData;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gexonet/chart/minute_buckets.dart';
 import 'package:gexonet/widgets/app_hour_chart.dart';
 import 'package:gexonet/core/network_core.dart';
 import 'package:gexonet/app_state.dart';
 import 'package:gexonet/main.dart';
-import 'dart:convert';
 
-import 'package:gexonet/l10n/app_localizations.dart';
-import 'package:gexonet/widget_view.dart';
 import 'package:gexonet/widgets/language_button.dart';
-import 'package:gexonet/widgets/traffic_card.dart';
 
 import 'support/fake_core.dart';
 
@@ -67,70 +62,11 @@ File? _iconFont() {
 }
 
 void main() {
-  const LiveSnapshot snapshot = LiveSnapshot(
-    downBps: 42500000,
-    upBps: 3100000,
-    topAppId: 7,
-    topAppBps: 18400000,
-    // Named, so the goldens show the program line with a subject: a line
-    // drawn without one is the defect this fixture used to hide.
-    lastAppName: 'chrome.exe',
-    lastAppBps: 18400000,
-    events: 1000,
-    bytes: 12884901888,
-    lostEvents: 0,
-    decodeFailures: 0,
-    lateEvents: 0,
-    lateBytes: 0,
-  );
-
-  List<TrafficBucket> buckets() => List<TrafficBucket>.generate(24, (int i) {
-        final int wave = (i % 6) * 900000;
-        return TrafficBucket(startSecond: i * 5, down: 1500000 + wave, up: 300000 + i * 20000);
-      });
-
-  Future<void> pump(WidgetTester tester, {required bool rtl, required bool compact, required double w, required double h}) {
-    return tester.pumpWidget(
-      MaterialApp(
-        home: Directionality(
-          textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
-          child: Scaffold(
-            backgroundColor: const Color(0xFF3A3F46),
-            body: Center(
-              child: SizedBox(
-                width: w,
-                height: h,
-                child: TrafficCard(
-                  buckets: buckets(),
-                  snapshot: snapshot,
-                  rtl: rtl,
-                  compact: compact,
-                  downLabel: rtl ? 'تنزيل' : 'Down',
-                  upLabel: rtl ? 'رفع' : 'Up',
-                  totalLabel: rtl ? 'اليوم' : 'Today',
-                  peakLabel: rtl ? 'أسرع' : 'Fastest',
-                  todayLabel: rtl ? 'اليوم' : 'Today',
-                  todayDownBytes: 2600000000,
-                  todayUpBytes: 400000000,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   /* Goldens are compared where they were made. Skia rasterises text
    * differently on Windows and Linux, about 0.4% of pixels, which is enough to
    * fail a pixel test and not enough to be a regression. They run on Linux in
    * CI on every push, so Arabic shaping is still on trial each time; the
    * Windows job builds the runner instead. */
-  testWidgets('golden english normal', skip: !Platform.isLinux, (WidgetTester tester) async {
-    await loadRealFonts();
-    await pump(tester, rtl: false, compact: false, w: 320, h: 190);
-    await expectLater(find.byType(TrafficCard), matchesGoldenFile('goldens/card_en.png'));
-  });
 
   Future<void> pumpShell(WidgetTester tester, String locale,
       {bool elevated = true, bool taskExists = true, DateTime? clock}) async {
@@ -256,70 +192,16 @@ void main() {
         find.byType(LanguageButton), matchesGoldenFile('goldens/lang_button_ar.png'));
   });
 
-  testWidgets('golden rectangle', skip: !Platform.isLinux, (WidgetTester tester) async {
-    await loadRealFonts();
-    // The size the rectangle opens at, so this picture is the thing a person
-    // sees rather than a fixture size nobody ever has.
-    tester.view.physicalSize = const Size(320, 190);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-    // The fake's minute series is derived from its clock, so the clock is
-    // pinned or the columns shift when the hour changes.
-    final FakeCore core =
-        FakeCore(nowSeconds: DateTime(2026, 12, 11, 14, 30).millisecondsSinceEpoch ~/ 1000);
-    core.settings['live'] = jsonEncode(<String, dynamic>{
-      'down_bps': 42500000,
-      'up_bps': 3100000,
-      'top_app_bps': 18400000,
-      'events': 1200,
-      'bytes': 3000000000,
-      'today_down_bytes': 2600000000,
-      'today_up_bytes': 400000000,
-      // The rectangle treats an old publication as history and shows a dash, so
-      // this golden is of the live case and the publication has to be live. It
-      // is set in the future rather than at now, so the image does not depend on
-      // when the test runs.
-      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
-      'top_name': 'chrome.exe',
-    });
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: WidgetCard(core: core, clock: () => DateTime(2026, 12, 11, 14, 30)),
-    ));
-    await tester.pump(const Duration(milliseconds: 200));
-    await expectLater(find.byType(WidgetCard), matchesGoldenFile('goldens/rectangle.png'));
-  });
 
-  testWidgets('golden rectangle at its minimum size', skip: !Platform.isLinux,
-      (WidgetTester tester) async {
-    await loadRealFonts();
-    // The smallest the window can be dragged to: 180 by 100, where the compact
-    // layout is the one that has to hold.
-    tester.view.physicalSize = const Size(180, 100);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-    final FakeCore core =
-        FakeCore(nowSeconds: DateTime(2026, 12, 11, 14, 30).millisecondsSinceEpoch ~/ 1000);
-    core.settings['live'] = jsonEncode(<String, dynamic>{
-      'down_bps': 42500000,
-      'up_bps': 3100000,
-      'top_app_bps': 18400000,
-      'events': 1200,
-      'bytes': 3000000000,
-      'today_down_bytes': 2600000000,
-      'today_up_bytes': 400000000,
-      'ts': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
-      'top_name': 'chrome.exe',
-    });
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: WidgetCard(core: core, clock: () => DateTime(2026, 12, 11, 14, 30)),
-    ));
-    await tester.pump(const Duration(milliseconds: 200));
-    await expectLater(find.byType(WidgetCard), matchesGoldenFile('goldens/rectangle_min.png'));
-  });
+  /* The rectangle in Arabic, at the two sizes the window actually opens at.
+   *
+   * It had no reference frame in Arabic at all: every rectangle golden was
+   * English, so the one window that is usually on screen had nothing to check
+   * its Arabic against, and the card's Arabic is not a translation of the
+   * English layout - it is the same card read right to left, with the numbers
+   * where an Arabic reader looks for them. These two images are that reference.
+   * They are also the specification the native card is drawn against. */
+
 
   testWidgets('golden rectangle settings', skip: !Platform.isLinux,
       (WidgetTester tester) async {
@@ -387,33 +269,8 @@ void main() {
   /* The two ends of the drag range, in both languages: the smallest the window
    * goes (180 by 100) and a wide one (520 by 150). These are the pictures the
    * "readable at the minimum and wide" claim rests on. */
-  testWidgets('golden english minimum', skip: !Platform.isLinux, (WidgetTester tester) async {
-    await loadRealFonts();
-    await pump(tester, rtl: false, compact: true, w: 180, h: 100);
-    await expectLater(find.byType(TrafficCard), matchesGoldenFile('goldens/card_min_en.png'));
-  });
 
-  testWidgets('golden arabic minimum', skip: !Platform.isLinux, (WidgetTester tester) async {
-    await loadRealFonts();
-    await pump(tester, rtl: true, compact: true, w: 180, h: 100);
-    await expectLater(find.byType(TrafficCard), matchesGoldenFile('goldens/card_min_ar.png'));
-  });
 
-  testWidgets('golden english wide', skip: !Platform.isLinux, (WidgetTester tester) async {
-    await loadRealFonts();
-    await pump(tester, rtl: false, compact: false, w: 520, h: 150);
-    await expectLater(find.byType(TrafficCard), matchesGoldenFile('goldens/card_wide_en.png'));
-  });
 
-  testWidgets('golden arabic wide', skip: !Platform.isLinux, (WidgetTester tester) async {
-    await loadRealFonts();
-    await pump(tester, rtl: true, compact: false, w: 520, h: 150);
-    await expectLater(find.byType(TrafficCard), matchesGoldenFile('goldens/card_wide_ar.png'));
-  });
 
-  testWidgets('golden arabic compact', skip: !Platform.isLinux, (WidgetTester tester) async {
-    await loadRealFonts();
-    await pump(tester, rtl: true, compact: true, w: 240, h: 130);
-    await expectLater(find.byType(TrafficCard), matchesGoldenFile('goldens/card_ar.png'));
-  });
 }

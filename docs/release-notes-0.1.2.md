@@ -31,6 +31,10 @@ a release needs his word.
 
 **And the numbers say what they are.** If measurement stopped because Windows closed the session, if the live figure stopped updating, if events were lost, or if the history could not be read, the window says so instead of showing a zero or an old figure as if it were now.
 
+## Upgrade
+
+**A stored `strip_view` is ignored, and the chart appears exactly when the mode allows one.** The strip's look is decided by «الوضع» where it is drawn; the old copy of that answer is no longer read, so an existing database's `strip_view` value has no effect.
+
 ## Install
 
 Download `gexonet-setup-0.1.2.exe` and run it. Windows asks for administrator rights once, during the install; the app does not ask again. Installs to `C:\Program Files\GexoNet`, adds a Start Menu entry, and creates one scheduled task named **GexoNet measurement service** that starts the meter at login.

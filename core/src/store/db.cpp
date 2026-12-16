@@ -454,7 +454,7 @@ bool Database::topApps(int64_t from_ts, int64_t to_ts, int limit, std::vector<Ap
   return true;
 }
 
-bool Database::appSeries(uint32_t app_id, int64_t from_ts, int64_t to_ts,
+bool Database::appSeries(int64_t app_id, int64_t from_ts, int64_t to_ts,
                          int64_t granularity_seconds, std::vector<MinuteRow>* out,
                          std::string* error) const {
   if (!out) return false;
@@ -465,19 +465,32 @@ bool Database::appSeries(uint32_t app_id, int64_t from_ts, int64_t to_ts,
   }
   if (granularity_seconds <= 0) granularity_seconds = 60;
 
-  const char* sql =
-      "SELECT (ts_minute/?3)*?3 AS bucket, direction, SUM(bytes), SUM(packets)"
-      " FROM samples_minute WHERE app_id = ?1 AND ts_minute >= ?2 AND ts_minute < ?4"
-      " GROUP BY bucket, direction ORDER BY bucket";
+  /* Every program when no program was named: the rectangle's half hour is the
+   * machine's traffic, and asking for app_id 0 asked for the unattributed row
+   * alone - which drew an empty chart on a busy machine. */
+  const bool every_program = app_id < 0;
+  const char* sql = every_program
+      ? "SELECT (ts_minute/?2)*?2 AS bucket, direction, SUM(bytes), SUM(packets)"
+        " FROM samples_minute WHERE ts_minute >= ?1 AND ts_minute < ?3"
+        " GROUP BY bucket, direction ORDER BY bucket"
+      : "SELECT (ts_minute/?3)*?3 AS bucket, direction, SUM(bytes), SUM(packets)"
+        " FROM samples_minute WHERE app_id = ?1 AND ts_minute >= ?2 AND ts_minute < ?4"
+        " GROUP BY bucket, direction ORDER BY bucket";
   sqlite3_stmt* st = nullptr;
   if (sqlite3_prepare_v2(db_, sql, -1, &st, nullptr) != SQLITE_OK) {
     if (error) *error = SqlError(db_, "preparing the series query");
     return false;
   }
-  sqlite3_bind_int64(st, 1, static_cast<int64_t>(app_id));
-  BindInt64(st, 2, from_ts);
-  BindInt64(st, 3, granularity_seconds);
-  BindInt64(st, 4, to_ts);
+  if (every_program) {
+    BindInt64(st, 1, from_ts);
+    BindInt64(st, 2, granularity_seconds);
+    BindInt64(st, 3, to_ts);
+  } else {
+    sqlite3_bind_int64(st, 1, app_id);
+    BindInt64(st, 2, from_ts);
+    BindInt64(st, 3, granularity_seconds);
+    BindInt64(st, 4, to_ts);
+  }
   while (sqlite3_step(st) == SQLITE_ROW) {
     MinuteRow row;
     row.ts_minute = sqlite3_column_int64(st, 0);

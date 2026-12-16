@@ -13,107 +13,14 @@
 #include <string>
 
 #include "flutter_window.h"
+#include "native_card.h"
 #include "overlay_behavior.h"
 #include "win/desktop_settings.h"
 #include "win/firewall.h"
 #include "utils.h"
 
-/* Starts the rectangle in its own process; defined below. */
-HANDLE StartWidgetProcess();
-
-namespace {
-
-/* The rectangle has no frame, so Windows has nothing to grab and the hit test is
- * the frame. Six pixels in from the left and right sides is the width handle:
- * the system draws the resize cursor there and runs the drag itself. The top and
- * bottom bands answer HTBORDER, which is a place that does nothing, because the
- * height follows the content and is not his to drag. Everywhere else stays a
- * client area, so the card's own close button and links keep their clicks
- * instead of turning the body into a title bar.
- *
- * Both edges work, so the side a person grabs is the side the edge is on,
- * whichever direction the window is reading in. */
-constexpr int kWidthHandle = 6;
-WNDPROC g_widget_previous_proc = nullptr;
-
-bool ClickThroughOn(HWND window) {
-  return (::GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TRANSPARENT) != 0;
-}
-
-gx::WidgetPlacement PlacementOfWindow(HWND window) {
-  RECT rect = {};
-  ::GetWindowRect(window, &rect);
-  gx::WidgetPlacement p;
-  p.x = rect.left;
-  p.y = rect.top;
-  p.width = rect.right - rect.left;
-  p.height = rect.bottom - rect.top;
-  return p;
-}
-
-/* Saves where it is and how wide it is, keeping the switches it was given: the
- * placement read back carries them, and a drag must not reset a preference. */
-void SaveWindowPlacement(HWND window) {
-  const std::vector<gx::MonitorRect> monitors = overlay::QueryMonitorRects();
-  gx::WidgetPlacement saved = overlay::LoadPlacement(monitors);
-  const gx::WidgetPlacement now = gx::WidgetGeometry::restore(PlacementOfWindow(window), monitors);
-  saved.x = now.x;
-  saved.y = now.y;
-  saved.width = now.width;
-  saved.height = now.height;
-  overlay::SavePlacement(saved);
-}
-
-LRESULT CALLBACK WidgetWindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
-  switch (message) {
-    case WM_NCHITTEST: {
-      /* Ignoring the mouse is the one mode where the window must not answer at
-       * all, or the width handle would take clicks it promised to pass on. */
-      if (ClickThroughOn(window)) return HTTRANSPARENT;
-      const POINT cursor{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
-      RECT rect = {};
-      ::GetWindowRect(window, &rect);
-      if (cursor.y >= rect.top && cursor.y < rect.bottom) {
-        if (std::abs(cursor.x - rect.left) <= kWidthHandle) return HTLEFT;
-        if (std::abs(cursor.x - (rect.right - 1)) <= kWidthHandle) return HTRIGHT;
-      }
-      if (cursor.x >= rect.left && cursor.x < rect.right &&
-          (std::abs(cursor.y - rect.top) <= kWidthHandle ||
-           std::abs(cursor.y - (rect.bottom - 1)) <= kWidthHandle)) {
-        return HTBORDER;
-      }
-      break;
-    }
-    case WM_SIZING: {
-      RECT* proposed = reinterpret_cast<RECT*>(lparam);
-      const int edge = static_cast<int>(wparam);
-      if (edge != WMSZ_LEFT && edge != WMSZ_RIGHT) return TRUE;
-      RECT current = {};
-      ::GetWindowRect(window, &current);
-      const std::vector<gx::MonitorRect> monitors = overlay::QueryMonitorRects();
-      const gx::WidgetPlacement resized = gx::WidgetGeometry::resizeFromEdge(
-          PlacementOfWindow(window),
-          edge == WMSZ_LEFT ? gx::WidgetGeometry::WidthEdge::Left
-                            : gx::WidgetGeometry::WidthEdge::Right,
-          proposed->right - proposed->left, monitors);
-      proposed->left = resized.x;
-      proposed->right = resized.x + resized.width;
-      /* The height is not part of the drag. */
-      proposed->top = current.top;
-      proposed->bottom = current.bottom;
-      return TRUE;
-    }
-    case WM_EXITSIZEMOVE: {
-      SaveWindowPlacement(window);
-      break;
-    }
-    default:
-      break;
-  }
-  return ::CallWindowProcW(g_widget_previous_proc, window, message, wparam, lparam);
-}
-
-}  // namespace
+/* Starts the rectangle, a native window in this process; defined below. */
+bool StartWidgetWindow();
 
 namespace {
 
@@ -152,18 +59,16 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
 
-  /* --widget runs the window as the rectangle: frameless, no taskbar entry,
-   * geometry and mode restored from the last run. Without it the app is a
-   * normal window, which is what the dashboard needs. */
-  bool widget_mode = false;
   /* --no-widget exists for the build check that proves the rectangle is on
-   * screen: with it, the check must fail. It is not a user setting. */
+   * screen: with it, the check must fail. It is not a user setting.
+   *
+   * There is no --widget any more. It used to run this same Flutter window as the
+   * rectangle, with a Dart card in it; the rectangle is drawn natively by
+   * native_card.cpp, so that path was a second card nothing launched. The flag is
+   * gone rather than ignored: a launch that still passes it should be noticed. */
   bool start_widget = true;
   for (auto it = command_line_arguments.begin(); it != command_line_arguments.end();) {
-    if (*it == "--widget") {
-      widget_mode = true;
-      it = command_line_arguments.erase(it);
-    } else if (*it == "--no-widget") {
+    if (*it == "--no-widget") {
       start_widget = false;
       it = command_line_arguments.erase(it);
     } else {
@@ -189,11 +94,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
   }
 
-  /* --widget was consumed above to shape the window, and then it was gone: the
-   * Dart side never saw it, so the rectangle's process drew the whole dashboard -
-   * rail, tabs and all - inside the small window. The flag goes to Dart as well
-   * now, because it is the only thing that says which of the two views to build. */
-  if (widget_mode) command_line_arguments.push_back("--widget");
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   /* One meter at a time, machine-wide where possible: two sessions of the same
@@ -204,10 +104,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
    * start would be worse than the bug this closes. */
   HANDLE single = nullptr;
   bool already_running = false;
-  /* Only the dashboard measures, so only the dashboard takes the guard: the
-   * rectangle is a separate process that reads the published figures, and
-   * letting it hold the object would stop the dashboard from starting. */
-  if (!widget_mode) {
+  /* One meter at a time, so the dashboard takes the guard. The rectangle is a
+   * window in this same process and never opens a second one. */
+  {
     single = ::CreateMutexW(nullptr, FALSE, L"Global\\GexoNetDashboard");
     bool used_global = single != nullptr;
     already_running = single != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS;
@@ -241,57 +140,37 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
 
-  gx::WidgetPlacement placement;
-  std::vector<gx::MonitorRect> monitors;
-  if (widget_mode) {
-    monitors = overlay::QueryMonitorRects();
-    placement = overlay::LoadPlacement(monitors);
-    origin = Win32Window::Point(placement.x, placement.y);
-    size = Win32Window::Size(placement.width, placement.height);
-  }
-
   /* The rectangle and the dashboard were both called "gexonet", and relaunching
    * the app finds a window by that name to bring forward. With both named the
    * same it could raise the rectangle instead of the dashboard, which is no use
    * when the rectangle is ignoring the mouse. */
-  if (!window.Create(widget_mode ? L"gexonet-rectangle" : L"gexonet", origin, size)) {
+  if (!window.Create(L"gexonet", origin, size)) {
     return EXIT_FAILURE;
   }
+  gxcard::Trace("the dashboard window is created");
   /* The rectangle is the product, so closing the dashboard hides it rather than
    * ending the app: measurement carries on and the rectangle stays on screen.
    * Quit is a button in the window, which ends the process and the rectangle
    * with it. */
-  window.SetQuitOnClose(widget_mode);
+  window.SetQuitOnClose(false);
 
-  if (widget_mode) {
-    HWND handle = window.GetHandle();
-    overlay::ApplyFramelessStyles(handle);
-    /* The hit test above becomes the frame the styles just removed. */
-    g_widget_previous_proc = reinterpret_cast<WNDPROC>(::SetWindowLongPtrW(
-        handle, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(WidgetWindowProc)));
-    overlay::SetAlwaysOnTop(handle, placement.always_on_top);
-    overlay::SetOnDesktop(handle, placement.on_desktop);
-    overlay::SetClickThrough(handle, placement.click_through);
-    /* A one second timer wakes the loop so the fullscreen check runs even when
-     * nothing else is happening. */
-    ::SetTimer(handle, 1, 1000, nullptr);
-  }
-
-  /* The rectangle runs as its own process, in a job object so it can never
-   * outlive the dashboard that started it. */
-  HANDLE widget_job = nullptr;
+  /* The rectangle is a window in this process, drawn natively: a second Flutter
+   * engine in one process faulted flutter_windows.dll the moment a window
+   * changed visibility, and a second process is a second entry in Task Manager,
+   * which is the thing he objected to. */
+  bool widget_started = false;
   /* Read before starting anything, so a hidden rectangle never flashes on
    * screen at launch waiting for the first check a second later. */
   bool applied_visible = true;
-  if (!widget_mode) {
+  {
     gx::DesktopSettings start_settings;
     std::string start_error;
     if (gx::LoadDesktopSettings(&start_settings, &start_error)) {
       applied_visible = start_settings.rectangle_visible;
     }
   }
-  if (!widget_mode && start_widget && applied_visible) {
-    widget_job = StartWidgetProcess();
+  if (start_widget && applied_visible) {
+    widget_started = StartWidgetWindow();
   }
 
   /* Ctrl+Alt+L gives the rectangle its mouse back; Ctrl+Alt+G brings the
@@ -307,7 +186,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
    * whether the key was actually ours. */
   bool hotkey_mouse_back_ok = false;
   bool hotkey_dashboard_ok = false;
-  if (!widget_mode) {
+  {
     hotkey_mouse_back_ok =
         ::RegisterHotKey(window.GetHandle(), kHotkeyMouseBack, MOD_CONTROL | MOD_ALT, 'L') != FALSE;
     hotkey_dashboard_ok =
@@ -367,7 +246,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     if (HWND rectangle = ::FindWindowW(nullptr, L"gexonet-rectangle")) {
       ::ShowWindow(rectangle, SW_SHOW);
     } else {
-      widget_job = StartWidgetProcess();
+      widget_started = StartWidgetWindow();
     }
   };
   const UINT kGexoAction = WM_APP + 2;
@@ -390,7 +269,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     if (chosen == kTrayShowRectangle) do_show_rectangle();
     if (chosen == kTrayExit) do_exit();
   };
-  if (!widget_mode) {
+  {
     tray.cbSize = sizeof(tray);
     tray.hWnd = window.GetHandle();
     tray.uID = 1;
@@ -406,23 +285,15 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
    * showing, hiding and starting. Nothing here stops the meter. */
   ULONGLONG last_visible_check = 0;
 
-  bool hidden_for_fullscreen = false;
-  bool hide_on_fullscreen = widget_mode ? overlay::LoadHideOnFullscreen() : false;
-  /* What is applied right now, so a setting changed from the dashboard can be
-   * applied without restarting the rectangle. */
-  bool applied_topmost = widget_mode && placement.always_on_top;
-  bool applied_desktop = widget_mode && placement.on_desktop;
-  bool applied_click_through = widget_mode && placement.click_through;
   /* What the core was last told about whether anything is on screen. */
   bool published_visible = true;
-  ULONGLONG last_fullscreen_check = 0;
 
   ::MSG msg;
   while (::GetMessage(&msg, nullptr, 0, 0)) {
     /* Closing the dashboard hides it; the app keeps measuring and the rectangle
      * stays where it is. */
     if (msg.message == WM_HOTKEY) {
-      if (msg.wParam == kHotkeyMouseBack && !widget_mode) {
+      if (msg.wParam == kHotkeyMouseBack) {
         gx::DesktopSettings settings;
         std::string settings_error;
         if (gx::LoadDesktopSettings(&settings, &settings_error)) {
@@ -435,13 +306,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
             ::SetForegroundWindow(rectangle);
           }
         }
-      } else if (msg.wParam == kHotkeyDashboard && !widget_mode) {
+      } else if (msg.wParam == kHotkeyDashboard) {
         ::ShowWindow(window.GetHandle(), SW_SHOW);
         ::SetForegroundWindow(window.GetHandle());
       }
       continue;
     }
-    if (!widget_mode && ::GetTickCount64() - last_visible_check >= 1000) {
+    if (::GetTickCount64() - last_visible_check >= 1000) {
       last_visible_check = ::GetTickCount64();
       gx::DesktopSettings visible_settings;
       std::string visible_error;
@@ -451,8 +322,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
         if (applied_visible) {
           if (HWND rectangle = ::FindWindowW(nullptr, L"gexonet-rectangle")) {
             ::ShowWindow(rectangle, SW_SHOW);
-          } else if (!widget_job) {
-            widget_job = StartWidgetProcess();
+          } else if (!widget_started) {
+            widget_started = StartWidgetWindow();
           }
         } else if (HWND rectangle = ::FindWindowW(nullptr, L"gexonet-rectangle")) {
           ::ShowWindow(rectangle, SW_HIDE);
@@ -464,6 +335,16 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
        * core knows about timers, and a flag nothing reads is worse than no
        * flag. Written only when it changes, so the registry is not touched
        * every second. */
+      /* Whether the dashboard is on screen, written down when it changes: with
+       * the rectangle in this process, a dashboard that disappeared is either
+       * hidden or destroyed and the two read the same from outside. */
+      const bool dashboard_visible = ::IsWindowVisible(window.GetHandle()) != 0;
+      static bool dashboard_was_visible = dashboard_visible;
+      if (dashboard_visible != dashboard_was_visible) {
+        dashboard_was_visible = dashboard_visible;
+        gxcard::Trace(dashboard_visible ? "the dashboard is visible"
+                                        : "the dashboard is not visible");
+      }
       const bool any_visible =
           ::IsWindowVisible(window.GetHandle()) != 0 ||
           ::IsWindowVisible(::FindWindowW(nullptr, L"gexonet-rectangle")) != 0;
@@ -477,115 +358,45 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
         }
       }
     }
-    if (!widget_mode && msg.message == kGexoAction) {
+    if (msg.message == kGexoAction) {
       if (msg.wParam == kActionExit) do_exit();
       if (msg.wParam == kActionStop) do_stop();
       continue;
     }
-    if (!widget_mode && msg.message == kTrayMessage && msg.hwnd == window.GetHandle()) {
+    if (msg.message == kTrayMessage && msg.hwnd == window.GetHandle()) {
       if (msg.lParam == WM_LBUTTONDBLCLK) show_dashboard();
       if (msg.lParam == WM_RBUTTONUP || msg.lParam == WM_CONTEXTMENU) tray_menu();
       continue;
     }
-    if (!widget_mode && msg.message == WM_CLOSE && msg.hwnd == window.GetHandle()) {
+    if (msg.message == WM_CLOSE && msg.hwnd == window.GetHandle()) {
       /* Closing the window is not Exit, and it never was: it hides the window
        * and measurement carries on, with the tray icon still there. Exit is the
        * separate act, and that is the one his setting governs. */
+      gxcard::Trace("dashboard close -> hide");
       ::ShowWindow(window.GetHandle(), SW_HIDE);
       continue;
-    }
-    if (widget_mode && ::GetTickCount64() - last_fullscreen_check >= 1000) {
-      last_fullscreen_check = ::GetTickCount64();
-      hidden_for_fullscreen = overlay::UpdateFullscreenVisibility(
-          window.GetHandle(), hide_on_fullscreen, hidden_for_fullscreen);
-      /* The dashboard writes these; the rectangle applies them as they change. */
-      gx::DesktopSettings settings;
-      std::string settings_error;
-      if (gx::LoadDesktopSettings(&settings, &settings_error)) {
-        if (settings.always_on_top != applied_topmost) {
-          applied_topmost = settings.always_on_top;
-          overlay::SetAlwaysOnTop(window.GetHandle(), applied_topmost);
-        }
-        if (settings.on_desktop != applied_desktop) {
-          applied_desktop = settings.on_desktop;
-          overlay::SetOnDesktop(window.GetHandle(), applied_desktop);
-        }
-        if (settings.click_through != applied_click_through) {
-          applied_click_through = settings.click_through;
-          overlay::SetClickThrough(window.GetHandle(), applied_click_through);
-        }
-        hide_on_fullscreen = settings.hide_on_fullscreen;
-      }
-
-      /* Remember the rectangle's place as it changes. Saving only at exit was
-       * never enough: the widget is closed by the dashboard's job object, which
-       * kills it without letting it run any last code, so a resized rectangle
-       * forgot its size every time. */
-      RECT now_rect = {};
-      if (::GetWindowRect(window.GetHandle(), &now_rect)) {
-        if (now_rect.left != placement.x || now_rect.top != placement.y ||
-            now_rect.right - now_rect.left != placement.width ||
-            now_rect.bottom - now_rect.top != placement.height) {
-          placement.x = now_rect.left;
-          placement.y = now_rect.top;
-          placement.width = now_rect.right - now_rect.left;
-          placement.height = now_rect.bottom - now_rect.top;
-          overlay::SavePlacement(placement);
-        }
-      }
     }
     ::TranslateMessage(&msg);
     ::DispatchMessage(&msg);
   }
 
-  if (widget_mode) {
-    /* Remember where it ended up, so the next run opens in the same place. */
-    RECT rect = {};
-    if (::GetWindowRect(window.GetHandle(), &rect)) {
-      placement.x = rect.left;
-      placement.y = rect.top;
-      placement.width = rect.right - rect.left;
-      placement.height = rect.bottom - rect.top;
-    }
-    overlay::SavePlacement(placement);
-  }
-
   if (tray_added) {
     ::Shell_NotifyIconW(NIM_DELETE, &tray);
   }
-  if (widget_job) ::CloseHandle(widget_job);
   if (single) ::CloseHandle(single);
   ::CoUninitialize();
   return EXIT_SUCCESS;
 }
 
-/* Starts the rectangle: this same program with --widget, in a job object so it
- * closes when the dashboard closes. */
-HANDLE StartWidgetProcess() {
-  wchar_t self[MAX_PATH] = {0};
-  if (::GetModuleFileNameW(nullptr, self, MAX_PATH) == 0) return nullptr;
-  wchar_t command[MAX_PATH + 32] = {0};
-  std::swprintf(command, MAX_PATH + 32, L"\"%s\" --widget", self);
-
-  STARTUPINFOW startup;
-  std::memset(&startup, 0, sizeof(startup));
-  startup.cb = sizeof(startup);
-  PROCESS_INFORMATION process;
-  std::memset(&process, 0, sizeof(process));
-  if (!::CreateProcessW(nullptr, command, nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr,
-                        nullptr, &startup, &process)) {
-    return nullptr;
+/* Starts the rectangle: one native window in this process, drawn from the
+ * figures the dashboard publishes. */
+bool StartWidgetWindow() {
+  if (::FindWindowW(nullptr, L"gexonet-rectangle") != nullptr) return true;
+  std::string error;
+  if (gxcard::CreateNative(&error) == nullptr) {
+    const std::string line = "the rectangle window could not be created: " + error;
+    gxcard::Trace(line.c_str());
+    return false;
   }
-
-  HANDLE job = ::CreateJobObjectW(nullptr, nullptr);
-  if (job) {
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits;
-    std::memset(&limits, 0, sizeof(limits));
-    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-    ::SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
-    ::AssignProcessToJobObject(job, process.hProcess);
-  }
-  ::CloseHandle(process.hThread);
-  ::CloseHandle(process.hProcess);
-  return job;
+  return true;
 }

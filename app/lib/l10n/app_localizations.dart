@@ -671,29 +671,11 @@ abstract class AppLocalizations {
   /// **'Appearance'**
   String get appearanceSection;
 
-  /// No description provided for @stripShows.
-  ///
-  /// In en, this message translates to:
-  /// **'What the strip shows'**
-  String get stripShows;
-
   /// No description provided for @stripShowsFigures.
   ///
   /// In en, this message translates to:
   /// **'The figures'**
   String get stripShowsFigures;
-
-  /// No description provided for @stripShowsFiguresProgram.
-  ///
-  /// In en, this message translates to:
-  /// **'The figures and the program'**
-  String get stripShowsFiguresProgram;
-
-  /// No description provided for @stripShowsAll.
-  ///
-  /// In en, this message translates to:
-  /// **'The figures, the program and the chart'**
-  String get stripShowsAll;
 
   /// No description provided for @stripBars.
   ///
@@ -970,6 +952,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing yet'**
   String get stripNothingYet;
+
+  /// No description provided for @stripCollecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Still collecting'**
+  String get stripCollecting;
 
   /// No description provided for @stripScreenBody.
   ///

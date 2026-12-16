@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexonet/app_state.dart';
 import 'package:gexonet/main.dart';
-import 'package:gexonet/theme/appearance.dart';
 
 import 'support/fake_core.dart';
 
@@ -48,7 +47,7 @@ void main() {
   testWidgets('Start is dead until a mode is chosen, then writes it',
       (WidgetTester tester) async {
     final FakeCore core = newInstall();
-    final AppState state = await pumpFirstRun(tester, core);
+    await pumpFirstRun(tester, core);
 
     final Finder start = find.widgetWithText(FilledButton, 'Start');
     expect(tester.widget<FilledButton>(start).onPressed, isNull);
@@ -60,8 +59,8 @@ void main() {
 
     expect(core.welcomed, isTrue);
     expect(core.mode, 2);
-    // The strip is drawn the way the mode asks in the same step.
-    expect(state.appearance.view, StripView.all);
+    // Nothing is stored for the strip's look: what it draws comes from the
+    // mode where it is drawn.
     // The body is gone: the dashboard it replaced is back.
     expect(find.text('What matters to you about your internet?'), findsNothing);
   });
@@ -69,7 +68,7 @@ void main() {
   testWidgets('choosing What is left asks for the package before it promises anything',
       (WidgetTester tester) async {
     final FakeCore core = newInstall();
-    final AppState state = await pumpFirstRun(tester, core);
+    await pumpFirstRun(tester, core);
 
     await tester.tap(find.text("What's left"));
     await tester.pumpAndSettle();
@@ -92,7 +91,6 @@ void main() {
     expect(core.limits.first['bytes'], 120000000000);
     expect(core.limits.first['anchor_day'], 17);
     expect(core.limits.first['period'], 1);
-    expect(state.appearance.view, StripView.figuresAndProgram);
   });
 
   testWidgets('skipping the package says what it costs and leaves it empty',

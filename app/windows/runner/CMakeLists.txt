@@ -9,6 +9,7 @@ project(runner LANGUAGES CXX)
 add_executable(${BINARY_NAME} WIN32
   "flutter_window.cpp"
   "main.cpp"
+  "native_card.cpp"
   "overlay_behavior.cpp"
   "utils.cpp"
   "win32_window.cpp"
@@ -30,6 +31,11 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_BUILD=${FLUTT
 # Disable Windows macros that collide with C++ standard library functions.
 target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 
+# Source files are UTF-8. Without this, MSVC reads them as the system code page
+# and every non-ASCII literal in the runner - the Arabic words on the card - is
+# compiled into code points no font has.
+target_compile_options(${BINARY_NAME} PRIVATE "/utf-8")
+
 # Add dependency libraries and include directories. Add any application-specific
 # dependencies here.
 # runner.exe.manifest is deliberately not part of the build: linking failed with
@@ -44,10 +50,12 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 # The widget geometry rules are shared with the native core and tested there,
 # so the runner compiles the same file instead of keeping a second copy.
 target_sources(${BINARY_NAME} PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../../core/src/win/text_shaping.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../../core/src/win/card_text.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../../core/src/common/widget_geometry.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../../core/src/win/desktop_settings.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../../core/src/win/firewall.cpp")
-target_link_libraries(${BINARY_NAME} PRIVATE "ole32.lib" "oleaut32.lib")
+target_link_libraries(${BINARY_NAME} PRIVATE "ole32.lib" "oleaut32.lib" "dwrite.lib")
 target_include_directories(${BINARY_NAME} PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/../../../core/src")
 

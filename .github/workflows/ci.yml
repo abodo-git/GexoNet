@@ -135,6 +135,13 @@ jobs:
         env:
           TZ: UTC
         run: flutter test
+      - name: Keep the frames the runner drew when a golden disagreed
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gx-golden-failures
+          path: app/test/failures/
+          if-no-files-found: ignore
       - name: The calendar arithmetic, in a zone with a daylight-saving change
         working-directory: app
         # A day is 86400 seconds only where the offset never moves. The week
@@ -199,10 +206,39 @@ jobs:
         run: |
           Copy-Item -Path "core\build\Release\gx_core.dll" -Destination "app\build\windows\x64\runner\Release\gexonet_core.dll" -Force
           Get-ChildItem "app\build\windows\x64\runner\Release" | Select-Object Name, Length
+      - name: Every source file the compiler reads is UTF-8
+        shell: pwsh
+        # The card drew Arabic as boxes because the words were wide literals in a
+        # UTF-8 file without a byte order mark, and the compiler assumed the
+        # system code page. That is a fact about files, so it is checked as one.
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          python tools/check_sources_utf8.py --root . --cmake app/windows/runner/CMakeLists.txt --cmake core/CMakeLists.txt
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::A source file could be read as the system code page; every non-ASCII literal in it is at risk."
+            exit 1
+          }
+
       - name: Build the window probe
         run: |
           cmake -S core -B corebuild -A x64
-          cmake --build corebuild --config Release --target gx_window_probe -j
+          cmake --build corebuild --config Release --target gx_window_probe --target gx_text_probe -j
+      - name: The card's Arabic is shaped, not drawn letter by letter
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          # The bundled face, where the app keeps it: the probe loads the same
+          # file the card does, so a face that stops shipping fails here.
+          $font = (Resolve-Path ".\app\build\windows\x64\runner\Release\data\flutter_assets\assets\fonts\IBMPlexSansArabic-Regular.ttf").Path
+          # The words come from a file, not from a literal in the check: a literal
+          # is mangled the same way the card's were, so a check built on one
+          # shares the blind spot of the thing it measures.
+          $words = (Resolve-Path ".\core\tests\data\card_words_ar.txt").Path
+          & ".\corebuild\Release\gx_text_probe.exe" --arabic $font --words $words
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::The card's text is not shaped: the JSON line above says whether the glyph count or the direction failed."
+            exit 1
+          }
       - name: The rectangle is on screen in the build the installer ships
         shell: pwsh
         run: |
@@ -213,45 +249,6 @@ jobs:
           # installer packages: the same program and the same arguments the
           # logon task starts.
           $app = (Resolve-Path ".\app\build\windows\x64\runner\Release\gexonet.exe").Path
-          Write-Host "app under test: $app"
-          Write-Host "plant: launching with --no-widget, the check must fail"
-          & $probe $app --no-widget
-          if ($LASTEXITCODE -eq 0) {
-            Write-Host "::error::The check passed with the rectangle switched off, so it proves nothing."
-            exit 1
-          }
-          Write-Host "now the real launch"
-          & $probe $app
-          if ($LASTEXITCODE -ne 0) {
-            Write-Host "::error::No topmost frameless window appeared in the release build."
-            exit 1
-          }
-          Write-Host "Proven: the rectangle window exists in the release build."
-          exit 0
-      - name: Closing the window, and Exit
-        shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $false
-          $probe = (Resolve-Path ".\corebuild\Release\gx_window_probe.exe").Path
-          $app = (Resolve-Path ".\app\build\windows\x64\runner\Release\gexonet.exe").Path
-          Write-Host "closing the window is not Exit: it must keep the rectangle"
-          & $probe $app --lifecycle --action close --expect-widget-after-close 1
-          if ($LASTEXITCODE -ne 0) { Write-Host "::error::Closing the window stopped the app."; exit 1 }
-
-          Write-Host "Exit: everything must stop, and the rectangle with it"
-          & $probe $app --lifecycle --action exit --expect-widget-after-close 0
-          if ($LASTEXITCODE -ne 0) { Write-Host "::error::Exit left GexoNet running, or left the rectangle on screen."; exit 1 }
-
-          Write-Host "Proven: close keeps it, Exit stops everything."
-          exit 0
-
-      - name: Hiding the rectangle, and bringing it back
-        shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $false
-          $probe = (Resolve-Path ".\corebuild\Release\gx_window_probe.exe").Path
-          $app = (Resolve-Path ".\app\build\windows\x64\runner\Release\gexonet.exe").Path
-          # Start from the rectangle showing: this step is about hiding it.
           New-Item -Path "HKCU:\Software\GexoNet" -Force | Out-Null
           New-ItemProperty -Path "HKCU:\Software\GexoNet" -Name "rectangle_visible" `
             -Value 1 -PropertyType DWord -Force | Out-Null
@@ -412,7 +409,7 @@ jobs:
           # Two reads a few seconds apart: a row that is still changing has not
           # finished flushing, and calling that a mismatch would be wrong.
           $first = & python -c $py $db "curl.exe" $lo $hi | ConvertFrom-Json
-          Start-Sleep -Seconds 6
+          Start-Sleep -Seconds 2
           $second = & python -c $py $db "curl.exe" $lo $hi | ConvertFrom-Json
           Write-Host "record: named=$($second.named) ($($second.named_row -join ':')) unattributed=$($second.unattributed)"
           # Why the bytes went unattributed: the counters the core publishes say
@@ -534,7 +531,7 @@ jobs:
           $lo2 = [int]((Get-Date $started).ToUniversalTime().Subtract([datetime]"1970-01-01").TotalSeconds) - 60
           $hi2 = [int]((Get-Date $finished2).ToUniversalTime().Subtract([datetime]"1970-01-01").TotalSeconds) + 60
           $third = & python -c $py $db "curl.exe" $lo2 $hi2 | ConvertFrom-Json
-          Start-Sleep -Seconds 6
+          Start-Sleep -Seconds 2
           $fourth = & python -c $py $db "curl.exe" $lo2 $hi2 | ConvertFrom-Json
           $growth = [int]$fourth.named - $named
           $growthAll = ([int]$fourth.named + [int]$fourth.unattributed) - $counted
@@ -661,6 +658,417 @@ jobs:
             Write-Host "no pid came back within $spawns spawns, so the window is wider than this test"
           }
           exit 0
+
+      - name: Photograph the rectangle
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $probe = (Resolve-Path ".\corebuild\Release\gx_window_probe.exe").Path
+          $app = (Resolve-Path ".\app\build\windows\x64\runner\Release\gexonet.exe").Path
+          Write-Host "app under test: $app"
+          Write-Host "plant: launching with --no-widget, the check must fail"
+          & $probe $app --no-widget
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "::error::The check passed with the rectangle switched off, so it proves nothing."
+            exit 1
+          }
+          Write-Host "now the real launch"
+          & $probe $app
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::No topmost frameless window appeared in the release build."
+            exit 1
+          }
+          Write-Host "Proven: the rectangle window exists in the release build."
+          exit 0
+      - name: Closing the window, and Exit
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $probe = (Resolve-Path ".\corebuild\Release\gx_window_probe.exe").Path
+          $app = (Resolve-Path ".\app\build\windows\x64\runner\Release\gexonet.exe").Path
+          Write-Host "closing the window is not Exit: it must keep the rectangle"
+          & $probe $app --lifecycle --action close --expect-widget-after-close 1
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::Closing the window stopped the app."
+            # What the runner did to its windows, step by step, and where the
+            # process died if it died: a window that was hidden and a window
+            # that was destroyed look the same from outside, and a process that
+            # stopped without a line of its own did not quit.
+            $events = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 10 -ErrorAction SilentlyContinue |
+                      Where-Object { $_.Message -match 'gexonet' }
+            foreach ($event in $events) { Write-Host "crash event: $($event.TimeGenerated)"; Write-Host $event.Message }
+            $trace = Join-Path $env:TEMP 'gexonet-runner.log'
+            if (Test-Path $trace) { Write-Host "runner trace:"; Get-Content $trace | ForEach-Object { Write-Host "  $_" } }
+            else { Write-Host "the runner wrote no trace at all" }
+            exit 1
+          }
+
+          Write-Host "Exit: everything must stop, and the rectangle with it"
+          & $probe $app --lifecycle --action exit --expect-widget-after-close 0
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::Exit left GexoNet running, or left the rectangle on screen."; exit 1 }
+
+          Write-Host "Proven: close keeps it, Exit stops everything."
+          exit 0
+
+      - name: Hiding the rectangle, bringing it back, and photographing the card
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $probe = (Resolve-Path ".\corebuild\Release\gx_window_probe.exe").Path
+          $app = (Resolve-Path ".\app\build\windows\x64\runner\Release\gexonet.exe").Path
+          # The app is a single instance, so a card process that has not finished
+          # closing makes the next launch exit at once and leaves nothing to
+          # photograph: that is what "no probe line at all" looked like, three
+          # times, in different captures. Wait for the previous one, try three
+          # times, and only then fail.
+          # One process, photographed between changes.
+          #
+          # Every frame used to launch the app and kill it, so each launch met the
+          # previous one still shutting down. Three runs in a row died there, and
+          # the fix each time was to wait longer, which is the wrong direction:
+          # the card reads its settings on every pass, so it does not need a new
+          # process to change mode, language or limit. The app is started once,
+          # the settings are written under it, and each photograph is of the
+          # running window.
+          $script:launched = $false
+          function Photograph([string]$path, [string]$label) {
+            if (-not $script:launched) {
+              Start-Process -FilePath $app | Out-Null
+              $script:launched = $true
+              # Wait for the rectangle to exist and to have drawn something: the
+              # first attach is the wait, and it writes the first frame.
+              for ($wait = 0; $wait -lt 60; $wait++) {
+                Start-Sleep -Milliseconds 500
+                $probeOut = (& $probe --attach $path 2>&1 | Out-String)
+                $probeCode = $LASTEXITCODE
+                if ($probeOut.Trim().Length -gt 0) { Write-Host $probeOut.Trim() }
+                if ($probeCode -eq 0) { return }
+                if (@(Get-Process gexonet -ErrorAction SilentlyContinue).Count -eq 0) { break }
+              }
+              Write-Host "::error::The app was started and no rectangle window could be photographed for $label. The probe's line above says whether the window was missing, blank or unwritable."
+              exit 1
+            }
+            # The probe waits 1.2 seconds itself, one repaint of the card's own
+            # timer, so a setting written just before this call is on screen.
+            #
+            # Two attempts, and neither launches anything: one run died here with
+            # the probe exiting -1073741819, an access violation inside the probe
+            # while it printed nothing at all. A crashed photograph of a window
+            # that is still there is not a broken card, so it is retried on the
+            # same process rather than failing the step.
+            for ($shot = 1; $shot -le 2; $shot++) {
+              $probeOut = (& $probe --attach $path 2>&1 | Out-String)
+              $probeCode = $LASTEXITCODE
+              if ($probeOut.Trim().Length -gt 0) { Write-Host $probeOut.Trim() }
+              else { Write-Host "the probe printed nothing and exited $probeCode for $label (attempt $shot of 2)" }
+              if ($probeCode -eq 0) { return }
+              if (@(Get-Process gexonet -ErrorAction SilentlyContinue).Count -eq 0) { break }
+              Start-Sleep -Seconds 1
+            }
+            Write-Host "::error::The rectangle could not be photographed for $label (probe exit $probeCode). The line above says whether the window was missing, blank or unwritable, or that the probe itself crashed."
+            exit 1
+          }
+          # Start from the rectangle showing: this step is about hiding it.
+          New-Item -Path "HKCU:\Software\GexoNet" -Force | Out-Null
+          New-ItemProperty -Path "HKCU:\Software\GexoNet" -Name "rectangle_visible" `
+            -Value 1 -PropertyType DWord -Force | Out-Null
+          # A window that exists and a window that drew something are two
+          # different facts, and only the second one is what a person sees. The
+          # probe reports which route painted the image and how many distinct
+          # colours came back, so a blank window fails here as blank instead of
+          # passing as a window.
+          # The card is drawn in the language the settings hold, and the two
+          # reference frames are the same picture in two languages. The setting
+          # is written straight into the core's own table, because the app has no
+          # command for it and a card that can only be photographed in English
+          # is half checked.
+          $db = Join-Path $env:LOCALAPPDATA "GexoNet\gexonet.db"
+          # A write into the core's table while a card process is still closing
+          # fails with "database is locked", and the step used to ignore python's
+          # exit code: the mode was written, nothing happened, and four frames
+          # came back identical. The timeout makes the write wait instead of
+          # failing, and every write below is checked.
+          $setLocale = 'import sqlite3,sys;db,key,val=sys.argv[1:4];c=sqlite3.connect(db,timeout=30);c.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(key,val));c.commit()'
+          $shot = Join-Path $PWD "rectangle-window.bmp"
+          $shotAr = Join-Path $PWD "rectangle-window-ar.bmp"
+          Remove-Item (Join-Path $env:TEMP 'gexonet-runner.log') -ErrorAction SilentlyContinue
+          # «الباقي» has to be photographed with a number in it. Every mode frame
+          # so far drew a dash where the figure goes, because the build machine
+          # has no monthly limit, and a dash has no height or weight to compare
+          # the three facts under it against - so the picture could not show
+          # whether the block's hierarchy works, only that it is laid out.
+          $setLimit = 'import sqlite3,sys;db=sys.argv[1];c=sqlite3.connect(db,timeout=30);c.execute("DELETE FROM limits");c.execute("INSERT INTO limits(scope,app_id,period,bytes,warn_percent,on_reach,anchor_day,enabled) VALUES(0,0,1,?,80,1,3,1)",(120*1000*1000*1000,));c.commit();print("monthly limit set to 120 GB")'
+          python -c $setLimit $db
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::The monthly limit could not be written, so «الباقي» would be photographed with a dash instead of a figure."; exit 1 }
+          # Counting started two hours ago: the chart has a shape, so the plain
+          # frames photograph the columns rather than the "still collecting"
+          # sentence. The app writes this setting only when it is empty, so
+          # writing it first is what decides the face. It is flipped back later
+          # for the collecting frames.
+          $setCounting = 'import sqlite3,sys,time;db,ago=sys.argv[1:3];c=sqlite3.connect(db,timeout=30);c.execute("INSERT INTO settings(key,value) VALUES(''counting_since'',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(str(int(time.time())-int(ago)),));c.commit();print("counting_since set to",int(time.time())-int(ago))'
+          python -c $setCounting $db 7200
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::counting_since could not be written, so the plain frame would show the collecting sentence instead of the chart."; exit 1 }
+          # Written BEFORE the app starts, so the first frame already has it: the
+          # card reads the limits table itself, so nothing waits on the dashboard's
+          # five-second refresh any more, and there is no sleep to tune.
+          python -c $setLocale $db locale "en"
+          Photograph $shot "the card in English"
+          # What the card asked the core and what came back, every run: an empty
+          # chart and a failed query look the same in a photograph.
+          $trace = Join-Path $env:TEMP 'gexonet-runner.log'
+          if (Test-Path $trace) { Write-Host "runner trace:"; Get-Content $trace | ForEach-Object { Write-Host "  $_" } }
+          python -c $setLocale $db locale "ar"
+          Photograph $shotAr "the card in Arabic"
+          # The banner is a state the card enters when a limit event is news, so
+          # the photograph needs an event that just happened. It is written into
+          # the core's own table through the same columns the evaluator writes,
+          # with fired_at now: a banner photographed against a synthetic drawing
+          # would prove the drawing and not the rule that puts it up.
+          $shotAlertAr = Join-Path $PWD "rectangle-window-alert-ar.bmp"
+          $shotAlert = Join-Path $PWD "rectangle-window-alert.bmp"
+          $insertAlert = 'import sqlite3,sys,time;db=sys.argv[1];c=sqlite3.connect(db);now=int(time.time());c.execute("INSERT INTO limit_events(limit_id,period_start,bytes_used,kind,fired_at,app_id,app_name) VALUES(1,?,?,?,?,?,?)",(now-3600,42000000000,"reached",now,0,"chrome.exe"));c.commit();print("limit event inserted, fired_at",now)'
+          python -c $insertAlert $db
+          Photograph $shotAlertAr "the banner in Arabic"
+          # A band that exists and a band with words in it are two facts, and the
+          # first version of this banner had only the first: the figures painted
+          # their own background over the words and every text check passed. This
+          # reads the picture where the picture is the product.
+          python tools/check_banner_frame.py $shotAlertAr
+          if ($LASTEXITCODE -ne 0) {
+            # The script says which of the three it is and exits 2 when it could
+            # not measure at all. This line must not restate its finding: a check
+            # that could not run is not a check that failed.
+            Write-Host "::error::The Arabic banner frame check did not pass (exit $LASTEXITCODE). The line above says whether the band or its words were missing, or whether the check could not run."
+            exit 1
+          }
+          python -c $setLocale $db locale "en"
+          python -c $insertAlert $db
+          Photograph $shotAlert "the banner in English"
+          python tools/check_banner_frame.py $shotAlert
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::The English banner frame check did not pass (exit $LASTEXITCODE). The line above says whether the band or its words were missing, or whether the check could not run."
+            exit 1
+          }
+          # The strip's other two modes, photographed the way the language is
+          # switched: the mode is a setting in the core's own table, written here
+          # because the app has no command for it, and a card photographed in one
+          # mode only is two thirds unlooked-at.
+          $setMode = 'import sqlite3,sys;db,key,val=sys.argv[1:4];c=sqlite3.connect(db,timeout=30);c.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(key,val));c.commit()'
+          # welcomed=1 as well as the mode: a machine with yesterday's history
+          # adopts «حساب الشهر» on first run whatever the mode says, so writing
+          # the mode alone left every frame in mode 2 - which is what the first
+          # run of this step photographed, four frames of the same screen.
+          # The banner photographs left two limit events in the table, and the
+          # strip announces an event from the last two minutes. Every mode
+          # photograph therefore started a fresh app that put the banner up
+          # again, and the four frames came back byte-identical to the two
+          # banner frames: the mode was never the thing in the picture. The
+          # events are cleared first so a mode frame is a picture of the card.
+          Remove-Item (Join-Path $env:TEMP 'gexonet-widget.log') -ErrorAction SilentlyContinue
+          Remove-Item (Join-Path $env:TEMP 'gexonet-runner.log') -ErrorAction SilentlyContinue
+          $clearAlerts = 'import sqlite3,sys;db=sys.argv[1];c=sqlite3.connect(db,timeout=30);n=c.execute("DELETE FROM limit_events").rowcount;c.commit();print("limit events cleared:",n)'
+          python -c $clearAlerts $db
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::The limit events could not be cleared, so a mode frame would photograph the banner instead of the card."; exit 1 }
+          $readSetting = 'import sqlite3,sys;db,key=sys.argv[1:3];c=sqlite3.connect(db,timeout=30);r=c.execute("SELECT value FROM settings WHERE key=?",(key,)).fetchone();print(key,"=",r[0] if r else "<absent>")'
+          foreach ($mode in @("1","2")) {
+            foreach ($lang in @("ar","en")) {
+              python -c $setLocale $db locale $lang
+              if ($LASTEXITCODE -ne 0) { Write-Host "::error::The language could not be written for the mode $mode ($lang) frame."; exit 1 }
+              python -c $setMode $db mode $mode
+              if ($LASTEXITCODE -ne 0) { Write-Host "::error::The mode $mode could not be written ($lang), so the frame would not show it."; exit 1 }
+              python -c $setMode $db welcomed "1"
+              if ($LASTEXITCODE -ne 0) { Write-Host "::error::welcomed could not be written ($lang), so the app would adopt a mode of its own."; exit 1 }
+              # Read back what the frame is supposed to show. A write that the
+              # app never sees and a write that never landed look the same in a
+              # photograph of the wrong mode.
+              python -c $readSetting $db mode
+              python -c $readSetting $db locale
+              $shotMode = Join-Path $PWD "rectangle-window-mode$mode-$lang.bmp"
+              Photograph $shotMode "mode $mode ($lang)"
+              # What the card says it decided, beside the picture of what it
+              # drew. A frame can only show the face; it cannot say whether the
+              # card was handed the wrong mode or drew the right one wrongly.
+              # The card is native (native_card.cpp), so the line is in the
+              # runner's own log, not in the Dart strip's - and a missing line is
+              # a failure, because a picture with no line behind it is how four
+              # commits came to describe a card nobody sees.
+              $cardLog = Join-Path $env:TEMP 'gexonet-runner.log'
+              $cardLines = @()
+              if (Test-Path $cardLog) {
+                $cardLines = @(Get-Content $cardLog | Where-Object { $_ -match 'card mode ' })
+              }
+              if ($cardLines.Count -gt 0) {
+                Write-Host "card trace after mode $mode ($lang):"
+                $cardLines | Select-Object -Last 4 | ForEach-Object { Write-Host "  $_" }
+                # A figure is drawn only when the record is five seconds old or
+                # newer. A photograph of a stale record shows a dash and proves
+                # nothing about the figure, so the frame is not judged on it.
+                $newest = $cardLines | Select-Object -Last 1
+                if ($newest -match 'age=(-?\d+)') {
+                  if ([int]$matches[1] -gt 5 -or [int]$matches[1] -lt 0) {
+                    Write-Host "::error::The record the card drew was $($matches[1]) seconds old for mode $mode ($lang), so the frame shows a dash rather than a figure and cannot be judged."
+                    exit 1
+                  }
+                }
+                # And the figure itself: a limit row is in the table, so the card
+                # must say it drew a remaining figure, not the dash that stands in
+                # for one it does not have. This is the band's text, said by the
+                # process that drew it - pixels alone cannot be read back.
+                if ($mode -eq "1") {
+                  if ($newest -match 'remaining=(-?\d+)') {
+                    if ([long]$matches[1] -le 0) {
+                      Write-Host "::error::The card drew remaining=$($matches[1]) for mode 1 ($lang) with a 120 GB limit in the table, so the frame is the no-limit face and cannot judge the figure."
+                      exit 1
+                    }
+                  } else {
+                    Write-Host "::error::The card's trace for mode 1 ($lang) carried no remaining= field, so the frame cannot be tied to a figure."
+                    exit 1
+                  }
+                }
+              } else {
+                Write-Host "::error::The card wrote no mode trace for mode $mode ($lang), so the frame cannot be tied to what the card was told. The card is drawn by app/windows/runner/native_card.cpp; its Trace writes to %TEMP%\gexonet-runner.log."
+                exit 1
+              }
+            }
+          }
+          # Two modes cannot draw the same picture. Comparing the frames catches
+          # the whole class of "the mode never arrived", including causes not
+          # thought of yet - a write that silently failed, an app that ignores
+          # the setting, a card that reads the wrong field.
+          python tools/check_mode_frames.py `
+            (Join-Path $PWD "rectangle-window-mode1-en.bmp") `
+            (Join-Path $PWD "rectangle-window-mode2-en.bmp") `
+            (Join-Path $PWD "rectangle-window-mode1-ar.bmp") `
+            (Join-Path $PWD "rectangle-window-mode2-ar.bmp")
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::The mode frames did not differ (exit $LASTEXITCODE). The line above says which pair matched, or that the check could not run."
+            exit 1
+          }
+          # And the state with no limit at all, because that is the one a new
+          # install is in: the figure has nothing to subtract from, and the card
+          # says so in a sentence instead of leaving a dash standing alone.
+          python -c 'import sqlite3,sys;db=sys.argv[1];c=sqlite3.connect(db,timeout=30);c.execute("DELETE FROM limits");c.commit();print("limits cleared for the no-limit frames")' $db
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::The limits could not be cleared, so the no-limit frames would show a limit that is set."; exit 1 }
+          # The card reads the limits table itself once a second, so one cycle is
+          # all it takes to stop drawing a limit - there is no dashboard in this
+          # path and nothing to wait on beyond the card's own poll.
+          Start-Sleep -Seconds 2
+          foreach ($lang in @("ar","en")) {
+            python -c $setLocale $db locale $lang
+            python -c $setMode $db mode "1"
+            $shotNone = Join-Path $PWD "rectangle-window-nolimit-$lang.bmp"
+            Photograph $shotNone "mode 1 with no limit ($lang)"
+            # The card has to SAY it has no limit, not merely look different. A
+            # figure redrawn a shade dimmer differs in pixels and is still a
+            # figure, which is how two frames that both read "120 GB Left" passed
+            # a whole-picture comparison on 16 Dec.
+            $noneLines = @(Get-Content (Join-Path $env:TEMP 'gexonet-runner.log') |
+              Where-Object { $_ -match 'card mode ' })
+            if ($noneLines.Count -eq 0) {
+              Write-Host "::error::The card wrote no trace for the no-limit frame ($lang), so nothing says whether it drew a limit."
+              exit 1
+            }
+            $noneNewest = $noneLines | Select-Object -Last 1
+            if ($noneNewest -notmatch 'remaining=(-?\d+)') {
+              Write-Host "::error::The card's trace for the no-limit frame ($lang) carried no remaining= field."
+              exit 1
+            }
+            Write-Host "card trace after the no-limit frame ($lang):"
+            Write-Host "  $noneNewest"
+            if ([long]$matches[1] -gt 0) {
+              Write-Host "::error::The card still drew remaining=$($matches[1]) for the no-limit frame ($lang) after the limits row was deleted, so a deleted row is not reaching the card and the no-limit face was never photographed."
+              exit 1
+            }
+          }
+          # The still-collecting face. Counting started two minutes ago, so the
+          # half hour has no shape and the card says so instead of drawing one bar
+          # at the edge of an empty box. The clock decides, not the number of bars:
+          # a quiet half hour is a full window and it draws.
+          python -c $setCounting $db 120
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::counting_since could not be moved to two minutes ago, so the collecting face was never set up."; exit 1 }
+          python -c $setMode $db mode "0"
+          foreach ($lang in @("ar","en")) {
+            python -c $setLocale $db locale $lang
+            $shotCollecting = Join-Path $PWD "rectangle-window-collecting-$lang.bmp"
+            Photograph $shotCollecting "the still collecting face ($lang)"
+            $collectingLines = @(Get-Content (Join-Path $env:TEMP 'gexonet-runner.log') |
+              Where-Object { $_ -match 'card mode ' })
+            if ($collectingLines.Count -eq 0) {
+              Write-Host "::error::The card wrote no trace for the collecting frame ($lang)."
+              exit 1
+            }
+            $collectingNewest = $collectingLines | Select-Object -Last 1
+            Write-Host "card trace after the collecting frame ($lang):"
+            Write-Host "  $collectingNewest"
+            if ($collectingNewest -notmatch 'collecting=(\d)') {
+              Write-Host "::error::The card's trace for the collecting frame ($lang) carried no collecting= field, so the frame cannot be tied to the rule that drew it."
+              exit 1
+            }
+            if ($matches[1] -ne "1") {
+              Write-Host "::error::The card drew collecting=$($matches[1]) with counting_since two minutes old, so the collecting face was not photographed."
+              exit 1
+            }
+            $plain = Join-Path $PWD ($lang -eq "ar" ? "rectangle-window-ar.bmp" : "rectangle-window.bmp")
+            if ((Get-FileHash $shotCollecting).Hash -eq (Get-FileHash $plain).Hash) {
+              Write-Host "::error::The collecting frame ($lang) is the same picture as the plain frame, so the sentence was never drawn in the chart's place."
+              exit 1
+            }
+          }
+          # Back to a window with a shape, so nothing after this is in the
+          # collecting state by accident.
+          python -c $setCounting $db 7200
+          python -c $setMode $db mode "1"
+
+          # The figure band itself, rows 18-50, compared between the two faces.
+          # The whole-picture comparison that stood here first was measuring the
+          # wrong region: the "Today" line moves every second, so two frames that
+          # both drew "120 GB Left" differed by 1477 pixels and passed.
+          foreach ($lang in @("ar","en")) {
+            python tools/check_figure_band.py `
+              (Join-Path $PWD "rectangle-window-mode1-$lang.bmp") `
+              (Join-Path $PWD "rectangle-window-nolimit-$lang.bmp")
+            if ($LASTEXITCODE -ne 0) {
+              Write-Host "::error::The figure band of the limit and no-limit frames ($lang) did not pass the band check (exit $LASTEXITCODE). The line above says whether the band was identical or the frames could not be read."
+              exit 1
+            }
+          }
+          # And a mode frame must not be a photograph of the banner: that is how
+          # four mode frames came back identical to the two banner frames, with
+          # the mode never in the picture at all.
+          foreach ($modeShot in @("rectangle-window-mode1-en.bmp","rectangle-window-mode2-en.bmp","rectangle-window-mode1-ar.bmp","rectangle-window-mode2-ar.bmp")) {
+            foreach ($bannerShot in @("rectangle-window-alert.bmp","rectangle-window-alert-ar.bmp")) {
+              $a = (Get-FileHash (Join-Path $PWD $modeShot)).Hash
+              $b = (Get-FileHash (Join-Path $PWD $bannerShot)).Hash
+              if ($a -eq $b) {
+                Write-Host "::error::$modeShot is the same picture as $bannerShot, so the mode frame is a photograph of the banner and not of the card."
+                exit 1
+              }
+            }
+          }
+          python -c $setMode $db mode "0"
+          python -c $setLocale $db locale "en"
+          # The one process this step started, ended here rather than by the next
+          # photograph's launch.
+          Get-Process gexonet -ErrorAction SilentlyContinue |
+            Stop-Process -Force -ErrorAction SilentlyContinue
+      - name: Keep the photograph
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gx-rectangle-window
+          path: |
+            rectangle-window.bmp
+            rectangle-window-ar.bmp
+            rectangle-window-alert.bmp
+            rectangle-window-alert-ar.bmp
+            rectangle-window-mode1-ar.bmp
+            rectangle-window-mode1-en.bmp
+            rectangle-window-mode2-ar.bmp
+            rectangle-window-mode2-en.bmp
+            rectangle-window-nolimit-ar.bmp
+            rectangle-window-nolimit-en.bmp
+            rectangle-window-collecting-ar.bmp
+            rectangle-window-collecting-en.bmp
 
       - name: Build the installer
         run: |

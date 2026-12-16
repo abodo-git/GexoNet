@@ -78,10 +78,7 @@ TEST(a_colour_that_is_not_a_colour_is_refused) {
   CHECK_EQ(gx::CheckAppearance(appearance), std::string("colour:up"));
 }
 
-TEST(a_view_or_a_bar_shape_outside_the_offered_ones_is_refused) {
-  gx::Appearance appearance;
-  appearance.view = static_cast<gx::StripView>(7);
-  CHECK(!gx::CheckAppearance(appearance).empty());
+TEST(a_bar_shape_outside_the_offered_ones_is_refused) {
   gx::Appearance bars;
   bars.bars = static_cast<gx::BarStyle>(9);
   CHECK(!gx::CheckAppearance(bars).empty());

@@ -278,20 +278,11 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
     final Appearance a = widget.state.appearance;
     if (!_loaded) _syncFromState();
-    /* The mode decides the strip, so this list may not offer a chart the mode
-     * cannot draw. In the two modes without a chart the third option is gone,
-     * and a stored «with chart» shows as the closest thing actually drawn; the
-     * preference itself is kept, so going back to «حساب الشهر» brings the chart
-     * back. Offering the option and then saying "no chart in this mode" under
-     * it made the screen contradict itself. */
-    final bool chartMode = widget.state.mode == 2;
-    final List<(StripView, String)> views = <(StripView, String)>[
-      (StripView.figuresAndProgram, l10n.stripShowsFiguresProgram),
-      if (chartMode) (StripView.all, l10n.stripShowsAll),
-    ];
-    final StripView shownView = !chartMode && a.view == StripView.all
-        ? StripView.figuresAndProgram
-        : a.view;
+    /* No control here for what the strip shows. The mode decides it, and a
+     * second control for the same question was the copy this screen kept in
+     * step with the mode - it even had to hide its own "with chart" option in
+     * the modes that draw no chart, which is the screen admitting the two
+     * controls were one. */
     /* One column, capped. At 1280 the rows used to stretch the full width, so
      * «الخلفية» sat at the right edge and its value at the extreme left with
      * only a divider pairing them; a label and its value 1100 pixels apart are
@@ -307,25 +298,6 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
       child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        /* No heading of its own: «ماذا تعرض» is the group and «ما يعرضه
-         * الشريط» says what the radios change. A third heading between them
-         * named the same thing twice and made one screen read as three. */
-        Text(l10n.stripShows,
-            style: const TextStyle(color: GexoColors.secondaryText, fontSize: 12)),
-        for (final (StripView view, String label) in views)
-          RadioListTile<StripView>(
-            value: view,
-            groupValue: shownView,
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            visualDensity: VisualDensity.compact,
-            title: Text(label),
-            onChanged: (StripView? chosen) {
-              if (chosen == null) return;
-              widget.state.saveAppearance(a.copyWith(view: chosen));
-            },
-          ),
-        const SizedBox(height: 4),
         if (widget.state.mode != 2)
           Padding(
             padding: const EdgeInsets.only(bottom: 4),

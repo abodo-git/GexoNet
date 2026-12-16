@@ -532,8 +532,6 @@ class Runtime {
       std::string ignored;
       return db_.getSetting(key, value, &ignored) && !value->empty();
     };
-    std::string view;
-    if (read("strip_view", &view)) out->view = static_cast<gx::StripView>(std::atoi(view.c_str()));
     std::string bars;
     if (read("strip_bars", &bars)) out->bars = static_cast<gx::BarStyle>(std::atoi(bars.c_str()));
     std::string colour;
@@ -546,14 +544,11 @@ class Runtime {
 
   bool saveAppearance(const gx::Appearance& a, std::string* error) {
     if (!ensureDb(error)) return false;
-    char view[16];
     char bars[16];
-    std::snprintf(view, sizeof(view), "%d", static_cast<int>(a.view));
     std::snprintf(bars, sizeof(bars), "%d", static_cast<int>(a.bars));
     /* All six or none: a half-saved appearance is a strip drawn in a mixture of
      * two people's choices. */
     std::string why;
-    if (!db_.setSetting("strip_view", view, &why)) return false;
     if (!db_.setSetting("strip_bars", bars, &why)) return false;
     if (!db_.setSetting("strip_background", a.background, &why)) return false;
     if (!db_.setSetting("strip_text", a.text, &why)) return false;
@@ -595,7 +590,10 @@ class Runtime {
 
   std::string series(const char* params, std::string* error) {
     if (!ensureDb(error)) return std::string();
-    const int64_t app_id = JsonInt(params, "app_id", 0);
+    /* No app_id means every program: the chart that asks this question is the
+     * rectangle's half hour, which is the machine's traffic and not one row of
+     * it. An app_id that is given still means that program, 0 included. */
+    const int64_t app_id = JsonInt(params, "app_id", -1);
     const int64_t from = JsonInt(params, "from", 0);
     const int64_t to = JsonInt(params, "to", nowSeconds());
     const int64_t granularity = JsonInt(params, "granularity", 3600);
@@ -606,12 +604,11 @@ class Runtime {
        * prints the same weekday twice. Read the hours and fold them into the
        * days the user actually has. */
       std::vector<MinuteRow> hours;
-      if (!db_.appSeries(static_cast<uint32_t>(app_id), from, to, 3600, &hours, error)) {
+      if (!db_.appSeries(app_id, from, to, 3600, &hours, error)) {
         return std::string();
       }
       rows = gx::FoldIntoLocalDays(hours, gx::LocalDaysCovering(from, to));
-    } else if (!db_.appSeries(static_cast<uint32_t>(app_id), from, to, granularity, &rows,
-                              error)) {
+    } else if (!db_.appSeries(app_id, from, to, granularity, &rows, error)) {
       return std::string();
     }
     std::string out = "{\"points\":[";
@@ -1210,9 +1207,9 @@ char* gexonet_request(const char* method, const char* params_json) {
     if (!Runtime::instance().loadAppearance(&a, &get_error)) return reply(std::string(), get_error);
     char buf[512];
     std::snprintf(buf, sizeof(buf),
-                  "{\"view\":%d,\"bars\":%d,\"background\":\"%s\",\"text\":\"%s\","
+                  "{\"bars\":%d,\"background\":\"%s\",\"text\":\"%s\","
                   "\"down\":\"%s\",\"up\":\"%s\"}",
-                  static_cast<int>(a.view), static_cast<int>(a.bars),
+                  static_cast<int>(a.bars),
                   JsonEscape(a.background).c_str(), JsonEscape(a.text).c_str(),
                   JsonEscape(a.down).c_str(), JsonEscape(a.up).c_str());
     return Dup(buf);
@@ -1221,7 +1218,6 @@ char* gexonet_request(const char* method, const char* params_json) {
     gx::Appearance a;
     std::string get_error;
     if (!Runtime::instance().loadAppearance(&a, &get_error)) return reply(std::string(), get_error);
-    a.view = static_cast<gx::StripView>(JsonInt(params_json, "view", static_cast<int>(a.view)));
     a.bars = static_cast<gx::BarStyle>(JsonInt(params_json, "bars", static_cast<int>(a.bars)));
     a.background = JsonStr(params_json, "background", a.background);
     a.text = JsonStr(params_json, "text", a.text);
