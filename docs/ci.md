@@ -153,3 +153,20 @@ each of five points inside the rectangle is the card and not something drawn in 
 If that proof fails the probe refuses the screen route; if neither route then produces a
 picture, the frame FAILS rather than saving a picture of the desktop. `unobscured` in the
 probe's JSON says which of the two it was.
+
+**A fallback has to be distinguishable from an answer.** The card reads the monthly limit
+from `limits.list` and keeps the copy in the dashboard's published record as a fallback.
+That fallback was applied whenever the table had no row - which is also what a cleared row
+looks like - so deleting the limit could not produce a limit-free card: the no-limit frames
+still drew "120 GB Left" two seconds after the row was gone, and only the "Today" figure
+moved. A query that succeeds and returns no rows is an ANSWER: there is no limit, and the
+copy must be ignored. The copy is a fallback only when the query itself fails. The same
+shape decides the mode read and the package read: a stale value outlives the row that
+justified it unless "nothing there" and "could not ask" are told apart.
+
+**Assert what the drawing process says it drew, not only that pixels differ.** Two frames
+that both drew the same limit differed by 1477 pixels, because the "Today" line changes
+every second; a whole-picture comparison passed while the no-limit face had never been
+photographed. A frame check asserts the card's own trace (`remaining=` above zero for a
+limit, none for no limit) and compares the figure band, rows 18-50, with
+`tools/check_figure_band.py`.
