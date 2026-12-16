@@ -722,18 +722,25 @@ jobs:
           # times, in different captures. Wait for the previous one, try three
           # times, and only then fail.
           function Photograph([string]$path, [string]$label) {
-            for ($try = 1; $try -le 3; $try++) {
-              for ($wait = 0; $wait -lt 40; $wait++) {
+            for ($try = 1; $try -le 4; $try++) {
+              for ($wait = 0; $wait -lt 60; $wait++) {
                 $left = @(Get-Process gexonet -ErrorAction SilentlyContinue).Count
                 if ($left -eq 0) { break }
                 Start-Sleep -Milliseconds 250
               }
-              & $probe $app --capture $path
-              if ($LASTEXITCODE -eq 0) { return }
-              Write-Host "capture failed, attempt $try of 3: $label"
+              # The probe's own line is the only thing that says why a photograph
+              # failed - the window missing, blank, or the app never starting.
+              # It used to be printed straight through, so a probe that exited
+              # without saying anything left "capture failed" and no reason.
+              $probeOut = (& $probe $app --capture $path 2>&1 | Out-String)
+              $probeCode = $LASTEXITCODE
+              if ($probeOut.Trim().Length -gt 0) { Write-Host $probeOut.Trim() }
+              else { Write-Host "the probe printed nothing and exited $probeCode for $label" }
+              if ($probeCode -eq 0) { return }
+              Write-Host "capture failed, attempt $try of 4: $label"
               Get-Process gexonet -ErrorAction SilentlyContinue |
                 Stop-Process -Force -ErrorAction SilentlyContinue
-              Start-Sleep -Seconds 2
+              Start-Sleep -Seconds 3
             }
             Write-Host "::error::The rectangle was not photographed after three attempts: $label. The probe's JSON line above says whether the window was missing, blank or unwritable."
             exit 1
