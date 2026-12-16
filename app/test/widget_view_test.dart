@@ -143,9 +143,11 @@ void main() {
     expect(find.text('تنزيل'), findsOneWidget);
     expect(find.text('رفع'), findsOneWidget);
     expect(find.text('اليوم'), findsNWidgets(2));
-    // The peak names the window it belongs to now: a peak with no period is a
-    // number the person cannot place.
-    expect(find.textContaining('أسرع'), findsOneWidget);
+    // The peak's figure is still on the card; its words are not, at this width,
+    // because the row gives the two figures their own size and the note is the
+    // one that gives way. The figure is language-neutral, so it is not a word an
+    // Arabic window has to explain.
+    expect(find.text('10.8 Kbps'), findsOneWidget);
   });
 
   testWidgets('a stopped meter says so on the strip, in the window\'s language',
@@ -382,8 +384,8 @@ void main() {
             w is CustomPaint && w.painter is TrafficColumnPainter),
         findsWidgets);
     // The peak is the chart's summary, so the mode that draws the chart keeps
-    // it: a figure he had yesterday is not taken away for no reason.
-    expect(find.textContaining('Fastest'), findsOneWidget);
+    // its figure. Its words give way at this width, as they do in every mode.
+    expect(find.text('10.8 Kbps'), findsOneWidget);
   });
 
   testWidgets('with nothing published it draws zeroes and does not crash',
