@@ -263,7 +263,20 @@ jobs:
           $app = (Resolve-Path ".\app\build\windows\x64\runner\Release\gexonet.exe").Path
           Write-Host "closing the window is not Exit: it must keep the rectangle"
           & $probe $app --lifecycle --action close --expect-widget-after-close 1
-          if ($LASTEXITCODE -ne 0) { Write-Host "::error::Closing the window stopped the app."; exit 1 }
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::Closing the window stopped the app."
+            # What the runner did to its windows, step by step, and where the
+            # process died if it died: a window that was hidden and a window
+            # that was destroyed look the same from outside, and a process that
+            # stopped without a line of its own did not quit.
+            $events = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 10 -ErrorAction SilentlyContinue |
+                      Where-Object { $_.Message -match 'gexonet' }
+            foreach ($event in $events) { Write-Host "crash event: $($event.TimeGenerated)"; Write-Host $event.Message }
+            $trace = Join-Path $env:TEMP 'gexonet-runner.log'
+            if (Test-Path $trace) { Write-Host "runner trace:"; Get-Content $trace | ForEach-Object { Write-Host "  $_" } }
+            else { Write-Host "the runner wrote no trace at all" }
+            exit 1
+          }
 
           Write-Host "Exit: everything must stop, and the rectangle with it"
           & $probe $app --lifecycle --action exit --expect-widget-after-close 0

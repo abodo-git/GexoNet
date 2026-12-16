@@ -402,6 +402,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       /* Closing the window is not Exit, and it never was: it hides the window
        * and measurement carries on, with the tray icon still there. Exit is the
        * separate act, and that is the one his setting governs. */
+      gxcard::Trace("dashboard close -> hide");
       ::ShowWindow(window.GetHandle(), SW_HIDE);
       continue;
     }

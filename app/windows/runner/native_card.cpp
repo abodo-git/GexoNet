@@ -195,32 +195,49 @@ void DrawTextIn(HDC dc, const std::wstring& text, RECT box, int points,
   ::DeleteObject(font);
 }
 
-/* Bytes per second as a person reads it: the biggest unit that keeps the number
- * above one, one decimal, which is what the Dart card draws. */
-std::wstring FormatRate(double bytes_per_second) {
+/* The same rule the Dart formatter uses, because the two pictures are meant to
+ * be the same picture: bits per second for a speed, powers of 1000 for a total,
+ * and one rounding rule everywhere - no decimals above a hundred, one above
+ * ten, two below - with trailing zeros dropped so a round number reads round. */
+std::wstring Trim(double value, int decimals) {
   wchar_t buffer[64];
-  if (bytes_per_second >= 1e6) {
-    std::swprintf(buffer, 64, L"%.1f Mbps", bytes_per_second / 1e6);
-  } else if (bytes_per_second >= 1e3) {
-    std::swprintf(buffer, 64, L"%.1f Kbps", bytes_per_second / 1e3);
-  } else {
-    std::swprintf(buffer, 64, L"%.0f B/s", bytes_per_second);
+  std::swprintf(buffer, 64, L"%.*f", decimals, value);
+  std::wstring text(buffer);
+  if (text.find(L'.') != std::wstring::npos) {
+    while (!text.empty() && text.back() == L'0') text.pop_back();
+    if (!text.empty() && text.back() == L'.') text.pop_back();
   }
-  return std::wstring(buffer);
+  return text;
+}
+
+int DecimalsFor(double value) {
+  if (value >= 100) return 0;
+  if (value >= 10) return 1;
+  return 2;
+}
+
+std::wstring FormatRate(double bits_per_second) {
+  const wchar_t* units[5] = {L"bps", L"Kbps", L"Mbps", L"Gbps", L"Tbps"};
+  if (!(bits_per_second > 0)) return L"0 bps";
+  int index = 0;
+  double value = bits_per_second;
+  while (value >= 1000 && index < 4) {
+    value /= 1000;
+    ++index;
+  }
+  return Trim(value, DecimalsFor(value)) + L" " + units[index];
 }
 
 std::wstring FormatBytes(long long bytes) {
-  wchar_t buffer[64];
-  if (bytes >= 1000000000LL) {
-    std::swprintf(buffer, 64, L"%.1f GB", static_cast<double>(bytes) / 1e9);
-  } else if (bytes >= 1000000LL) {
-    std::swprintf(buffer, 64, L"%.0f MB", static_cast<double>(bytes) / 1e6);
-  } else if (bytes >= 1000LL) {
-    std::swprintf(buffer, 64, L"%.0f KB", static_cast<double>(bytes) / 1e3);
-  } else {
-    std::swprintf(buffer, 64, L"%lld B", bytes);
+  const wchar_t* units[6] = {L"B", L"KB", L"MB", L"GB", L"TB", L"PB"};
+  if (bytes <= 0) return L"0 B";
+  int index = 0;
+  double value = static_cast<double>(bytes);
+  while (value >= 1000 && index < 5) {
+    value /= 1000;
+    ++index;
   }
-  return std::wstring(buffer);
+  return Trim(value, DecimalsFor(value)) + L" " + units[index];
 }
 
 const COLORREF kCard = RGB(0x1D, 0x1F, 0x23);
