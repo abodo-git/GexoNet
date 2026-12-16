@@ -240,6 +240,8 @@ std::string UnobscuredProblem(HWND window, const RECT& rect) {
  * how big, which route painted it and how many distinct colours it holds, so a
  * blank window is reported as blank rather than as a success. */
 bool CaptureWindow(HWND window, const std::string& path, std::string* detail) {
+  std::fprintf(stderr, "capture: reading the rectangle\n");
+  std::fflush(stderr);
   RECT rect = {};
   if (!::GetWindowRect(window, &rect)) {
     *detail = "{\"capture\":\"failed\",\"reason\":\"the window has no rectangle\"}";
@@ -279,7 +281,12 @@ bool CaptureWindow(HWND window, const std::string& path, std::string* detail) {
    * the probe down with an access violation (0xC0000005) while photographing the
    * banner. It stays only as a last resort, for a window a screen capture cannot
    * trust, and it says so when it runs. */
+  std::fprintf(stderr, "capture: proving the window is at those pixels\n");
+  std::fflush(stderr);
   const std::string problem = UnobscuredProblem(window, rect);
+  std::fprintf(stderr, "capture: proof done (%s)\n",
+               problem.empty() ? "unobscured" : problem.c_str());
+  std::fflush(stderr);
   int colours = 0;
   const char* route = "screen";
   bool captured = false;
@@ -319,6 +326,8 @@ bool CaptureWindow(HWND window, const std::string& path, std::string* detail) {
       return false;
     }
   }
+  std::fprintf(stderr, "capture: pixels read, writing %s\n", path.c_str());
+  std::fflush(stderr);
   ::GdiFlush();
   const bool written =
       WriteBmp(path, static_cast<const unsigned char*>(bits), width, height);
@@ -540,6 +549,12 @@ int main(int argc, char** argv) {
      * the title "gexonet-rectangle" (app/windows/runner/native_card.cpp), and it
      * is found by that name rather than by shape or by being a descendant of a
      * process this program started - it started none. */
+    /* A crash in this program prints nothing at all - not even the JSON - so
+     * each step says it started on stderr and flushes. Two runs died on the
+     * banner frame with an access violation and no output, and a crash report
+     * that says "somewhere in the attach path" costs another run to narrow. */
+    std::fprintf(stderr, "attach: looking for the rectangle window\n");
+    std::fflush(stderr);
     HWND widget = ::FindWindowW(nullptr, L"gexonet-rectangle");
     if (widget == nullptr) {
       std::printf("{\"capture\":\"failed\",\"reason\":\"no running rectangle window\"}\n");
@@ -547,7 +562,11 @@ int main(int argc, char** argv) {
     }
     /* The card repaints on its own one-second timer; give it a full pass after
      * the settings changed. */
+    std::fprintf(stderr, "attach: found it, waiting for the card to repaint\n");
+    std::fflush(stderr);
     ::Sleep(1200);
+    std::fprintf(stderr, "attach: capturing\n");
+    std::fflush(stderr);
     std::string detail;
     if (!CaptureWindow(widget, attach_path, &detail)) {
       std::printf("%s\n", detail.c_str());
