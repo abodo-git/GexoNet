@@ -362,10 +362,21 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
 
   /* The reference card's sizes, in its own units: a 24-pixel headline figure
    * and 9 to 10 pixels for the names, the day's totals and the program line. */
+  /* A figure is Latin and reads left to right even in an Arabic card. Left to
+   * the paragraph it is two runs - the digits and the unit - and a right-to-left
+   * paragraph puts the unit to the left of the digits, which reads "bps 0". The
+   * marks around it make the figure one left-to-right run, so it keeps the order
+   * it is written in and still sits at the edge the reading starts from. */
+  const std::wstring left_to_right_mark = L"\u200E";
+  auto figure = [&left_to_right_mark](const std::wstring& rate, bool rtl_card) {
+    return rtl_card ? left_to_right_mark + rate + left_to_right_mark : rate;
+  };
   RECT down_rate = {down_left, 4, down_left + column, 38};
-  DrawTextIn(dc, FormatRate(figures.down_bps), down_rate, 24, kDown, gx::text::Align::Start, rtl);
+  DrawTextIn(dc, figure(FormatRate(figures.down_bps), rtl), down_rate, 24, kDown,
+             gx::text::Align::Start, rtl);
   RECT up_rate = {up_left, 4, up_left + column, 38};
-  DrawTextIn(dc, FormatRate(figures.up_bps), up_rate, 24, kUp, gx::text::Align::End, rtl);
+  DrawTextIn(dc, figure(FormatRate(figures.up_bps), rtl), up_rate, 24, kUp,
+             gx::text::Align::End, rtl);
 
   /* Written as escapes on purpose: a wide literal in a source file is decoded
    * with whatever encoding the compiler assumes, and a file without a byte order
