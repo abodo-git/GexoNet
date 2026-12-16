@@ -76,6 +76,12 @@ if(WIN32)
   # cover, instead of its own copy of that logic.
   target_include_directories(gx_window_probe PRIVATE src)
 
+  # Proves the card's text is shaped and laid out right to left, by comparing
+  # DirectWrite's glyph count with GDI's one-glyph-per-character answer.
+  add_executable(gx_text_probe tools/gx_text_probe.cpp)
+  target_link_libraries(gx_text_probe PRIVATE dwrite)
+  target_compile_definitions(gx_text_probe PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+
   # Exercises the logon task the installer creates, which is the only elevated
   # way the meter starts.
   add_executable(gx_task_probe tools/gx_task_probe.cpp)

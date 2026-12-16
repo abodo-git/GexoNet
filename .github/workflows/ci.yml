@@ -202,7 +202,19 @@ jobs:
       - name: Build the window probe
         run: |
           cmake -S core -B corebuild -A x64
-          cmake --build corebuild --config Release --target gx_window_probe -j
+          cmake --build corebuild --config Release --target gx_window_probe --target gx_text_probe -j
+      - name: The card's Arabic is shaped, not drawn letter by letter
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          # The bundled face, where the app keeps it: the probe loads the same
+          # file the card does, so a face that stops shipping fails here.
+          $font = (Resolve-Path ".\app\build\windows\x64\runner\Release\data\flutter_assets\assets\fonts\IBMPlexSansArabic-Regular.ttf").Path
+          & ".\corebuild\Release\gx_text_probe.exe" --arabic $font
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::The card's text is not shaped: the JSON line above says whether the glyph count or the direction failed."
+            exit 1
+          }
       - name: The rectangle is on screen in the build the installer ships
         shell: pwsh
         run: |
