@@ -95,3 +95,13 @@ TEST(readable_colours_of_his_own_are_allowed) {
   appearance.up = "#FFB000";
   CHECK_EQ(gx::CheckAppearance(appearance), std::string());
 }
+
+TEST(appearance_refuses_a_mode_outside_the_three) {
+  gx::Appearance a;
+  a.mode = gx::StripMode::WhatsLeft;
+  CHECK(gx::CheckAppearance(a).empty());
+  a.mode = static_cast<gx::StripMode>(3);
+  CHECK(gx::CheckAppearance(a) == "mode:range");
+  a.mode = static_cast<gx::StripMode>(-1);
+  CHECK(gx::CheckAppearance(a) == "mode:range");
+}
