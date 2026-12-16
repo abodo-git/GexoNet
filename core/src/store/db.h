@@ -110,7 +110,9 @@ class Database {
                std::string* error) const;
 
   /* Rows for one app, aggregated to granularity_seconds (60, 3600 or 86400). */
-  bool appSeries(uint32_t app_id, int64_t from_ts, int64_t to_ts, int64_t granularity_seconds,
+  /* app_id < 0 means every program, summed per bucket; 0 is the unattributed
+   * row itself, which is a row like any other and must keep meaning itself. */
+  bool appSeries(int64_t app_id, int64_t from_ts, int64_t to_ts, int64_t granularity_seconds,
                  std::vector<MinuteRow>* out, std::string* error) const;
 
   uint64_t totalBytes(int64_t from_ts, int64_t to_ts) const;

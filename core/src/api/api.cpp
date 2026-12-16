@@ -595,7 +595,10 @@ class Runtime {
 
   std::string series(const char* params, std::string* error) {
     if (!ensureDb(error)) return std::string();
-    const int64_t app_id = JsonInt(params, "app_id", 0);
+    /* No app_id means every program: the chart that asks this question is the
+     * rectangle's half hour, which is the machine's traffic and not one row of
+     * it. An app_id that is given still means that program, 0 included. */
+    const int64_t app_id = JsonInt(params, "app_id", -1);
     const int64_t from = JsonInt(params, "from", 0);
     const int64_t to = JsonInt(params, "to", nowSeconds());
     const int64_t granularity = JsonInt(params, "granularity", 3600);
@@ -606,12 +609,11 @@ class Runtime {
        * prints the same weekday twice. Read the hours and fold them into the
        * days the user actually has. */
       std::vector<MinuteRow> hours;
-      if (!db_.appSeries(static_cast<uint32_t>(app_id), from, to, 3600, &hours, error)) {
+      if (!db_.appSeries(app_id, from, to, 3600, &hours, error)) {
         return std::string();
       }
       rows = gx::FoldIntoLocalDays(hours, gx::LocalDaysCovering(from, to));
-    } else if (!db_.appSeries(static_cast<uint32_t>(app_id), from, to, granularity, &rows,
-                              error)) {
+    } else if (!db_.appSeries(app_id, from, to, granularity, &rows, error)) {
       return std::string();
     }
     std::string out = "{\"points\":[";

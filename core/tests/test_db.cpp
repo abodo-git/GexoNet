@@ -133,6 +133,49 @@ TEST(db_rollups_match_the_minute_rows_and_rebuild_cleanly) {
   CHECK_EQ(total, static_cast<uint64_t>(9000));
 }
 
+/* The rectangle's half hour is the machine's traffic, not one row of it. Asking
+ * the series for no program used to ask for app_id 0, which is the unattributed
+ * row, and the chart drew an empty half hour on a busy machine. */
+TEST(db_series_without_a_program_is_every_program) {
+  Database db;
+  std::string error;
+  CHECK(OpenFresh(&db, "series_all", &error));
+  const int64_t t = 1765450000 - (1765450000 % 60);
+  CHECK(db.writeMinuteRows({Row(t, 1, Direction::Down, 1000),
+                            Row(t, 2, Direction::Down, 2000),
+                            Row(t, 0, Direction::Down, 4000),
+                            Row(t, 2, Direction::Up, 500)},
+                           &error));
+
+  std::vector<MinuteRow> series;
+  CHECK(db.appSeries(-1, t, t + 60, 60, &series, &error));
+  uint64_t down = 0;
+  uint64_t up = 0;
+  for (const auto& row : series) {
+    if (row.dir == Direction::Down) {
+      down += row.bytes;
+    } else {
+      up += row.bytes;
+    }
+  }
+  CHECK_EQ(down, static_cast<uint64_t>(7000));
+  CHECK_EQ(up, static_cast<uint64_t>(500));
+
+  /* A program that is named is still only that program, and 0 is the
+   * unattributed row rather than a synonym for everything. */
+  std::vector<MinuteRow> one;
+  CHECK(db.appSeries(2, t, t + 60, 60, &one, &error));
+  uint64_t two = 0;
+  for (const auto& row : one) two += row.bytes;
+  CHECK_EQ(two, static_cast<uint64_t>(2500));
+
+  std::vector<MinuteRow> unattributed;
+  CHECK(db.appSeries(0, t, t + 60, 60, &unattributed, &error));
+  uint64_t zero = 0;
+  for (const auto& row : unattributed) zero += row.bytes;
+  CHECK_EQ(zero, static_cast<uint64_t>(4000));
+}
+
 TEST(db_settings_round_trip) {
   Database db;
   std::string error;
