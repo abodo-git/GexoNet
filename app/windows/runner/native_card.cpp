@@ -430,8 +430,12 @@ void Paint(HDC dc, const RECT& bounds, const Figures& figures,
     }
   }
 
-  std::wstring peak = FormatRate(figures.peak_bps);
-  if (!figures.peak_name.empty()) peak += L"  " + figures.peak_name;
+  /* The program and its speed, in the order the reference frame shows them:
+   * the name first in English, and in Arabic the same pair read right to left,
+   * which puts the speed first. */
+  std::wstring peak = figures.peak_name;
+  if (!peak.empty()) peak += L"  ";
+  peak += FormatRate(figures.peak_bps);
   RECT peak_box = {margin, height - 24, width - margin, height - 4};
   /* The program line sits at the far end in English and the near end in
    * Arabic, which is the same corner of the card in both. */
