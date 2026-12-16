@@ -29,7 +29,7 @@ BANNER_FLOOR = 200  # the band is most of a row across, so this is a low bar
 # carried its words read 56, and the frame that carried none read 0. The floor
 # sits between those two measurements rather than at a number picked from what a
 # bigger font would have produced.
-TEXT_FLOOR = 25 of pixels
+TEXT_FLOOR = 25
 
 
 def read_rows(path):
