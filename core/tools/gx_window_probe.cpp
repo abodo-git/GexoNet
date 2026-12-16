@@ -312,7 +312,24 @@ int RunVisibility(DWORD root, const std::string& exe, std::string* out) {
   /* Monitoring must not notice. The dashboard publishes its live figures to the
    * same setting the rectangle reads, so two reads a few seconds apart say
    * whether it was still measuring with the rectangle off screen. */
-  const std::string live_before = core.Ask("settings.get", "{\"key\":\"live\"}");
+  /* The dashboard publishes these figures on a five-second timer whose first
+   * fire is five seconds after it starts, so a single read here assumed a
+   * record that may not exist yet. On a fast runner it did not: the read came
+   * back with no publish time at all, both numbers read -1, and the check
+   * failed a healthy build while the second read, six seconds later, was
+   * perfectly healthy. Wait for the record to appear before measuring that it
+   * moves, and report how long that took. */
+  const DWORD live_wait_start = ::GetTickCount();
+  std::string live_before;
+  long long ts_before = -1;
+  for (int attempt = 0; attempt < 40; ++attempt) {
+    live_before = core.Ask("settings.get", "{\"key\":\"live\"}");
+    ts_before = gx::NumberAfterKey(live_before, "ts");
+    if (ts_before > 0) break;
+    Sleep(500);
+  }
+  const DWORD live_waited_ms = ::GetTickCount() - live_wait_start;
+  const bool live_before_published = ts_before > 0;
   Sleep(6000);
   const std::string live_after = core.Ask("settings.get", "{\"key\":\"live\"}");
   const long long bytes_before = gx::NumberAfterKey(live_before, "bytes");
@@ -324,7 +341,6 @@ int RunVisibility(DWORD root, const std::string& exe, std::string* out) {
   /* The escaped key, not the bare letters: "ts" also matches the tail of
    * "events", and reading that gave a per-second event count instead of the
    * publish time. */
-  const long long ts_before = gx::NumberAfterKey(live_before, "ts");
   const long long ts_after = gx::NumberAfterKey(live_after, "ts");
   const bool publisher_alive = ts_after > ts_before && ts_before > 0;
 
@@ -351,6 +367,7 @@ int RunVisibility(DWORD root, const std::string& exe, std::string* out) {
       "\"hide_reply\":\"%s\",\"after_hide\":{\"exists\":%d,\"visible\":%d,\"hidden\":%d},"
       "\"switch_readable\":%s,\"switch_says_hidden\":%s,"
       "\"processes\":[%d,%d,%d],\"bytes\":[%lld,%lld],\"ts\":[%lld,%lld],"
+      "\"live_waited_ms\":%lu,\"live_before_published\":%s,"
       "\"publisher_alive\":%s,\"live_changed\":%s,"
       "\"restore_1\":{\"exists\":%d,\"visible\":%d},"
       "\"restore_2\":{\"exists\":%d,\"visible\":%d}}",
@@ -359,6 +376,8 @@ int RunVisibility(DWORD root, const std::string& exe, std::string* out) {
       after_hide.visible, after_hide.hidden, switch_readable ? "true" : "false",
       switch_says_hidden ? "true" : "false", processes_before, processes_hidden,
       processes_restored, bytes_before, bytes_after, ts_before, ts_after,
+      static_cast<unsigned long>(live_waited_ms),
+      live_before_published ? "true" : "false",
       publisher_alive ? "true" : "false",
       live_before != live_after && !live_before.empty() ? "true" : "false",
       restore_exists[0], restore_visible[0], restore_exists[1], restore_visible[1]);

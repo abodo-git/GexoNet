@@ -106,3 +106,12 @@ are says whether it is a font metric, anti-aliasing, or something else being dra
 Every script in `tools/` that a job runs exits 0 measured-and-clean, 1 measured-and-wrong,
 and 2 could-not-measure, each with its own line. A step that reports a finding it did not
 make is worse than no step.
+**A check that measures something the app writes waits for it to be written.**
+The packaging probe read the dashboard's published figures once and compared them with a
+read six seconds later. The dashboard publishes on a five-second timer whose first fire is
+five seconds after it starts, so on a fast runner the first read landed before anything had
+been published: it carried no publish time, both numbers came back `-1`, and the step failed
+a build whose second read was perfectly healthy. The probe now waits for the record to
+appear and prints how long it waited, and the app publishes once before its timer starts so
+the rectangle has figures from the first frame. A check whose result depends on how quickly
+the runner got there is measuring the runner.
