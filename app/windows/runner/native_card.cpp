@@ -252,7 +252,16 @@ void EnsureFonts() {
   /* The faces, named, with what each covers: "loaded" said the files opened and
    * was true on a run that drew Arabic as empty boxes. */
   const std::wstring described = L"fonts: " + gx::text::Describe();
-  const std::string narrow(described.begin(), described.end());
+  /* Wide to narrow the way the platform does it, not by copying code units: a
+   * byte per character turns every family name into the same rubbish. */
+  const int needed = ::WideCharToMultiByte(CP_UTF8, 0, described.c_str(),
+                                           static_cast<int>(described.size()), nullptr, 0,
+                                           nullptr, nullptr);
+  std::string narrow(static_cast<size_t>(needed > 0 ? needed : 0), '\0');
+  if (needed > 0) {
+    ::WideCharToMultiByte(CP_UTF8, 0, described.c_str(), static_cast<int>(described.size()),
+                          &narrow[0], needed, nullptr, nullptr);
+  }
   Trace(narrow.c_str());
 }
 
