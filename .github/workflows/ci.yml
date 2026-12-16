@@ -195,6 +195,24 @@ jobs:
         run: |
           flutter pub get
           flutter build windows --release --dart-define=GX_COMMIT=${{ github.sha }} --dart-define=GX_BUILD_TIME=$((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))
+      - name: What the pinned engine offers for a second window
+        shell: pwsh
+        # A second window in one process is where the crash lives, and there are
+        # two ways to get one: a second engine, which the crash rules out, or a
+        # second view on the engine that is already running. Which of those the
+        # pinned Flutter offers is a fact about the headers, not a preference, so
+        # this prints it instead of anyone remembering it.
+        run: |
+          $roots = @("app\windows\flutter\ephemeral", "app\windows\flutter\ephemeral\cpp_client_wrapper")
+          $hits = @()
+          foreach ($root in $roots) {
+            if (-not (Test-Path $root)) { Write-Host "missing: $root"; continue }
+            $hits += Get-ChildItem -Path $root -Filter *.h -Recurse |
+                     Select-String -Pattern "AddView|CreateView|RemoveView|FlutterDesktopViewRef|view_id|FlutterViewController\(" |
+                     ForEach-Object { "$($_.Path.Replace($PWD.Path + '\', '')):$($_.LineNumber): $($_.Line.Trim())" }
+          }
+          if ($hits.Count -eq 0) { Write-Host "multi-view: the pinned engine exposes no second view" }
+          else { Write-Host "multi-view: $($hits.Count) matching lines"; $hits | ForEach-Object { Write-Host "  $_" } }
       - name: Put the core next to the app, as the installer does
         run: |
           Copy-Item -Path "core\build\Release\gx_core.dll" -Destination "app\build\windows\x64\runner\Release\gexonet_core.dll" -Force
