@@ -235,6 +235,16 @@ void ReadFigures(Core* core, Figures* figures) {
    * the mode: read the source, and let the published copy be the fallback. */
   {
     const std::string limits = core->Ask("limits.list", "{}");
+    /* A query that succeeds and returns no rows is an ANSWER: there is no limit.
+     * Only a query that fails leaves the published copy in charge. Without this
+     * distinction a deleted row could not produce a limit-free card - the copy in
+     * the dashboard's record kept drawing the figure the row no longer justified,
+     * which is exactly what the no-limit frames showed on 16 Dec: the row was
+     * cleared two seconds earlier and the card still drew "120 GB Left".
+     * The same shape as the mode read: a fallback has to be distinguishable from
+     * an answer, or a stale value outlives the row that justified it. */
+    const bool answered =
+        !limits.empty() && limits.find("\"error\"") == std::string::npos;
     long long package_bytes = -1;
     long long anchor_day = 0;
     size_t at = 0;
@@ -254,15 +264,21 @@ void ReadFigures(Core* core, Figures* figures) {
       anchor_day = gx::NumberAfterKey(row, "anchor_day");
       break;
     }
-    if (package_bytes > 0) {
+    if (answered) {
+      /* The table answers for all three: no row means no package, no renewal day
+       * and no remaining figure, whatever the published copy still says. */
       figures->package_bytes = package_bytes;
       figures->renew_day = anchor_day > 0 ? anchor_day : 0;
-      /* The remaining figure still needs the month's measured total, so it stays
-       * the dashboard's number when there is one and is worked out from the last
-       * record when the dashboard has stopped publishing. */
-      if (figures->published_at > 0 && figures->month_bytes >= 0) {
+      if (package_bytes <= 0) {
+        figures->remaining_bytes = -1;
+      } else if (figures->published_at > 0 && figures->month_bytes >= 0) {
+        /* The remaining figure still needs the month's measured total, so it is
+         * worked out from the last record when the dashboard has stopped
+         * publishing; the record can be old, and the card says how old. */
         const long long left = package_bytes - figures->month_bytes;
         figures->remaining_bytes = left < 0 ? 0 : (left > package_bytes ? package_bytes : left);
+      } else {
+        figures->remaining_bytes = -1;
       }
     }
   }

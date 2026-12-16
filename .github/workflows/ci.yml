@@ -902,6 +902,21 @@ jobs:
                     exit 1
                   }
                 }
+                # And the figure itself: a limit row is in the table, so the card
+                # must say it drew a remaining figure, not the dash that stands in
+                # for one it does not have. This is the band's text, said by the
+                # process that drew it - pixels alone cannot be read back.
+                if ($mode -eq "1") {
+                  if ($newest -match 'remaining=(-?\d+)') {
+                    if ([long]$matches[1] -le 0) {
+                      Write-Host "::error::The card drew remaining=$($matches[1]) for mode 1 ($lang) with a 120 GB limit in the table, so the frame is the no-limit face and cannot judge the figure."
+                      exit 1
+                    }
+                  } else {
+                    Write-Host "::error::The card's trace for mode 1 ($lang) carried no remaining= field, so the frame cannot be tied to a figure."
+                    exit 1
+                  }
+                }
               } else {
                 Write-Host "::error::The card wrote no mode trace for mode $mode ($lang), so the frame cannot be tied to what the card was told. The card is drawn by app/windows/runner/native_card.cpp; its Trace writes to %TEMP%\gexonet-runner.log."
                 exit 1
@@ -935,15 +950,36 @@ jobs:
             python -c $setMode $db mode "1"
             $shotNone = Join-Path $PWD "rectangle-window-nolimit-$lang.bmp"
             Photograph $shotNone "mode 1 with no limit ($lang)"
+            # The card has to SAY it has no limit, not merely look different. A
+            # figure redrawn a shade dimmer differs in pixels and is still a
+            # figure, which is how two frames that both read "120 GB Left" passed
+            # a whole-picture comparison on 16 Dec.
+            $noneLines = @(Get-Content (Join-Path $env:TEMP 'gexonet-runner.log') |
+              Where-Object { $_ -match 'card mode ' })
+            if ($noneLines.Count -eq 0) {
+              Write-Host "::error::The card wrote no trace for the no-limit frame ($lang), so nothing says whether it drew a limit."
+              exit 1
+            }
+            $noneNewest = $noneLines | Select-Object -Last 1
+            if ($noneNewest -notmatch 'remaining=(-?\d+)') {
+              Write-Host "::error::The card's trace for the no-limit frame ($lang) carried no remaining= field."
+              exit 1
+            }
+            if ([long]$matches[1] -gt 0) {
+              Write-Host "::error::The card still drew remaining=$($matches[1]) for the no-limit frame ($lang) after the limits row was deleted, so a deleted row is not reaching the card and the no-limit face was never photographed."
+              exit 1
+            }
           }
-          # A cleared limit has to reach the card, or the no-limit frames are two
-          # more pictures of the limit face. Same mode, same language, one fact
-          # different: the two frames must not match.
+          # The figure band itself, rows 18-50, compared between the two faces.
+          # The whole-picture comparison that stood here first was measuring the
+          # wrong region: the "Today" line moves every second, so two frames that
+          # both drew "120 GB Left" differed by 1477 pixels and passed.
           foreach ($lang in @("ar","en")) {
-            $withLimit = (Get-FileHash (Join-Path $PWD "rectangle-window-mode1-$lang.bmp")).Hash
-            $without = (Get-FileHash (Join-Path $PWD "rectangle-window-nolimit-$lang.bmp")).Hash
-            if ($withLimit -eq $without) {
-              Write-Host "::error::The no-limit frame ($lang) is the same picture as the limit frame, so clearing the limits row never reached the card and the no-limit face was not photographed."
+            python tools/check_figure_band.py `
+              (Join-Path $PWD "rectangle-window-mode1-$lang.bmp") `
+              (Join-Path $PWD "rectangle-window-nolimit-$lang.bmp")
+            if ($LASTEXITCODE -ne 0) {
+              Write-Host "::error::The figure band of the limit and no-limit frames ($lang) did not pass the band check (exit $LASTEXITCODE). The line above says whether the band was identical or the frames could not be read."
               exit 1
             }
           }
