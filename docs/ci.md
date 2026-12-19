@@ -1,6 +1,6 @@
 # CI
 
-Three jobs in `.github/workflows/ci.yml`, all of them tests: nothing here builds a release, an installer or a package.
+Several jobs in `.github/workflows/ci.yml`, and they are not all tests. `Package the Windows build` builds the Flutter bundle, photographs every face of the card, builds the Inno Setup installer from that bundle and uploads it as the `gexonet-installer` artifact; `windows-firewall` and the idle-cost job measure the running app; the rest are the build and the tests. Nothing in the workflow publishes anything: a tag, a release and a published asset are a person's act, not the pipeline's.
 
 | Job | What it proves |
 | --- | --- |
@@ -8,6 +8,8 @@ Three jobs in `.github/workflows/ci.yml`, all of them tests: nothing here builds
 | `windows-tests` | The same three suites build under MSVC and pass on Windows, which is the first real compile of the Windows layer (ETW consumer, adapter sampler, process map) |
 | `windows-gate` | The measurement gate: a fixed 100 MB download is timed while `gx_probe` samples, then `tools/check_gate.py` compares the numbers |
 | `windows-idle-cost` | What the app costs while doing nothing: ten minutes of samples of every GexoNet process, printed as mean and peak CPU and working set, and uploaded as `gx-idle-cost` |
+| `windows-package` | The rectangle itself: the Release bundle is built, launched, and every face of the card photographed and tied to the line the card writes about what it drew; then the Inno Setup installer is built from that same bundle and uploaded as `gexonet-installer`. The installer steps run with `if: always()`, so a crash in a photograph still leaves a build someone can install |
+| `windows-firewall` | A real rule applied, listed, removed and listed again empty, through the same code path the app uses |
 
 ## The idle cost
 
