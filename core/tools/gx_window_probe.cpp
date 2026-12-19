@@ -144,8 +144,17 @@ int DistinctColours(const unsigned char* bits, int width, int height) {
         if (seen[i] == key) { known = true; break; }
       }
       if (!known) {
-        if (count < 64) seen[count] = key;
-        ++count;
+        /* count saturates at the array's size. It used to keep growing while
+         * only the WRITE was capped, so the lookup above ran past the end of
+         * `seen` and read the stack beyond it - which is the access violation
+         * that killed the probe on the English banner frame five times, always
+         * on the frame with the most colours on it (the amber band, its words,
+         * and the card behind them). The instrument said "blit returned true,
+         * counting colours" and then nothing, which is exactly where this is. */
+        if (count < 64) {
+          seen[count] = key;
+          ++count;
+        }
       }
     }
   }
